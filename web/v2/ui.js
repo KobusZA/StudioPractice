@@ -71,7 +71,7 @@ import {
   fadedPlanLevels,
   togglePlanLevel,
 } from "./level-view.js?v=20261201-plan-levels";
-import { foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261109-eaves-floor";
+import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
 import {
   alignSelection,
   attachSelection,
@@ -3753,6 +3753,22 @@ function refuseWrongFoundation() {
   sizeDraft = null;
   snapGuide = null;
   setStatusMessage(warning, "warn");
+  updateRibbonHint();
+  return true;
+}
+
+/** True when a floor or pool is about to be drawn on a ceiling plan. The slab
+ * would be filed at the storey's floor, so it is refused with the reason
+ * instead. Ceiling types and roof-eaves floors are not affected. */
+function refuseFloorOnCeilingStop() {
+  if (tool !== "slab") return false;
+  const category = skuById(placeSkuId || defaultSkuFor("slab"))?.category;
+  const message = floorOnCeilingStop({ stationKind: activeStationKind(), category });
+  if (!message) return false;
+  boundaryDraft = null;
+  sizeDraft = null;
+  snapGuide = null;
+  setStatusMessage(message, "warn");
   updateRibbonHint();
   return true;
 }
@@ -20948,6 +20964,10 @@ function onPointerDown(ev) {
   }
   if (tool === "slab" || tool === "roof") {
     underlaySelected = false;
+    if (refuseFloorOnCeilingStop()) {
+      render();
+      return;
+    }
     if (outlinePlaceMode() === "room") {
       if (!placeOutlineFromRoom(wx, wy)) {
         setStatusMessage(tool === "roof" ? "Click a room to put the roof on it." : "Click a room to put the floor on it.", "warn");
@@ -24192,6 +24212,7 @@ function commitRoom(rect) {
 function commitLinkedOutline(kind, { shape, bound = false, link = null, seed = null, base = null, overhang = null }) {
   if (!placeSkuId) placeSkuId = defaultSkuFor(kind);
   if (!shape) return null;
+  if (kind !== "roof" && refuseFloorOnCeilingStop()) return null;
   store.pushUndo(historyPlaced("Drew", kind === "roof" ? "roof" : "floor"));
   const row = {
     id: nid(kind === "roof" ? "rf" : "sl"),
@@ -24229,6 +24250,7 @@ function commitLinkedOutline(kind, { shape, bound = false, link = null, seed = n
 
 function commitSlab(rect) {
   if (!canCommitRect(rect, "slab-new")) return false;
+  if (refuseFloorOnCeilingStop()) return false;
   store.pushUndo(historyPlaced("Drew", "floor"));
   store.doc.slabs.push({
     id: nid("sl"),

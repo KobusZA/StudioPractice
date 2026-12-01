@@ -31,6 +31,22 @@ function cutPhrase(stationKind) {
 }
 
 /**
+ * Refusal copy for a floor (or pool) about to be drawn on a ceiling plan.
+ * A floor is filed on the storey at offset 0, so it would land at the
+ * storey's floor and not at the ceiling the user is looking at. A ceiling
+ * type is fine there, and so is anything on a floor or roof cut. Null when
+ * there is nothing to refuse.
+ *
+ * @param {{ stationKind: string | null | undefined, category: string | null | undefined }} args
+ */
+export function floorOnCeilingStop({ stationKind, category }) {
+  if (stationKind !== "ceiling") return null;
+  if (category !== "floor" && category !== "pool") return null;
+  const what = category === "pool" ? "A pool" : "A floor";
+  return `${what} can't be drawn on a ceiling plan: it would land at the storey's floor, not at the ceiling. Switch to the floor plan to draw it.`;
+}
+
+/**
  * The storey a foundation belongs on: the below-datum level closest to the
  * datum, which is the one directly under the ground floor. Null when the
  * pack has no foundation storey - a foundation then stays on the cut that

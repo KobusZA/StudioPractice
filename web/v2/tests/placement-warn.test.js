@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { foundationStorey, foundationsOffStorey, placementHintOverride } from "../placement-warn.js";
+import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, placementHintOverride } from "../placement-warn.js";
 
 const foundation = { id: "00 FOUNDATION", name: "00 FOUNDATION", elevation: -0.6 };
 const gfl = { id: "01 GFL", name: "01 GFL", elevation: 0 };
@@ -132,6 +132,21 @@ test("Floors on a ceiling cut is flagged", () => {
     level: gfl,
     categories: ["floor", "pool"],
   }), /ceiling plan/);
+});
+
+test("a floor or pool on a ceiling plan is refused, with the reason", () => {
+  const floor = floorOnCeilingStop({ stationKind: "ceiling", category: "floor" });
+  assert.match(floor, /floor can't be drawn on a ceiling plan/);
+  assert.match(floor, /storey's floor/);
+  assert.match(floorOnCeilingStop({ stationKind: "ceiling", category: "pool" }), /^A pool/);
+});
+
+test("a ceiling type, or any floor on a floor or roof plan, is not refused", () => {
+  assert.equal(floorOnCeilingStop({ stationKind: "ceiling", category: "ceiling" }), null);
+  assert.equal(floorOnCeilingStop({ stationKind: "floor", category: "floor" }), null);
+  assert.equal(floorOnCeilingStop({ stationKind: "roof", category: "floor" }), null);
+  assert.equal(floorOnCeilingStop({ stationKind: "ceiling", category: null }), null);
+  assert.equal(floorOnCeilingStop({ stationKind: undefined, category: "floor" }), null);
 });
 
 test("select never warns", () => {
