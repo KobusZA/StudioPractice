@@ -9306,6 +9306,33 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 .wall-screen-dock .svc-profile-head { padding-top: 2px; margin-bottom: 8px; }
 .wall-screen-dock .svc-profile-head .svc-profile-all { margin-left: 0; }
 
+/* The editor over a section view: a level's name and height, or a new level. */
+.section-level-pop {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  width: 240px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid var(--copper);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(26, 22, 18, 0.18);
+  font-size: 0.78rem;
+}
+.section-level-pop .slp-title { margin: 0; font-weight: 600; }
+.section-level-pop label { display: flex; align-items: center; gap: 6px; }
+.section-level-pop input { font: inherit; padding: 2px 4px; border: 1px solid var(--line); border-radius: 2px; }
+.section-level-pop .slp-name { flex: 1; min-width: 0; }
+.section-level-pop .slp-height { width: 5.5rem; text-align: right; }
+.section-level-pop .slp-msg { margin: 0; min-height: 1em; color: var(--ink-soft); font-size: 0.72rem; }
+.section-level-pop .slp-msg.warn { color: var(--copper); }
+.section-level-pop .slp-actions { display: flex; gap: 6px; }
+.section-level-pop button { font: inherit; padding: 2px 8px; }
+#screen-insert-level.active,
+#v2-mass-insert-level.active { background: var(--ink); color: #fff; }
+
 /* The editor beside a section's head on the plan: name and depth. */
 .section-marker-pop {
   position: absolute;

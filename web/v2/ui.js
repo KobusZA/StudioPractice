@@ -344,7 +344,7 @@ import { exportIfc } from "./ifc.js";
 import { boqRows, bomRows, familyHeadingAt, scheduleCode, scheduleLineKey, scheduleTotal, untypedFittingLines } from "./schedule.js?v=20261116-foundation-takeoff";
 import { captionBesideName, ensureOpeningMarks, markForNewOpening, markKind, markSide, remarkRetypedWindows, renameMark, shareWindowSize, sizedTypeName, splitWindowType, windowsOfMark } from "./marks.js";
 import { boqDownloadName, boqWorkbook } from "./boq-xlsx.js?v=20261111-boq-style";
-import { createMassingView, cycleStackedHits, lookFromClicks, EYE_HEIGHT_M, facesFromPayload, faceStyle, massingLayer, hatchPolygon, paintSpotLevels, rayPlanePoint, strokeFaceEdges, massViewStyle } from "./massing.js?v=20261111-boq-click";
+import { createMassingView, cycleStackedHits, lookFromClicks, EYE_HEIGHT_M, facesFromPayload, faceStyle, massingLayer, hatchPolygon, paintSpotLevels, rayPlanePoint, strokeFaceEdges, massViewStyle } from "./massing.js?v=20261201-section-levels";
 import {
   BRICKS,
   CONCRETE_SOURCES,
@@ -364,6 +364,7 @@ import {
   visualizePromptId,
 } from "./visualize-prompts.js?v=20261107-viz-refs";
 import { drawLookPlan, lookPlanCaption } from "./look-plan.js";
+import { sectionLevelLines, suggestLevelName } from "./section-levels.js?v=20261201-section-levels";
 import { hitSectionHead, renameSection, sectionHeadLabel, sectionMarkerGeometry, setSectionDepth, validateSectionDepth, validateSectionName } from "./section-marker.js?v=20261201-section-markers";
 import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261201-section-number";
 import { ELEVATION_DIRECTIONS, elevationDirectionLabel, createElevation, ensureElevations, elevationById } from "./elevation.js";
@@ -954,6 +955,8 @@ const store = new PlanStore(emptyDoc(), { sink: sync });
 // Bumped on every save. The section window redraws when this moves, and also
 // while a drag is changing the drawing before the save.
 let sectionEpoch = 0;
+/** The level editor open over a section view (`{ node, view }`), or null. */
+let sectionLevelPop = null;
 const persistDoc = store.persist.bind(store);
 store.persist = () => {
   if (pack) syncHosts();
@@ -1509,7 +1512,7 @@ let lastPaletteLabel = null;
 
 // Output > Views > 3D. Independent of the compliance engine and the sheet
 // system - see massing.js - so it can open over the plan without either.
-const massView = createMassingView({
+const massView = levelAwareView((levelHooks) => createMassingView({
   canvas: el.massCanvas,
   emptyEl: el.massEmpty,
   hintEl: el.massHint,
@@ -1517,7 +1520,8 @@ const massView = createMassingView({
   onDraw: syncLookPlan,
   onPick: (hits, mods) => handleMassPick(hits, mods),
   onOpeningDrag: (info) => handleMassOpeningDrag(info),
-});
+  ...levelHooks,
+}));
 
 function syncLookPlan(cam, payload, info) {
   const isLook = cam?.mode === "look";
@@ -1534,6 +1538,14 @@ function syncLookPlan(cam, payload, info) {
   if (el.massPicture) el.massPicture.hidden = isSection;
   if (el.massHost) el.massHost.hidden = !isSection;
   if (el.massFlip) el.massFlip.hidden = !isSection;
+  const insertLevelBtn = document.getElementById("v2-mass-insert-level");
+  const isCutView = isSection || cam?.mode === "elevation";
+  if (insertLevelBtn) insertLevelBtn.hidden = !isCutView;
+  if (!isCutView && massView?.levelInsertOn?.()) {
+    massView.setLevelInsert(false);
+    syncLevelInsertButtons();
+  }
+  if (!isCutView && sectionLevelPop?.view === massView) closeSectionLevelPop();
   if (isSection) syncSectionHostButtons();
   if (isSection && el.massPrompt && !el.massPrompt.hidden) setPictureOpen(false);
   const emptyTitle = el.massEmpty?.querySelector("h3");
@@ -3692,18 +3704,26 @@ function commitLevelInsert() {
     setStatusMessage(message, "warn");
     return;
   }
-  const check = validateLevelInsert(pack.levels || [], spec);
+  const check = addLevelFromSpec(spec);
   if (!check.ok) {
     if (el.levelHint) el.levelHint.textContent = check.message;
     setStatusMessage(check.message, "warn");
     return;
   }
+  levelInsertOpen = false;
+  if (el.levelHint) el.levelHint.textContent = "Name the storey and its elevation above the ground floor.";
+  render();
+}
+
+/** Add a level to the job, or return the one reason it was refused. Shared by
+ * the Insert level panel and Insert level in a section. */
+function addLevelFromSpec(spec) {
+  const check = validateLevelInsert(pack.levels || [], spec);
+  if (!check.ok) return check;
   store.pushUndo(`Added level ${spec.name || ""}`.trim());
   store.doc.levels = insertLevelInto(store.doc.levels, spec);
   syncPackLevels();
   store.persist();
-  levelInsertOpen = false;
-  if (el.levelHint) el.levelHint.textContent = "Name the storey and its elevation above the ground floor.";
   drawLevelSwitcher();
   drawRibbon();
   render();
@@ -3713,6 +3733,7 @@ function commitLevelInsert() {
     `${String(spec.name).trim()} inserted. Its floor-to-ceiling height is unknown, so Part C reports "cannot check" on this storey until the firm supplies one.`,
     "warn"
   );
+  return check;
 }
 
 /** True if `levelId` is a below-datum (foundation-kind) level. Same test as
@@ -14468,7 +14489,7 @@ function ensureSectionView() {
   if (!canvas || doc.readyState === "loading") return null;
   if (sectionView && sectionViewDoc === doc) return sectionView;
   const emptyEl = doc.getElementById("screen-empty");
-  sectionView = createMassingView({
+  sectionView = levelAwareView((levelHooks) => createMassingView({
     canvas,
     emptyEl,
     hintEl: doc.getElementById("screen-hint"),
@@ -14483,7 +14504,8 @@ function ensureSectionView() {
           : "Draw a room, wall, roof, floor, door or window, then open the section again.";
       }
     },
-  });
+    ...levelHooks,
+  }));
   sectionViewDoc = doc;
   bindSectionChrome(doc);
   return sectionView;
@@ -14494,6 +14516,10 @@ function bindSectionChrome(doc) {
     doc.body.dataset.sectionBound = "1";
     doc.getElementById("screen-fit")?.addEventListener("click", fitSectionScreen);
     doc.getElementById("screen-flip")?.addEventListener("click", flipOpenSection);
+    doc.getElementById("screen-insert-level")?.addEventListener("click", () => toggleSectionLevelInsert(sectionView));
+    doc.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && sectionView?.levelInsertOn()) toggleSectionLevelInsert(sectionView);
+    });
     doc.getElementById("screen-done")?.addEventListener("click", clearSectionScreen);
     doc.querySelectorAll("[data-section-status]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -14555,6 +14581,11 @@ function syncSectionPanes(show) {
   const servicesLabel = doc.getElementById("screen-services-label");
   if (fit) fit.hidden = !show;
   if (flip) flip.hidden = !show;
+  const insertLevel = doc.getElementById("screen-insert-level");
+  if (insertLevel) insertLevel.hidden = !show;
+  if (!show && sectionView?.levelInsertOn()) sectionView.setLevelInsert(false);
+  if (!show && sectionLevelPop && sectionLevelPop.view !== massView) closeSectionLevelPop();
+  syncLevelInsertButtons();
   if (done) done.hidden = !show;
   if (filters) filters.hidden = !show;
   if (servicesLabel) servicesLabel.hidden = !show;
@@ -14655,6 +14686,7 @@ function openSectionsWindow() {
 function openSavedSection(id) {
   const saved = sectionById(store.doc, id);
   if (!saved || !sectionScreenAlive()) return;
+  closeSectionLevelPop();
   if (sectionPanes.some((p) => p.id === id)) removeSectionPane(id);
   sectionLive = { cut: saved.cut, name: saved.name, id: saved.id };
   paintSectionScreen({ reframe: true });
@@ -14687,7 +14719,7 @@ function addSectionBeside(id) {
   node.querySelector(".section-pane-label span").textContent = saved.name;
   host.append(node);
   const emptyEl = node.querySelector(".empty");
-  const view = createMassingView({
+  const view = levelAwareView((levelHooks) => createMassingView({
     canvas: node.querySelector("canvas"),
     emptyEl,
     hintEl: null,
@@ -14696,7 +14728,8 @@ function addSectionBeside(id) {
       const copy = emptyEl?.querySelector("p");
       if (copy) copy.textContent = info?.note || "Nothing is drawn where this section cuts.";
     },
-  });
+    ...levelHooks,
+  }));
   sectionPanes.push({ id, view, node, fresh: true });
   paintSectionScreen({ reframe: false });
 }
@@ -14704,6 +14737,7 @@ function addSectionBeside(id) {
 function removeSectionPane(id) {
   const pane = sectionPanes.find((p) => p.id === id);
   if (!pane) return;
+  if (sectionLevelPop?.view === pane.view) closeSectionLevelPop();
   sectionPanes = sectionPanes.filter((p) => p !== pane);
   try { pane.node.remove(); } catch { /* the window is going away */ }
 }
@@ -14771,6 +14805,204 @@ function deleteSavedSection(id) {
   }
   setStatusMessage(`${saved.name} deleted. Its number is not used again.`, "ok");
   render();
+}
+
+// --- levels in a section or elevation ----------------------------------------
+//
+// Each view draws the job's levels as lines with heads (section-levels.js).
+// Click a head to rename the level or change its height, double-click it to
+// open that level's plan. Insert level, then click a height, adds a level there.
+
+/** The lines every section view draws: the levels the Levels panel lists. */
+function sectionLevelLinesNow() {
+  return sectionLevelLines(widgetLevels?.length ? widgetLevels : (pack?.levels || []));
+}
+
+/** Give a massing view level lines and the head and insert clicks. */
+function levelAwareView(make) {
+  let view = null;
+  view = make({
+    onLevelHead: (id, at) => onSectionLevelHead(view, id, at),
+    onLevelInsert: (elevation, at) => openSectionLevelPop(view, { mode: "insert", elevation, ...at }),
+  });
+  const setPayload = view.setPayload;
+  view.setPayload = (payload, options) => {
+    view.setLevels(sectionLevelLinesNow(), false);
+    setPayload(payload, options);
+  };
+  return view;
+}
+
+function closeSectionLevelPop() {
+  if (!sectionLevelPop) return;
+  const { node, view } = sectionLevelPop;
+  sectionLevelPop = null;
+  try { node.remove(); } catch { /* the window is going away */ }
+  try { view.selectLevel(null); } catch { /* the view is going away */ }
+}
+
+function onSectionLevelHead(view, id, at) {
+  if (at.double) {
+    closeSectionLevelPop();
+    openLevelPlanFromSection(id);
+    return;
+  }
+  openSectionLevelPop(view, { mode: "edit", levelId: id, sx: at.sx, sy: at.sy });
+}
+
+/** Double-click a level head: show that level's plan in the main window. */
+function openLevelPlanFromSection(id) {
+  const level = (pack?.levels || []).find((l) => l.id === id);
+  if (!level) return;
+  if (isReferenceLevel(level)) {
+    setStatusMessage(`${level.name || level.id} is a reference level, so it has no plan of its own.`, "warn");
+    return;
+  }
+  const storey = level.parentId || level.id;
+  const idx = houseStations.findIndex((s) => s.levelId === storey && s.kind !== "ceiling");
+  if (idx < 0) {
+    setStatusMessage(`${level.name || level.id} is not on the Levels panel yet.`, "warn");
+    return;
+  }
+  selectStationIndex(idx);
+  try { window.focus(); } catch { /* the browser may refuse */ }
+}
+
+/**
+ * Open the editor over `view`: "edit" renames a level or moves it, "insert"
+ * names a new level at `elevation` (metres). Messages show in the editor, as
+ * the second screen has no status line of its own.
+ */
+function openSectionLevelPop(view, { mode, levelId = null, elevation = null, sx = 0, sy = 0 }) {
+  closeSectionLevelPop();
+  const canvas = view === massView ? el.massCanvas : sectionCanvasOf(view);
+  const host = canvas?.parentElement;
+  if (!host) return;
+  const doc = canvas.ownerDocument;
+  const level = levelId ? (pack.levels || []).find((l) => l.id === levelId) : null;
+  if (mode === "edit" && !level) return;
+  const node = doc.createElement("div");
+  node.className = "section-level-pop";
+  const width = host.clientWidth || 400;
+  node.style.left = `${Math.max(8, Math.min(sx - 120, width - 260))}px`;
+  node.style.top = `${Math.max(8, sy + 12)}px`;
+  const shownName = level ? levelDisplayName(level).name : suggestLevelName(pack.levels, elevation);
+  const heightMm = Math.round((level ? level.elevation : elevation) * 1000);
+  node.innerHTML = `
+    <p class="slp-title">${mode === "insert" ? "New level" : "Level"}</p>
+    <label>Name <input type="text" class="slp-name" maxlength="40" /></label>
+    <label>Height <input type="text" class="slp-height" inputmode="decimal" /> <span>mm from L0</span></label>
+    <p class="slp-msg" role="status"></p>
+    <div class="slp-actions">
+      ${mode === "insert"
+        ? `<button type="button" data-slp="add">Add level</button><button type="button" data-slp="close">Cancel</button>`
+        : `${isReferenceLevel(level) ? "" : `<button type="button" data-slp="plan">Open plan</button>`}<button type="button" data-slp="close">Close</button>`}
+    </div>`;
+  const nameIn = node.querySelector(".slp-name");
+  const heightIn = node.querySelector(".slp-height");
+  const msg = node.querySelector(".slp-msg");
+  nameIn.value = shownName;
+  heightIn.value = String(heightMm);
+  const say = (text, warn = true) => {
+    msg.textContent = text || "";
+    msg.classList.toggle("warn", Boolean(text) && warn);
+  };
+  const station = { levelId, kind: "floor", name: level?.name || levelId };
+  const commitName = () => {
+    const raw = nameIn.value.trim();
+    if (raw === levelDisplayName(level).name) return true;
+    const check = validateLevelRename(pack.levels || [], levelId, raw);
+    if (!check.ok) { say(check.message); return false; }
+    commitStationName(station, raw);
+    refreshLevelView(view);
+    say(`Renamed to ${raw}.`, false);
+    return true;
+  };
+  const commitHeight = () => {
+    const mm = parseLevelMm(heightIn.value);
+    if (mm === null) { say("Enter the height in millimetres from L0, e.g. 3000."); return false; }
+    const current = (pack.levels || []).find((l) => l.id === levelId);
+    if (current && Math.abs(current.elevation * 1000 - mm) < 0.5) return true;
+    const check = validateLevelEdit(pack.levels || [], levelId, mm / 1000);
+    if (!check.ok) { say(check.message); return false; }
+    commitStationEdit(station, heightIn.value);
+    refreshLevelView(view);
+    say(check.message, false);
+    return true;
+  };
+  const add = () => {
+    const mm = parseLevelMm(heightIn.value);
+    if (mm === null) { say("Enter the height in millimetres from L0, e.g. 6000."); return; }
+    const check = addLevelFromSpec({ name: nameIn.value, elevation: mm / 1000, kind: null, parentId: null });
+    if (!check.ok) { say(check.message); return; }
+    view.setLevelInsert(false);
+    syncLevelInsertButtons();
+    closeSectionLevelPop();
+    refreshLevelView(view);
+  };
+  for (const input of [nameIn, heightIn]) {
+    input.addEventListener("pointerdown", (e) => e.stopPropagation());
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") { closeSectionLevelPop(); return; }
+      if (e.key !== "Enter") return;
+      if (mode === "insert") add();
+      else if (input === nameIn) commitName();
+      else commitHeight();
+    });
+  }
+  node.addEventListener("pointerdown", (e) => e.stopPropagation());
+  node.addEventListener("click", (e) => {
+    const act = e.target.closest?.("[data-slp]")?.dataset.slp;
+    if (act === "close") closeSectionLevelPop();
+    else if (act === "add") add();
+    else if (act === "plan") { closeSectionLevelPop(); openLevelPlanFromSection(levelId); }
+  });
+  host.append(node);
+  sectionLevelPop = { node, view };
+  if (mode === "edit") view.selectLevel(levelId);
+  (mode === "insert" ? nameIn : heightIn).focus();
+  (mode === "insert" ? nameIn : heightIn).select();
+}
+
+/** Redraw `view` after a level edit: walls that follow a level move with it. */
+function refreshLevelView(view) {
+  if (!pack) return;
+  if (view === massView) {
+    if (el.massOverlay && !el.massOverlay.hidden) refreshMassModel();
+    return;
+  }
+  if (sectionLive?.cut && sectionScreenAlive()) paintSectionScreen({ reframe: false });
+}
+
+/** The canvas a second-screen view draws on: the main one or a pane beside it. */
+function sectionCanvasOf(view) {
+  if (view === sectionView) {
+    try { return sectionWin?.document.getElementById("screen-canvas") || null; } catch { return null; }
+  }
+  return sectionPanes.find((p) => p.view === view)?.node.querySelector("canvas") || null;
+}
+
+/** Insert level on or off for the view behind `button`. */
+function toggleSectionLevelInsert(view) {
+  if (!view) return;
+  const on = !view.levelInsertOn();
+  closeSectionLevelPop();
+  view.setLevelInsert(on);
+  syncLevelInsertButtons();
+}
+
+function syncLevelInsertButtons() {
+  const mark = (btn, view) => {
+    if (!btn) return;
+    const on = Boolean(view?.levelInsertOn());
+    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("active", on);
+  };
+  mark(document.getElementById("v2-mass-insert-level"), massView);
+  if (sectionScreenAlive()) {
+    try { mark(sectionWin.document.getElementById("screen-insert-level"), sectionView); } catch { /* the window is going away */ }
+  }
 }
 
 /** Draw the open cut. `reframe` fits it; a live edit leaves the pan and zoom. */
@@ -17164,6 +17396,7 @@ function wireMassing() {
   wireVisualizePrompt();
   el.massClose.addEventListener("click", closeMassing);
   el.massFlip?.addEventListener("click", flipOpenSection);
+  document.getElementById("v2-mass-insert-level")?.addEventListener("click", () => toggleSectionLevelInsert(massView));
   el.massHost?.querySelectorAll("[data-section-host]").forEach((btn) => {
     btn.addEventListener("click", () => chooseSectionHost(btn.dataset.sectionHost));
   });

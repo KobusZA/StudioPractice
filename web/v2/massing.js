@@ -37,6 +37,8 @@ import {
   sectionFrame,
   sectionSpotLevels,
 } from "./section.js";
+import { hitLevelHead, levelHeadYs, levelScreenY, screenYToElevation, snapInsertElevation } from "./section-levels.js?v=20261201-section-levels";
+import { sectionMm } from "./level-view.js";
 
 /** Tilt down from horizontal, in radians. The opening view stays a 3/4
  *  look so a typical 30° gable still reads as a roof, not an elevation.
@@ -2073,13 +2075,94 @@ export function paintSpotLevels(ctx, labels, toScreen, { fontPx = 11, ink = "#24
 }
 
 /**
+ * Level lines across a section or elevation, each with a head at the right
+ * end: name above the line, height from L0 below it. `frame` maps a height to
+ * screen y (section-levels.js). `preview` is a height being placed by Insert
+ * level, drawn as a dashed line with its figure. Returns the head boxes, for
+ * clicks.
+ */
+export function paintLevelLines(ctx, lines, frame, width, height, { selectedId = null, preview = null, fontPx = 11 } = {}) {
+  const heads = [];
+  if (!lines?.length && preview == null) return heads;
+  const ys = levelHeadYs(lines || [], frame, height);
+  const headX = width - 14;
+  ctx.save();
+  ctx.font = `600 ${fontPx}px 'Source Sans 3', sans-serif`;
+  ctx.textAlign = "right";
+  (lines || []).forEach((line, i) => {
+    const y = levelScreenY(line.elevation, frame);
+    const labelY = ys[i];
+    if (y < -40 || y > height + 40) return;
+    const picked = line.id === selectedId;
+    const ink = picked ? "#b2451e" : line.kind === "reference" ? "#8a8074" : "#3a5f7a";
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = picked ? 1.4 : 0.9;
+    ctx.setLineDash(line.kind === "storey" ? [16, 4, 3, 4] : [4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(headX - 6, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (Math.abs(labelY - y) > 0.5) {
+      ctx.beginPath();
+      ctx.moveTo(headX - 6, y);
+      ctx.lineTo(headX - 2, labelY);
+      ctx.stroke();
+    }
+    // The head: a circle with a quarter filled, the level symbol on drawings.
+    ctx.beginPath();
+    ctx.arc(headX, labelY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(headX, labelY);
+    ctx.arc(headX, labelY, 5, -Math.PI / 2, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.textBaseline = "bottom";
+    ctx.fillText(line.name, headX - 9, labelY - 1);
+    ctx.textBaseline = "top";
+    ctx.fillText(line.height, headX - 9, labelY + 1);
+    const textW = Math.max(ctx.measureText(line.name).width, ctx.measureText(line.height).width);
+    heads.push({ id: line.id, x0: headX - 9 - textW - 4, x1: headX + 7, y0: labelY - fontPx - 3, y1: labelY + fontPx + 3 });
+  });
+  if (Number.isFinite(preview)) {
+    const y = levelScreenY(preview, frame);
+    ctx.strokeStyle = "#b2451e";
+    ctx.fillStyle = "#b2451e";
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(headX, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textBaseline = "bottom";
+    ctx.fillText(`New level ${sectionMm(preview, true)}`, headX, y - 2);
+  }
+  ctx.restore();
+  return heads;
+}
+
+/**
  * Wire an orbiting canvas view. Call `setPayload` whenever the document
  * changes, `resize` when the wrap is shown or resized, and `draw` to
  * re-render without changing anything (e.g. after a status filter click).
  */
-export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, onPick, onOpeningDrag }) {
+export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, onPick, onOpeningDrag, onLevelHead, onLevelInsert }) {
   const ctx = canvas.getContext("2d");
   const cam = createCamera();
+  // Level lines in a section or elevation (section-levels.js), the heads as
+  // last drawn, the level being edited, and Insert level's hover height.
+  let levelLines = [];
+  let levelHeads = [];
+  let levelSelected = null;
+  let levelInsert = false;
+  let levelPreview = null;
+  let levelFrame = null;
   let statusFilter = "both";
   // colour | lines | status | xray. A view setting, not a change to the model.
   let viewStyle = "colour";
@@ -2216,6 +2299,26 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
 
   function setShowServices(on) {
     showServices = Boolean(on);
+    draw();
+  }
+
+  /** The level lines a section or elevation draws: `sectionLevelLines(levels)`. */
+  function setLevels(lines, drawNow = true) {
+    levelLines = Array.isArray(lines) ? lines : [];
+    if (drawNow) draw();
+  }
+
+  /** Mark the level being edited, or null. */
+  function selectLevel(id) {
+    levelSelected = id || null;
+    draw();
+  }
+
+  /** Insert level: while on, the pointer shows a new level line and a click places it. */
+  function setLevelInsert(on) {
+    levelInsert = Boolean(on);
+    levelPreview = null;
+    canvas.style.cursor = levelInsert ? "crosshair" : "";
     draw();
   }
 
@@ -2615,6 +2718,20 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
         cy - (v - viewCam.sectionOv) * sectionScale,
       ]);
     }
+    if (isCutView) {
+      const frame = { cy, originV: viewCam.sectionOv, scale: sectionScale };
+      const heads = paintLevelLines(viewCtx, levelLines, frame, width, height, {
+        selectedId: live ? levelSelected : null,
+        preview: live && levelInsert ? levelPreview : null,
+      });
+      if (live) {
+        levelHeads = heads;
+        levelFrame = frame;
+      }
+    } else if (live) {
+      levelHeads = [];
+      levelFrame = null;
+    }
     if (live && figures.length) paintMassFigures(viewCtx, figures, projectRoute, isLook);
     if (live && typeof onDraw === "function") onDraw(viewCam, payload);
     return true;
@@ -2679,6 +2796,19 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
     const plan = flat && cam.mode === "orbit";
     if (plan && !onPick) return;
     const at = canvasPoint(event);
+    const cutView = cam.mode === "section" || cam.mode === "elevation";
+    if (cutView && event.button === 0 && levelFrame) {
+      const headId = onLevelHead ? hitLevelHead(levelHeads, at.sx, at.sy) : null;
+      if (headId) {
+        onLevelHead(headId, { sx: at.sx, sy: at.sy, double: event.detail >= 2 });
+        return;
+      }
+      if (levelInsert && onLevelInsert) {
+        const elevation = snapInsertElevation(screenYToElevation(at.sy, levelFrame));
+        if (elevation !== null) onLevelInsert(elevation, { sx: at.sx, sy: levelScreenY(elevation, levelFrame) });
+        return;
+      }
+    }
     const hits = onPick ? pickAt(at.sx, at.sy) : [];
     const opening = plan ? null : openingUnder(hits, event);
     drag = {
@@ -2703,6 +2833,16 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
   canvas.addEventListener("pointermove", (event) => {
     if (drag?.plan) {
       if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 4) drag.moved = true;
+      return;
+    }
+    if (!drag && levelFrame && (cam.mode === "section" || cam.mode === "elevation")) {
+      const at = canvasPoint(event);
+      if (levelInsert) {
+        levelPreview = snapInsertElevation(screenYToElevation(at.sy, levelFrame));
+        draw();
+        return;
+      }
+      canvas.style.cursor = onLevelHead && hitLevelHead(levelHeads, at.sx, at.sy) ? "pointer" : "";
       return;
     }
     if (!drag) {
@@ -2778,6 +2918,10 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
     setServiceNodes,
     setBillFaces,
     setShowServices,
+    setLevels,
+    selectLevel,
+    setLevelInsert,
+    levelInsertOn: () => levelInsert,
     setLook,
     setSection,
     setElevation,
