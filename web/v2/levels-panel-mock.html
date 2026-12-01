@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Levels panel — mock-up for review</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #efe8dc; font: 14px/1.5 "Source Sans 3", "Segoe UI", system-ui, sans-serif; color: #1a1612; }
+    .page { max-width: 1060px; margin: 0 auto; }
+    .page h1 { font: 500 24px/1.2 Fraunces, Georgia, serif; margin: 0 0 4px; }
+    .page > p { margin: 0 0 16px; color: #6b6157; }
+    .notes { margin-top: 20px; padding-left: 20px; }
+    .notes li { margin-bottom: 6px; }
+    .vis-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  </style>
+</head>
+<body>
+<div class="page">
+<h1>Levels panel</h1>
+<p>Mock-up for review. Nothing in the app has changed yet. Click a level, tick levels to fade them in, switch to Ceiling plan, and try the – button.</p>
+<div id="lvl-mock">
+  <p class="vis-sr-only">Proposed Levels panel for BOS: pick the level to edit, tick other levels to see them faded on the plan, switch between floor and ceiling plan, edit the level's heights, and open saved sections.</p>
+  <style>
+    #lvl-mock {
+      --paper: light-dark(#fbf7f0, #221e1a);
+      --plan: light-dark(#f6f0e6, #1b1815);
+      --ink: light-dark(#1a1612, #efe8dc);
+      --soft: light-dark(#6b6157, #a89d90);
+      --line: light-dark(#e2d8c8, #3a342d);
+      --pick: light-dark(#efe3d1, #322b25);
+      --accent: light-dark(#b2451e, #e58a62);
+      --ghost: light-dark(#c9bcaa, #5a5048);
+      color-scheme: light dark;
+      font: 13px/1.4 "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+    }
+    #lvl-mock .lm-app {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--plan);
+      min-height: 560px;
+    }
+    #lvl-mock .lm-panel {
+      background: var(--paper);
+      border-right: 1px solid var(--line);
+      padding: 12px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    #lvl-mock .lm-head { display: flex; align-items: center; justify-content: space-between; }
+    #lvl-mock .lm-head h2 { margin: 0; font: 500 18px/1.2 Fraunces, Georgia, serif; }
+    #lvl-mock button {
+      font: inherit;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    #lvl-mock button:hover { border-color: var(--soft); }
+    #lvl-mock .lm-icon { padding: 0 8px; line-height: 22px; }
+    #lvl-mock .lm-seg { display: grid; grid-template-columns: 1fr 1fr; }
+    #lvl-mock .lm-seg button { border-radius: 0; }
+    #lvl-mock .lm-seg button:first-child { border-radius: 6px 0 0 6px; }
+    #lvl-mock .lm-seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+    #lvl-mock .lm-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    #lvl-mock .lm-eyebrow {
+      display: flex;
+      justify-content: space-between;
+      margin: 0 0 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--soft);
+    }
+    #lvl-mock ul { list-style: none; margin: 0; padding: 0; }
+    #lvl-mock .lm-levels li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 28px;
+      align-items: center;
+      border-radius: 6px;
+    }
+    #lvl-mock .lm-levels li.is-editing { background: var(--pick); }
+    #lvl-mock .lm-level {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
+      gap: 6px;
+      align-items: baseline;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 6px 6px 6px 8px;
+    }
+    #lvl-mock .lm-code { color: var(--soft); font-variant-numeric: tabular-nums; }
+    #lvl-mock .is-editing .lm-name { font-weight: 600; }
+    #lvl-mock .lm-mm { font-variant-numeric: tabular-nums; color: var(--soft); }
+    #lvl-mock .lm-tag { font-size: 11px; color: var(--accent); margin-left: 4px; }
+    #lvl-mock .lm-show { display: grid; place-items: center; height: 100%; }
+    #lvl-mock .lm-show input { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); }
+    #lvl-mock .lm-ref .lm-level { cursor: default; }
+    #lvl-mock .lm-ref .lm-name { font-style: italic; color: var(--soft); }
+    #lvl-mock .lm-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    #lvl-mock .lm-link { border: 0; background: transparent; color: var(--accent); padding: 4px 2px; text-decoration: underline; text-underline-offset: 2px; }
+    #lvl-mock .lm-fields { display: grid; gap: 8px; }
+    #lvl-mock .lm-field { display: grid; grid-template-columns: minmax(0, 1fr) 92px; align-items: center; gap: 8px; }
+    #lvl-mock .lm-field span.lm-unit { position: relative; }
+    #lvl-mock .lm-field input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      font: inherit;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 3px 30px 3px 8px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #lvl-mock .lm-field span.lm-unit::after { content: "mm"; position: absolute; right: 8px; top: 4px; color: var(--soft); font-size: 12px; }
+    #lvl-mock .lm-check { display: flex; gap: 8px; align-items: center; }
+    #lvl-mock .lm-check input { margin: 0; accent-color: var(--ink); }
+    #lvl-mock .lm-note { margin: 0; font-size: 12px; color: var(--soft); }
+    #lvl-mock .lm-sections li { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); }
+    #lvl-mock .lm-sections li:last-child { border-bottom: 0; }
+    #lvl-mock .lm-stage { position: relative; display: flex; flex-direction: column; min-width: 0; }
+    #lvl-mock .lm-stage-bar { padding: 10px 14px; font-size: 12px; color: var(--soft); }
+    #lvl-mock .lm-stage-bar strong { color: var(--ink); font-weight: 600; }
+    #lvl-mock svg { flex: 1; width: 100%; min-height: 320px; }
+    #lvl-mock .wall { fill: none; stroke-linejoin: miter; }
+    #lvl-mock .lvl-active .wall { stroke: var(--ink); stroke-width: 7; }
+    #lvl-mock .lvl-active .wall.inner { stroke-width: 4; }
+    #lvl-mock .lvl-faded .wall { stroke: var(--ghost); stroke-width: 4; }
+    #lvl-mock .lvl-faded .wall.inner { stroke-width: 2.5; }
+    #lvl-mock .lvl-faded.lvl-fdn .wall { stroke-dasharray: 6 4; }
+    #lvl-mock .ceil { fill: var(--accent); opacity: 0.08; }
+    #lvl-mock .ceil-hatch { stroke: var(--accent); stroke-width: 0.8; opacity: 0.35; }
+    #lvl-mock .lm-app.is-collapsed { grid-template-columns: 40px minmax(0, 1fr); }
+    #lvl-mock .lm-app.is-collapsed .lm-panel > :not(.lm-head) { display: none; }
+    #lvl-mock .lm-app.is-collapsed .lm-panel { padding: 12px 4px; }
+    #lvl-mock .lm-app.is-collapsed .lm-head { flex-direction: column; gap: 10px; }
+    #lvl-mock .lm-app.is-collapsed .lm-head h2 { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 15px; order: 2; }
+    #lvl-mock .lm-field select { font: inherit; width: 100%; }
+    #lvl-mock .lm-fdn { display: grid; gap: 8px; }
+    #lvl-mock details.lm-overview summary { cursor: pointer; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+    #lvl-mock details.lm-overview svg { min-height: 0; height: 150px; margin-top: 8px; }
+    #lvl-mock .house-line { stroke: var(--soft); stroke-width: 1; }
+    #lvl-mock .house-poche { fill: var(--ink); }
+    #lvl-mock .house-earth { fill: var(--ghost); opacity: 0.4; }
+    #lvl-mock .house-text { fill: var(--soft); font-size: 9px; }
+    @media (max-width: 640px) {
+      #lvl-mock .lm-app { grid-template-columns: minmax(0, 1fr); }
+      #lvl-mock .lm-panel { border-right: 0; border-bottom: 1px solid var(--line); }
+    }
+  </style>
+
+  <div class="lm-app">
+    <aside class="lm-panel" aria-label="Levels">
+      <div class="lm-head">
+        <h2>Levels</h2>
+        <button type="button" class="lm-icon" id="lm-collapse" aria-label="Collapse panel" aria-expanded="true" title="Collapse panel">–</button>
+      </div>
+
+      <div class="lm-seg" role="group" aria-label="Plan type">
+        <button type="button" data-plan="floor" aria-pressed="true">Floor plan</button>
+        <button type="button" data-plan="ceiling" aria-pressed="false">Ceiling plan</button>
+      </div>
+
+      <div>
+        <p class="lm-eyebrow"><span>Level · mm from L0</span><span>Show</span></p>
+        <ul class="lm-levels" id="lm-levels">
+          <li data-id="L2"><button type="button" class="lm-level" data-edit="L2"><span class="lm-code">L2</span><span class="lm-name">Second floor</span><span class="lm-mm">+6 000</span></button><label class="lm-show"><input type="checkbox" data-show="L2" aria-label="Show L2 faded" /></label></li>
+          <li data-id="L1"><button type="button" class="lm-level" data-edit="L1"><span class="lm-code">L1</span><span class="lm-name">First floor</span><span class="lm-mm">+3 000</span></button><label class="lm-show"><input type="checkbox" data-show="L1" aria-label="Show L1 faded" /></label></li>
+          <li data-id="L0"><button type="button" class="lm-level" data-edit="L0"><span class="lm-code">L0</span><span class="lm-name">Ground floor</span><span class="lm-mm">0</span></button><label class="lm-show"><input type="checkbox" data-show="L0" aria-label="Show L0 faded" /></label></li>
+          <li class="lm-ref"><span class="lm-level"><span class="lm-code"></span><span class="lm-name">NGL · reference</span><span class="lm-mm">−300</span></span><span></span></li>
+          <li data-id="F"><button type="button" class="lm-level" data-edit="F"><span class="lm-code"></span><span class="lm-name">Foundation</span><span class="lm-mm">−600</span></button><label class="lm-show"><input type="checkbox" data-show="F" aria-label="Show Foundation faded" /></label></li>
+        </ul>
+        <div class="lm-actions">
+          <button type="button">Add level</button>
+          <button type="button" class="lm-link" id="lm-only">Only this level</button>
+        </div>
+      </div>
+
+      <div>
+        <p class="lm-eyebrow"><span id="lm-detail-title">L0 Ground floor</span></p>
+        <div class="lm-fields">
+          <label class="lm-field">Elevation (top of slab)<span class="lm-unit"><input type="text" id="lm-elev" value="0" /></span></label>
+          <label class="lm-field" id="lm-ceil-row">Ceiling height<span class="lm-unit"><input type="text" id="lm-ceil" value="2 902" /></span></label>
+          <label class="lm-check" id="lm-noceil-row"><input type="checkbox" id="lm-hasceil" checked /> This level has a ceiling</label>
+          <label class="lm-field" id="lm-finish-row">Screed and finish on slab<span class="lm-unit"><input type="text" id="lm-finish" value="75" /></span></label>
+          <p class="lm-note" id="lm-ffl">Finished floor +75. Walls and slab are measured bare.</p>
+          <div class="lm-fdn" id="lm-fdn">
+            <label class="lm-check"><input type="checkbox" checked /> Draw foundation walls under ground floor walls</label>
+            <label class="lm-field">Foundation wall type
+              <select><option>Masonry wall 220 mm foundation</option><option>Masonry wall 220 mm foundation perimeter</option></select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="lm-eyebrow"><span>Sections</span></p>
+        <ul class="lm-sections">
+          <li><span>Section 1</span><button type="button">Open</button></li>
+          <li><span>Section 2</span><button type="button">Open</button></li>
+          <li><span>Section 4</span><button type="button">Open</button></li>
+        </ul>
+        <div class="lm-actions">
+          <button type="button">New section</button>
+          <button type="button">Sections window</button>
+        </div>
+      </div>
+
+      <details class="lm-overview">
+        <summary>Overview</summary>
+        <svg viewBox="0 0 260 150" role="img" aria-label="Schematic section of the house: foundation, ground floor slab, first and second floor">
+          <rect class="house-earth" x="0" y="112" width="260" height="38" />
+          <line class="house-line" x1="0" y1="112" x2="260" y2="112" />
+          <rect class="house-poche" x="40" y="112" width="8" height="26" />
+          <rect class="house-poche" x="40" y="110" width="160" height="4" />
+          <rect class="house-poche" x="40" y="82" width="160" height="3" />
+          <rect class="house-poche" x="40" y="54" width="160" height="3" />
+          <rect class="house-poche" x="40" y="26" width="5" height="86" />
+          <path class="house-poche" d="M30 26 L120 4 L210 26 Z" opacity="0.25" />
+          <text class="house-text" x="206" y="111">L0 0</text>
+          <text class="house-text" x="206" y="83">L1 +3 000</text>
+          <text class="house-text" x="206" y="55">L2 +6 000</text>
+          <text class="house-text" x="52" y="140">Foundation −600</text>
+        </svg>
+      </details>
+    </aside>
+
+    <div class="lm-stage">
+      <div class="lm-stage-bar" id="lm-bar">Floor plan · <strong>L0 Ground floor</strong> · 0 mm</div>
+      <svg viewBox="0 0 420 330" role="img" aria-label="Plan showing the level being edited in dark and ticked levels faded" id="lm-svg">
+        <defs>
+          <pattern id="lm-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="10" class="ceil-hatch" />
+          </pattern>
+        </defs>
+        <g data-lvl="F" class="lvl-fdn">
+          <rect class="wall" x="46" y="46" width="328" height="238" />
+          <line class="wall inner" x1="200" y1="46" x2="200" y2="284" />
+          <line class="wall inner" x1="46" y1="170" x2="374" y2="170" />
+        </g>
+        <g data-lvl="L0">
+          <rect class="ceil" x="52" y="52" width="316" height="226" fill="url(#lm-hatch)" data-ceiling />
+          <rect class="wall" x="52" y="52" width="316" height="226" />
+          <line class="wall inner" x1="200" y1="52" x2="200" y2="278" />
+          <line class="wall inner" x1="52" y1="170" x2="200" y2="170" />
+          <line class="wall inner" x1="280" y1="170" x2="368" y2="170" />
+          <line class="wall inner" x1="280" y1="52" x2="280" y2="170" />
+        </g>
+        <g data-lvl="L1">
+          <rect class="ceil" x="52" y="52" width="228" height="226" fill="url(#lm-hatch)" data-ceiling />
+          <rect class="wall" x="52" y="52" width="228" height="226" />
+          <line class="wall inner" x1="150" y1="52" x2="150" y2="278" />
+          <line class="wall inner" x1="52" y1="150" x2="150" y2="150" />
+        </g>
+        <g data-lvl="L2">
+          <rect class="ceil" x="52" y="52" width="140" height="120" fill="url(#lm-hatch)" data-ceiling />
+          <rect class="wall" x="52" y="52" width="140" height="120" />
+          <line class="wall inner" x1="122" y1="52" x2="122" y2="172" />
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var root = document.getElementById("lvl-mock");
+      var levels = {
+        L2: { code: "L2", name: "Second floor", elev: 6000, ceil: 2902, finish: null, hasCeil: true },
+        L1: { code: "L1", name: "First floor", elev: 3000, ceil: 2902, finish: null, hasCeil: true },
+        L0: { code: "L0", name: "Ground floor", elev: 0, ceil: 2902, finish: 75, hasCeil: true },
+        F: { code: "", name: "Foundation", elev: -600, ceil: null, finish: null, hasCeil: false }
+      };
+      var order = ["F", "L0", "L1", "L2"];
+      var state = { active: "L0", plan: "floor", shown: { F: true } };
+
+      function mm(n) {
+        var s = Math.abs(Math.round(n)).toLocaleString("en-ZA").replace(/[,\u00a0]/g, " ");
+        return n < 0 ? "\u2212" + s : n > 0 ? "+" + s : "0";
+      }
+      function label(id) {
+        var l = levels[id];
+        return (l.code ? l.code + " " : "") + l.name;
+      }
+
+      function render() {
+        var active = levels[state.active];
+        root.querySelectorAll(".lm-levels li[data-id]").forEach(function (li) {
+          var id = li.dataset.id;
+          var editing = id === state.active;
+          li.classList.toggle("is-editing", editing);
+          var btn = li.querySelector(".lm-level");
+          if (editing) btn.setAttribute("aria-current", "true");
+          else btn.removeAttribute("aria-current");
+          var tag = btn.querySelector(".lm-tag");
+          if (editing && !tag) {
+            tag = document.createElement("span");
+            tag.className = "lm-tag";
+            tag.textContent = "editing";
+            btn.querySelector(".lm-name").appendChild(tag);
+          } else if (!editing && tag) {
+            tag.remove();
+          }
+          var box = li.querySelector("[data-show]");
+          box.checked = editing || Boolean(state.shown[id]);
+          box.disabled = editing;
+        });
+
+        root.querySelectorAll("[data-plan]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.dataset.plan === state.plan));
+        });
+        var ceilBtn = root.querySelector('[data-plan="ceiling"]');
+        ceilBtn.disabled = !active.hasCeil;
+        if (!active.hasCeil && state.plan === "ceiling") state.plan = "floor";
+
+        order.forEach(function (id) {
+          var g = root.querySelector('#lm-svg [data-lvl="' + id + '"]');
+          var on = id === state.active;
+          var faded = !on && state.shown[id];
+          g.style.display = on || faded ? "" : "none";
+          g.classList.toggle("lvl-active", on);
+          g.classList.toggle("lvl-faded", Boolean(faded));
+          var ceil = g.querySelector("[data-ceiling]");
+          if (ceil) ceil.style.display = on && state.plan === "ceiling" ? "" : "none";
+        });
+        order.slice().sort(function (a, b) { return a === state.active ? 1 : b === state.active ? -1 : 0; })
+          .forEach(function (id) { root.querySelector("#lm-svg").appendChild(root.querySelector('#lm-svg [data-lvl="' + id + '"]')); });
+
+        var bar = root.querySelector("#lm-bar");
+        var planName = state.plan === "ceiling" ? "Ceiling plan" : "Floor plan";
+        var height = state.plan === "ceiling" ? active.elev + active.ceil : active.elev;
+        bar.textContent = "";
+        bar.append(planName + " \u00b7 ");
+        var strong = document.createElement("strong");
+        strong.textContent = label(state.active);
+        bar.append(strong, " \u00b7 " + mm(height) + " mm");
+
+        root.querySelector("#lm-detail-title").textContent = label(state.active);
+        root.querySelector("#lm-elev").value = mm(active.elev).replace("+", "");
+        var fdn = state.active === "F";
+        root.querySelector("#lm-ceil-row").style.display = fdn || !active.hasCeil ? "none" : "";
+        root.querySelector("#lm-noceil-row").style.display = fdn ? "none" : "";
+        root.querySelector("#lm-hasceil").checked = active.hasCeil;
+        root.querySelector("#lm-ceil").value = active.ceil ? mm(active.ceil).replace("+", "") : "";
+        // Screed and finish is one figure for the ground floor only; the
+        // foundation settings show only on the foundation level.
+        var ground = state.active === "L0";
+        root.querySelector("#lm-finish-row").style.display = ground ? "" : "none";
+        root.querySelector("#lm-ffl").style.display = ground ? "" : "none";
+        root.querySelector("#lm-fdn").style.display = fdn ? "" : "none";
+        root.querySelector("#lm-finish").value = active.finish == null ? "" : String(active.finish);
+        root.querySelector("#lm-finish").placeholder = "Not known yet";
+        root.querySelector("#lm-ffl").textContent = active.finish == null
+          ? "Finished floor not known yet. Walls and slab are measured bare."
+          : "Finished floor " + mm(active.elev + active.finish) + ". Walls and slab are measured bare.";
+        var others = order.filter(function (id) { return id !== state.active && state.shown[id]; }).length;
+        root.querySelector("#lm-only").textContent = others ? "Only this level" : "Show the level below";
+      }
+
+      root.addEventListener("click", function (e) {
+        var edit = e.target.closest("[data-edit]");
+        if (edit) {
+          var prev = state.active;
+          state.active = edit.dataset.edit;
+          var below = order[order.indexOf(state.active) - 1];
+          if (state.shown[prev] === undefined && below === prev) state.shown[prev] = true;
+          render();
+          return;
+        }
+        var plan = e.target.closest("[data-plan]");
+        if (plan && !plan.disabled) {
+          state.plan = plan.dataset.plan;
+          render();
+          return;
+        }
+        var collapse = e.target.closest("#lm-collapse");
+        if (collapse) {
+          var app = root.querySelector(".lm-app");
+          var closed = app.classList.toggle("is-collapsed");
+          collapse.textContent = closed ? "+" : "\u2013";
+          collapse.setAttribute("aria-expanded", String(!closed));
+          collapse.setAttribute("aria-label", closed ? "Open the Levels panel" : "Collapse panel");
+          collapse.title = closed ? "Open the Levels panel" : "Collapse panel";
+          return;
+        }
+        if (e.target.closest("#lm-only")) {
+          var any = order.some(function (id) { return id !== state.active && state.shown[id]; });
+          state.shown = {};
+          if (!any) {
+            var under = order[order.indexOf(state.active) - 1] || order[order.indexOf(state.active) + 1];
+            if (under) state.shown[under] = true;
+          }
+          render();
+        }
+      });
+      root.addEventListener("change", function (e) {
+        if (e.target.dataset.show) {
+          state.shown[e.target.dataset.show] = e.target.checked;
+          render();
+        }
+        if (e.target.id === "lm-hasceil") {
+          levels[state.active].hasCeil = e.target.checked;
+          render();
+        }
+      });
+      render();
+    })();
+  </script>
+</div>
+
+<ul class="notes">
+  <li><strong>One row per level.</strong> Floor plan and Ceiling plan are two views of the same level, so the ceiling rows and the "Roof · eaves" stop are gone from the list.</li>
+  <li><strong>Ceiling plan is greyed out</strong> on the foundation, and on any level where "This level has a ceiling" is unticked.</li>
+  <li><strong>Elevation is the top of the bare slab.</strong> Screed and finish is set once, on the ground floor, and the finished floor is shown as a note.</li>
+  <li><strong>Foundation walls</strong> are set on the Foundation level: click it to see them.</li>
+  <li><strong>Show</strong> fades other levels in under the one you are editing. "Only this level" clears them.</li>
+  <li><strong>Sections</strong> keep their numbers after a delete. Open shows one in the Sections window; each also has a numbered head on the plan.</li>
+  <li><strong>Overview</strong> keeps the schematic house, closed by default. The – button folds the whole panel away.</li>
+</ul>
+</div>
+</body>
+</html>
