@@ -17,7 +17,7 @@ import { area as polyArea, perimeter as polyPerimeter, pointInPoly } from "./geo
 import { roofEaveDropM, roofOffsetMm, roofOverhangMm, roofPitch2Deg, roofPlanAreas, roofRidgeOffsetMm } from "./roof.js";
 import { roofEavesElevation } from "./level-view.js";
 import { syncRoomBounds } from "./room-bound.js";
-import { levelAboveRise, lookDownLevelId } from "./level-view.js";
+import { levelAboveRise, lookDownLevelId, wallTopRise } from "./level-view.js";
 import {
   ATTACHABLE_KINDS,
   attachChainReaches,
@@ -141,7 +141,7 @@ export function objectLabel(pack, obj) {
 export function statedHeight(pack, obj) {
   if (Number.isFinite(obj?.height)) return obj.height;
   if (obj?.top === "level-above") {
-    const rise = levelAboveRise(pack?.levels, effectiveLevel(obj, pack));
+    const rise = wallTopRise(pack?.levels, effectiveLevel(obj, pack), obj);
     if (rise !== null) return rise;
   }
   return skuDrawnHeight(skuById(pack, obj?.sku));

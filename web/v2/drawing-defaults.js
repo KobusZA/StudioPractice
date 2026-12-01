@@ -44,32 +44,45 @@ export function armPlacement(state, item, skus) {
 
 /**
  * The top a wall is placed with, from the Top setting on the options bar.
- * `choice` is `{ mode: "level-above" | "fixed", height }` with the height in
- * metres, or null to keep the type's own default (`defaultTop`). A fixed
- * height left blank is the type's height. "Up to level above" needs a level
- * above (`rise` not null); without one the wall stands at a fixed height.
- * Returns the `top` and `height` to write on the segment.
+ * `choice` is `{ mode: "level-above", levelId, offset }` (levelId null is the
+ * next level up, offset in metres) or `{ mode: "fixed", height }` with the
+ * height in metres, or null to keep the type's own default (`defaultTop`). A
+ * fixed height left blank is the type's height. A level top needs a level to
+ * run to (`riseTo(levelId)` not null); without one the wall stands at a fixed
+ * height. Returns the `top`, `height`, `topLevel` and `topOffset` to write.
  */
-export function placedWallTop(choice, { defaultTop = null, rise = null } = {}) {
+export function placedWallTop(choice, { defaultTop = null, rise = null, riseTo = null } = {}) {
   const mode = choice?.mode;
-  if (mode === "level-above" && rise != null) return { top: "level-above", height: null };
+  const levelId = mode === "level-above" ? choice.levelId ?? null : null;
+  const reach = levelId && riseTo ? riseTo(levelId) : rise;
+  if (mode === "level-above" && reach != null) {
+    const offset = Number(choice.offset) || 0;
+    return { top: "level-above", height: null, topLevel: levelId, topOffset: offset };
+  }
   if (mode === "fixed" || mode === "level-above") {
     const height = Number(choice.height);
-    return { top: null, height: height > 0 ? height : null };
+    return { top: null, height: height > 0 ? height : null, topLevel: null, topOffset: 0 };
   }
-  return { top: defaultTop === "level-above" && rise != null ? "level-above" : null, height: null };
+  return { top: defaultTop === "level-above" && rise != null ? "level-above" : null, height: null, topLevel: null, topOffset: 0 };
 }
 
 /**
- * What the Top setting shows for the armed type: the mode, and the height in
- * metres the next wall would get. `typeHeight` is the type's own height, which
- * a fixed choice with no height of its own falls back to.
+ * What the Top setting shows for the armed type: the mode, the level (null
+ * for the next one up), the top offset, and the height in metres the next
+ * wall would get. `typeHeight` is the type's own height, which a fixed
+ * choice with no height of its own falls back to.
  */
-export function placementTopShown(choice, { defaultTop = null, rise = null, typeHeight = null } = {}) {
-  const placed = placedWallTop(choice, { defaultTop, rise });
+export function placementTopShown(choice, { defaultTop = null, rise = null, riseTo = null, typeHeight = null, baseOffset = 0 } = {}) {
+  const placed = placedWallTop(choice, { defaultTop, rise, riseTo });
   const mode = placed.top === "level-above" ? "level-above" : "fixed";
-  const height = mode === "level-above" ? rise : (placed.height ?? typeHeight);
-  return { mode, height: Number.isFinite(height) ? height : null };
+  const reach = placed.topLevel && riseTo ? riseTo(placed.topLevel) : rise;
+  const height = mode === "level-above" ? reach + placed.topOffset - (Number(baseOffset) || 0) : (placed.height ?? typeHeight);
+  return {
+    mode,
+    levelId: placed.topLevel,
+    offset: placed.topOffset,
+    height: Number.isFinite(height) ? height : null,
+  };
 }
 
 /** A placed door stays armed. A window still returns to Select. */

@@ -338,6 +338,10 @@ export function applyFloorRemoval(doc, target) {
   for (const key of ["rooms", "segments", "slabs", "roofs", "beams", "stairs", "lines", "separations", "regions", "dimensions", "notes", "revisionClouds"]) {
     take(key);
   }
+  // A wall that ran up to a removed level runs to the next storey up instead.
+  for (const seg of doc.segments || []) {
+    if (ids.has(seg.topLevel)) delete seg.topLevel;
+  }
   take("openings", (row) => walls.has(row.wallId));
   take("finishRuns", (row) => walls.has(row.wallId));
   take("finishRegions", (row) => slabs.has(row.slabId));
@@ -507,6 +511,42 @@ export function levelAboveRise(levels, levelId) {
     (l) => l.elevation > floor + 1e-6 && !isReferenceLevel(l) && !l.parentId
   );
   return above ? above.elevation - self.elevation : null;
+}
+
+/**
+ * The level a wall tied to a level runs up to: its chosen `topLevel` when
+ * that is still above its base, else the next storey up (what "Up to level
+ * above" always meant). Null when there is neither.
+ */
+export function wallTopLevel(levels, levelId, topLevel = null) {
+  const ordered = orderedLevels(levels);
+  const self = ordered.find((l) => l.id === levelId);
+  if (!self || !Number.isFinite(self.elevation)) return null;
+  if (topLevel) {
+    const chosen = ordered.find((l) => l.id === topLevel);
+    if (chosen && !isReferenceLevel(chosen) && Number.isFinite(chosen.elevation) && chosen.elevation > self.elevation + 1e-6) {
+      return chosen;
+    }
+  }
+  const rise = levelAboveRise(levels, levelId);
+  if (rise === null) return null;
+  return ordered.find(
+    (l) => !isReferenceLevel(l) && !l.parentId && Math.abs(l.elevation - (self.elevation + rise)) < 1e-6
+  ) || null;
+}
+
+/**
+ * Height of a wall whose top is tied to a level, as Revit reads it: from the
+ * base (its level plus `baseOffset`) to the top level plus `topOffset`. The
+ * top stays at the level whatever the base does. Null with no level to run
+ * to, or when that is not above the base.
+ */
+export function wallTopRise(levels, levelId, { topLevel = null, topOffset = 0, baseOffset = 0 } = {}) {
+  const self = (levels || []).find((l) => l.id === levelId);
+  const top = wallTopLevel(levels, levelId, topLevel);
+  if (!top || !Number.isFinite(self?.elevation)) return null;
+  const height = top.elevation + (Number(topOffset) || 0) - (self.elevation + (Number(baseOffset) || 0));
+  return height > 1e-6 ? Math.round(height * 1e6) / 1e6 : null;
 }
 
 /** "level-above" when a wall type of `height` is a full storey on `levelId`

@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261201-section-levels" />
+  <link rel="stylesheet" href="./v2.css?v=20261201-wall-top" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -311,12 +311,26 @@
             </label>
           </div>
           <div class="plan-loc wall-place-top" id="v2-wall-top" hidden>
-            <label class="field-stack" title="Where the walls you place next stop. Up to the level above follows that level if it moves. A fixed height does not.">
+            <label class="field-stack" title="How far above this level the walls you place next start, in millimetres. Negative starts them below it. Blank is 0.">
+              <span class="draw-name">Base offset</span>
+              <span class="unit-field">
+                <input id="v2-wall-base-off" type="text" inputmode="decimal" autocomplete="off" aria-label="Base offset in millimetres" placeholder="0" />
+                <span class="unit">mm</span>
+              </span>
+            </label>
+            <label class="field-stack" title="Where the walls you place next stop. Up to a level follows that level if it moves. A fixed height does not.">
               <span class="draw-name">Top</span>
               <select id="v2-wall-top-mode">
-                <option value="level-above">Up to level above</option>
+                <option value="next">Up to next level</option>
                 <option value="fixed">Fixed height</option>
               </select>
+            </label>
+            <label class="field-stack" id="v2-wall-top-off-wrap" title="How far above the top level the walls stop, in millimetres. Negative stops them under it, e.g. −255 to stop under the slab.">
+              <span class="draw-name">Top offset</span>
+              <span class="unit-field">
+                <input id="v2-wall-top-off" type="text" inputmode="decimal" autocomplete="off" aria-label="Top offset in millimetres" placeholder="0" />
+                <span class="unit">mm</span>
+              </span>
             </label>
             <label class="field-stack" title="Height of the walls you place next. Typing a height places them at that fixed height.">
               <span class="draw-name">Height</span>
@@ -937,6 +951,35 @@
             <div class="elev-finish-callout" id="v2-ctx-elev-callout" hidden></div>
           </div>
           <div class="fin-panel" id="v2-ctx-finish" hidden></div>
+          <!-- A wall's base and top, as Revit's four properties. Never folded:
+               where a wall ends is the first thing asked of it. -->
+          <div class="wall-levels" id="v2-ctx-wall-levels" hidden>
+            <label title="The level the wall stands on.">Base
+              <select id="v2-ctx-base-level"></select>
+            </label>
+            <label title="How far above its base level the wall starts, in millimetres. Negative starts it below, e.g. −50 for a sunken bathroom.">Base offset
+              <span class="plan-context-field">
+                <input id="v2-ctx-base-off" type="text" inputmode="decimal" autocomplete="off" placeholder="0" />
+                <span>mm</span>
+              </span>
+            </label>
+            <label title="Where the wall stops. Up to a level follows that level when it moves. A fixed height does not.">Top
+              <select id="v2-ctx-top-level"></select>
+            </label>
+            <label id="v2-ctx-top-off-wrap" title="How far above the top level the wall stops, in millimetres. Negative stops it under, e.g. −255 to stop under the slab.">Top offset
+              <span class="plan-context-field">
+                <input id="v2-ctx-top-off" type="text" inputmode="decimal" autocomplete="off" placeholder="0" />
+                <span>mm</span>
+              </span>
+            </label>
+            <label title="The wall's height from its base to its top. Typing a height fixes it there.">Height
+              <span class="plan-context-field">
+                <input id="v2-ctx-wall-height" type="text" inputmode="decimal" autocomplete="off" />
+                <span>mm</span>
+              </span>
+            </label>
+            <p class="hint" id="v2-ctx-wall-levels-msg" hidden></p>
+          </div>
           <details class="wall-more" id="v2-ctx-wall-more" hidden>
             <summary>Wall height and other settings</summary>
             <div class="wall-more-fields" id="v2-ctx-wall-more-fields">
@@ -1596,6 +1639,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261201-slab-sketch"></script>
+  <script type="module" src="./ui.js?v=20261201-wall-top"></script>
 </body>
 </html>

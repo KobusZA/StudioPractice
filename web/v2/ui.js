@@ -68,7 +68,18 @@ import {
   togglePlanLevel,
   parseLevelMm,
   lookDownLevelId,
-} from "./level-view.js?v=20261201-add-level";
+  wallTopLevel,
+} from "./level-view.js?v=20261201-wall-top";
+import {
+  VARIES,
+  applyBaseTop,
+  levelLabel as wallLevelLabel,
+  summariseBaseTop,
+  validateBaseTop,
+  wallBaseChoices,
+  wallBaseTop,
+  wallTopChoices,
+} from "./wall-top.js?v=20261201-wall-top";
 import { addLevelPlan, applyLevelReveal, applyStartingLevels, nextLevelSuggestion, validateAddLevel } from "./add-level.js?v=20261201-add-level";
 import { offAngleEdges, offAngleMessage, sketchEdges } from "./slab-sketch.js?v=20261201-slab-sketch";
 import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
@@ -229,7 +240,7 @@ import {
   wallFootprint,
   wallPlanColour,
   WALL_EXISTING_EDGE,
-} from "./drawing-defaults.js?v=20261110-fillet-join";
+} from "./drawing-defaults.js?v=20261201-wall-top";
 import { area as polyArea, bbox, centroid, clampDeltaInside, clampToPoly, clipPolygon, clipSegToRect, distToSeg, fitPolygonToHost, formatLengthMm, headingDeg, parseLengthMm, pointInPoly, roundGrid, translatePolyEdge } from "./geom.js?v=20261108-ridge";
 import { SNAP_PIXEL_TOL, GAP_MAX_M, ALIGN_ORIGIN_MAX_M, CHAIN_GUIDE_DEG, NICE_MIN_STEP_M, PROBE_VECTORS, applyNicePoint, bestLinearMoveSnap, chainAngleTarget, collectSnapEdges, collectSnapTargets, isExactPointSnap, nearestAlignments, resolveProbes, snapEdgeToLine, snapLengthFrom, snapLinearEnd, snapNiceDelta, snapPoint, snapToFace } from "./snap.js?v=20261110-angle-snap";
 import { DEFAULT_ROOF_OVERHANG_MM, DEFAULT_ROOF_PITCH, ROOF_CUT_MIN_AREA, applyRoofOverhang, commitRoofAnchors, gableProfile, normalizeRoofCutKind, roofEdgeFromBase, roofGuideLines, roofHasBase, floorOffsetMm, roofOffsetMm, roofOverhangMm, roofEaveDropM, roofPitch2Deg, roofPlanAreas, roofRidgeAlongX, roofRidgeOffsetMm } from "./roof.js?v=20261109-floor-offsets";
@@ -259,7 +270,7 @@ import {
   hostedFinishRegionsOf,
   carryFinishRegionsToLevel,
   translateShape,
-} from "./model.js?v=20261201-add-level";
+} from "./model.js?v=20261201-wall-top";
 import { historyAction, historyListHtml } from "./history-panel.js?v=20261103-history-icons";
 import { clearShapeLink, enclosedFace, exteriorOuterFaces, footprintFace, footprintOuterFace, spaceAt, syncRoomBounds } from "./room-bound.js?v=20261108-ridge";
 import { DEFAULT_REGION_CONVENTION, REGION_CONVENTIONS, hatchLines, regionConvention } from "./region.js?v=20261111-annot3";
@@ -270,7 +281,7 @@ import { FINISH_CATEGORIES, finishId, finishSwatch, normalizeFinishProducts, nor
 import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, productsHtml, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261201-bare-walls";
 import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261116-align-dots";
 import { FLOOR_TYPE_GROUPS, alignFloorPoint, faceToPlan, floorBox, floorFaceOf, floorFrameFromHold, floorHoldCentered, floorPictureSvg, planToFace, resolveFloorFinishOpen, trackFloorHold } from "./floor-picture.js?v=20261108-floor-scale";
-import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationSku, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261201-slab-datum";
+import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationSku, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261201-wall-top";
 import { floorBuildUpStated, groundStorey, onGroundStorey, spotLevelLabel } from "./floor-levels.js?v=20261201-slab-datum";
 import { migrateToSlabDatum } from "./slab-datum.js?v=20261201-slab-datum";
 import { findJoinTarget, resolveJoin, sideTowardTarget } from "./wall-join.js?v=20261022-corner-b";
@@ -336,7 +347,7 @@ import {
   levelElevation,
   objectLabel,
   resolvedBase,
-} from "./compile.js?v=20261201-slab-datum";
+} from "./compile.js?v=20261201-wall-top";
 import { exportDxf } from "./dxf.js?v=20261111-annot3";
 import { exportIfc } from "./ifc.js";
 import { boqRows, bomRows, familyHeadingAt, scheduleCode, scheduleLineKey, scheduleTotal, untypedFittingLines } from "./schedule.js?v=20261116-foundation-takeoff";
@@ -623,6 +634,9 @@ const el = {
   wallTop: document.getElementById("v2-wall-top"),
   wallTopMode: document.getElementById("v2-wall-top-mode"),
   wallTopH: document.getElementById("v2-wall-top-h"),
+  wallBaseOff: document.getElementById("v2-wall-base-off"),
+  wallTopOff: document.getElementById("v2-wall-top-off"),
+  wallTopOffWrap: document.getElementById("v2-wall-top-off-wrap"),
   tempDim: document.getElementById("v2-temp-dim"),
   noteEdit: document.getElementById("v2-note-edit"),
   ctxText: document.getElementById("v2-ctx-text"),
@@ -740,6 +754,14 @@ const el = {
   ctxStatus: document.getElementById("v2-ctx-status"),
   ctxOLevel: document.getElementById("v2-ctx-olevel"),
   ctxOLevelWrap: document.getElementById("v2-ctx-olevel-wrap"),
+  ctxWallLevels: document.getElementById("v2-ctx-wall-levels"),
+  ctxBaseLevel: document.getElementById("v2-ctx-base-level"),
+  ctxBaseOff: document.getElementById("v2-ctx-base-off"),
+  ctxTopLevel: document.getElementById("v2-ctx-top-level"),
+  ctxTopOff: document.getElementById("v2-ctx-top-off"),
+  ctxTopOffWrap: document.getElementById("v2-ctx-top-off-wrap"),
+  ctxWallHeight: document.getElementById("v2-ctx-wall-height"),
+  ctxWallLevelsMsg: document.getElementById("v2-ctx-wall-levels-msg"),
   ctxTop: document.getElementById("v2-ctx-top"),
   ctxTopWrap: document.getElementById("v2-ctx-top-wrap"),
   ctxWallH: document.getElementById("v2-ctx-wallh"),
@@ -1081,9 +1103,12 @@ let wallSideFlip = false;
 // Shift while a wall is being drawn keeps it horizontal or vertical.
 let orthoHeld = false;
 // The Top setting on the options bar, per wall function (walls, boundary,
-// foundations): `{ mode, height }`, or absent for the type's own default.
-// A session setting, like the location line; it is not written to the job.
+// foundations): `{ mode, levelId, offset }` or `{ mode, height }`, or absent
+// for the type's own default. A session setting, like the location line; it
+// is not written to the job.
 let placeTopMemory = {};
+// Base offset for the walls placed next, metres. Session only, like the Top setting.
+let placeBaseOffsetM = 0;
 // The selected wall's dimension strings, as drawn this frame, so a click can
 // open one for typing. `tempDimEdit` is the one open now.
 let wallDimHits = [];
@@ -22616,9 +22641,7 @@ function commitFillet(plan) {
   if (isStripFooting(newSku)) {
     seg.top = defaultSegmentTop(pack.levels, activeLevel, newSku);
   } else {
-    const placed = placedWallTop(currentPlaceTop(), placementTopContext());
-    seg.top = placed.top;
-    if (placed.height != null) seg.height = placed.height;
+    applyPlacedTop(seg);
   }
   store.pushUndo(historyPlaced("Filleted", "wall"));
   const result = applyFillet(store.doc, plan, seg, { skuById });
@@ -25218,9 +25241,7 @@ function commitWall(drawn) {
   if (isStripFooting(newSku)) {
     seg.top = defaultSegmentTop(pack.levels, activeLevel, newSku);
   } else {
-    const placed = placedWallTop(currentPlaceTop(), placementTopContext());
-    seg.top = placed.top;
-    if (placed.height != null) seg.height = placed.height;
+    applyPlacedTop(seg);
   }
   if (isFaceLocation(location)) seg.location = location;
   const arc = wallDraft?.arcPhase ? draftCentrelineArc() : null;
@@ -25969,11 +25990,177 @@ function stationIdForObject(stations, obj) {
   return selectedInspectorStationId(stations, levelId, activeStationId);
 }
 
+/** Drawn walls in the selection whose base and top can be set: not strip
+ * footings, which have a depth, not a top. */
+function selectedBaseTopWalls() {
+  return store.selected
+    .filter((ref) => ref.kind === "segment")
+    .map((ref) => objByRef(ref))
+    .filter((seg) => seg && !isStripFooting(skuById(seg.sku)) && skuById(seg.sku)?.category !== "beam");
+}
+
+function baseTopOf(seg) {
+  const drawn = wallsCache.find((w) => w.id === seg.id)?.height;
+  return wallBaseTop(pack.levels, seg, effectiveLevel(seg, pack), drawn);
+}
+
+let wallLevelsMessage = "";
+
+/** Base, base offset, top, top offset and height for the selected wall, unfolded. */
+function syncWallLevels(segs) {
+  const list = segs || [];
+  const show = list.length === 1;
+  setHidden(el.ctxWallLevels, !show);
+  if (!show) {
+    wallLevelsMessage = "";
+    return;
+  }
+  const f = summariseBaseTop(list.map(baseTopOf));
+  const fmt = (m) => (m === VARIES ? "" : Math.abs(m) < 5e-4 ? "" : String(Math.round(m * 1000)));
+  const varies = (input, value) => {
+    if (!input) return;
+    input.placeholder = value === VARIES ? "Varies" : "0";
+  };
+  if (el.ctxBaseLevel && activeEl() !== el.ctxBaseLevel) {
+    const opts = (f.baseLevel === VARIES ? [`<option value="" disabled>Varies</option>`] : [])
+      .concat(wallBaseChoices(pack.levels).map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(wallLevelLabel(l))}</option>`));
+    el.ctxBaseLevel.innerHTML = opts.join("");
+    el.ctxBaseLevel.value = f.baseLevel === VARIES ? "" : f.baseLevel;
+  }
+  if (el.ctxBaseOff && activeEl() !== el.ctxBaseOff) el.ctxBaseOff.value = fmt(f.baseOffset);
+  varies(el.ctxBaseOff, f.baseOffset);
+  if (el.ctxTopLevel && activeEl() !== el.ctxTopLevel) {
+    const baseId = f.baseLevel === VARIES ? effectiveLevel(list[0], pack) : f.baseLevel;
+    fillWallTopOptions(el.ctxTopLevel, baseId, { varies: f.topChoice === VARIES });
+    el.ctxTopLevel.value = f.topChoice === VARIES ? "" : f.topChoice === "fixed" || f.topChoice === "next" ? f.topChoice : `level:${f.topChoice}`;
+  }
+  setHidden(el.ctxTopOffWrap, f.topChoice === "fixed");
+  if (el.ctxTopOff && activeEl() !== el.ctxTopOff) el.ctxTopOff.value = fmt(f.topOffset);
+  varies(el.ctxTopOff, f.topOffset);
+  if (el.ctxWallHeight && activeEl() !== el.ctxWallHeight) {
+    el.ctxWallHeight.value = f.height === VARIES || !Number.isFinite(f.height) ? "" : formatLengthMm(f.height);
+    el.ctxWallHeight.placeholder = f.height === VARIES ? "Varies" : "";
+  }
+  if (el.ctxWallLevelsMsg) {
+    el.ctxWallLevelsMsg.textContent = wallLevelsMessage;
+    setHidden(el.ctxWallLevelsMsg, !wallLevelsMessage);
+  }
+}
+
+/** Set one base or top field on every selected wall, or say why not and change nothing. */
+function commitWallLevels(patchFor, label) {
+  const segs = selectedBaseTopWalls();
+  if (!segs.length) return;
+  const plans = segs.map((seg) => {
+    const current = baseTopOf(seg);
+    const patch = patchFor(current, seg);
+    return { seg, current, patch, check: validateBaseTop(pack.levels, current, patch) };
+  });
+  const refused = plans.find((p) => !p.check.ok);
+  if (refused) {
+    wallLevelsMessage = segs.length > 1 ? `${refused.check.message} Nothing was changed.` : refused.check.message;
+    setStatusMessage(wallLevelsMessage, "warn");
+    render();
+    return;
+  }
+  wallLevelsMessage = "";
+  store.pushUndo(segs.length > 1 ? `${label} of ${segs.length} walls` : `${label} of ${historyThing(store.primary)}`);
+  const levelsBefore = new Set(segs.map((seg) => seg.level));
+  for (const p of plans) applyBaseTop(p.seg, p.current, p.patch);
+  store.persist();
+  const levelsAfter = new Set(segs.map((seg) => seg.level));
+  // A wall moved to another base goes with the plan, so it stays in view.
+  const [only] = levelsAfter;
+  if (levelsAfter.size === 1 && only !== activeLevel && [...levelsBefore].some((id) => id !== only)) {
+    const idx = houseStations.findIndex((s) => s.levelId === only && (s.kind === "floor" || s.kind === "foundation"));
+    if (idx >= 0) {
+      selectStationIndex(idx, { keepSelection: true });
+      return;
+    }
+  }
+  render();
+}
+
+function typedLevelMm(raw) {
+  const text = String(raw ?? "").trim();
+  if (text === "") return 0;
+  const mm = parseLevelMm(text);
+  return mm === null ? null : mm / 1000;
+}
+
+el.ctxBaseLevel?.addEventListener("change", (e) => {
+  const id = e.target.value;
+  if (!id) return;
+  const name = wallLevelLabel((pack.levels || []).find((l) => l.id === id)) || id;
+  commitWallLevels(() => ({ baseLevel: id }), `Set the base to ${name}`);
+  e.target.blur();
+});
+
+el.ctxBaseOff?.addEventListener("change", (e) => {
+  const m = typedLevelMm(e.target.value);
+  if (m === null) {
+    wallLevelsMessage = "Type the base offset in millimetres, e.g. -50.";
+    render();
+    return;
+  }
+  commitWallLevels(() => ({ baseOffset: m }), `Set the base offset to ${Math.round(m * 1000)} mm`);
+});
+
+el.ctxTopLevel?.addEventListener("change", (e) => {
+  const value = e.target.value;
+  if (!value) return;
+  const choice = value.startsWith("level:") ? value.slice(6) : value;
+  const name = choice === "fixed" ? "a fixed height" : choice === "next" ? "the next level" : wallLevelLabel((pack.levels || []).find((l) => l.id === choice)) || choice;
+  // Fixed keeps the height each wall already has, as Revit's Unconnected does.
+  commitWallLevels(() => ({ topChoice: choice }), `Set the top to ${name}`);
+  e.target.blur();
+});
+
+el.ctxTopOff?.addEventListener("change", (e) => {
+  const m = typedLevelMm(e.target.value);
+  if (m === null) {
+    wallLevelsMessage = "Type the top offset in millimetres, e.g. -255 to stop under the slab.";
+    render();
+    return;
+  }
+  commitWallLevels(() => ({ topOffset: m }), `Set the top offset to ${Math.round(m * 1000)} mm`);
+});
+
+el.ctxWallHeight?.addEventListener("change", (e) => {
+  const text = String(e.target.value).trim();
+  if (text === "") {
+    render();
+    return;
+  }
+  const m = typedMm(text);
+  if (m === undefined || m === null) {
+    wallLevelsMessage = "Type the wall height in millimetres, more than 0.";
+    render();
+    return;
+  }
+  commitWallLevels(() => ({ topChoice: "fixed", height: m }), `Set the height to ${Math.round(m * 1000)} mm`);
+});
+
+for (const input of [el.ctxBaseOff, el.ctxTopOff, el.ctxWallHeight]) {
+  input?.addEventListener("focus", () => { input.dataset.before = input.value; });
+  input?.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== "Escape") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.key === "Escape") {
+      wallLevelsMessage = "";
+      input.value = input.dataset.before ?? input.value;
+    }
+    input.blur();
+  });
+}
+
 /** "Top: up to [level] / fixed height" for a selected drawn wall. Only offered
- * where a level above exists to top out against. */
+ * where a level above exists to top out against. The base and top fields
+ * (`syncWallLevels`) replace it for a drawn wall. */
 function syncWallTop(seg) {
   const rise = seg ? levelAboveRise(pack.levels, effectiveLevel(seg, pack)) : null;
-  const show = seg && rise !== null && !isStripFooting(skuById(seg.sku));
+  const show = seg && rise !== null && !isStripFooting(skuById(seg.sku)) && el.ctxWallLevels == null;
   setHidden(el.ctxTopWrap, !show);
   if (!show || !el.ctxTop) return;
   el.ctxTop.options[0].textContent = `Up to ${levelAboveName(effectiveLevel(seg, pack))}`;
@@ -25996,11 +26183,29 @@ function currentPlaceTop() {
 /** What the Top setting reads against: the armed type on the active level. */
 function placementTopContext() {
   const sku = skuById(placeSkuId);
+  const floor = (pack.levels || []).find((l) => l.id === activeLevel)?.elevation;
   return {
     defaultTop: defaultSegmentTop(pack.levels, activeLevel, sku),
     rise: levelAboveRise(pack.levels, activeLevel),
+    riseTo: (levelId) => {
+      const to = wallTopChoices(pack.levels, activeLevel).find((l) => l.id === levelId);
+      return to && Number.isFinite(floor) ? to.elevation - floor : null;
+    },
     typeHeight: skuDrawnHeight(sku) ?? pack.system?.wallHeight ?? null,
+    baseOffset: placeBaseOffsetM,
   };
+}
+
+/** The Top and Base settings on the options bar, written onto a wall being placed. */
+function applyPlacedTop(seg) {
+  const placed = placedWallTop(currentPlaceTop(), placementTopContext());
+  seg.top = placed.top;
+  if (placed.height != null) seg.height = placed.height;
+  if (placed.top === "level-above") {
+    if (placed.topLevel) seg.topLevel = placed.topLevel;
+    if (placed.topOffset) seg.topOffset = placed.topOffset;
+  }
+  if (placeBaseOffsetM) seg.baseOffset = placeBaseOffsetM;
 }
 
 /** Top and Height on the options bar while walls are placed. A strip footing has a depth, not a top. */
@@ -26011,13 +26216,35 @@ function syncWallPlaceTop(placingWall) {
   if (!show || !el.wallTopMode) return;
   const context = placementTopContext();
   const shown = placementTopShown(currentPlaceTop(), context);
-  const up = el.wallTopMode.querySelector("option[value='level-above']");
-  if (up) {
-    up.textContent = context.rise === null ? "Up to level above (none)" : `Up to ${levelAboveName(activeLevel)}`;
-    up.disabled = context.rise === null;
+  if (activeEl() !== el.wallTopMode) {
+    fillWallTopOptions(el.wallTopMode, activeLevel);
+    el.wallTopMode.value = shown.mode === "fixed" ? "fixed" : shown.levelId ? `level:${shown.levelId}` : "next";
   }
-  if (activeEl() !== el.wallTopMode) el.wallTopMode.value = shown.mode;
+  setHidden(el.wallTopOffWrap, shown.mode === "fixed");
+  if (el.wallTopOff && activeEl() !== el.wallTopOff) el.wallTopOff.value = shown.offset ? String(Math.round(shown.offset * 1000)) : "";
+  if (el.wallBaseOff && activeEl() !== el.wallBaseOff) el.wallBaseOff.value = placeBaseOffsetM ? String(Math.round(placeBaseOffsetM * 1000)) : "";
   if (el.wallTopH && activeEl() !== el.wallTopH) el.wallTopH.value = formatLengthMm(shown.height);
+}
+
+/** "Up to next level (L1)", then every other level above `levelId`, then Fixed height. */
+function fillWallTopOptions(select, levelId, { varies = false } = {}) {
+  const above = wallTopChoices(pack.levels, levelId);
+  const next = wallTopLevel(pack.levels, levelId, null);
+  const opts = [];
+  if (varies) opts.push(`<option value="" disabled>Varies</option>`);
+  opts.push(next
+    ? `<option value="next">Up to next level (${escapeHtml(wallLevelLabel(next))})</option>`
+    : `<option value="next" disabled>Up to next level (none)</option>`);
+  for (const level of above) {
+    if (level.id === next?.id) continue;
+    opts.push(`<option value="level:${escapeHtml(level.id)}">Up to ${escapeHtml(wallLevelLabel(level))}</option>`);
+  }
+  opts.push(`<option value="fixed">Fixed height</option>`);
+  const html = opts.join("");
+  if (select.dataset.optionsHtml !== html) {
+    select.innerHTML = html;
+    select.dataset.optionsHtml = html;
+  }
 }
 
 /** Chain and Offset sit with the wall tool. A fillet picks walls already drawn, so neither applies. */
@@ -26063,11 +26290,52 @@ el.wallTopMode?.addEventListener("change", (e) => {
   if (tool !== "wall" || !activeFunction) return;
   // Switching to a fixed height keeps the number that was showing, as Revit's Unconnected does.
   const shown = placementTopShown(currentPlaceTop(), placementTopContext());
-  const choice = e.target.value === "level-above" ? { mode: "level-above" } : { mode: "fixed", height: shown.height };
+  const value = e.target.value;
+  const choice = value === "fixed"
+    ? { mode: "fixed", height: shown.height }
+    : { mode: "level-above", levelId: value.startsWith("level:") ? value.slice(6) : null, offset: shown.offset || 0 };
   placeTopMemory = { ...placeTopMemory, [activeFunction]: choice };
   e.target.blur();
   render();
 });
+
+el.wallTopOff?.addEventListener("change", (e) => {
+  if (tool !== "wall" || !activeFunction) return;
+  const mm = String(e.target.value).trim() === "" ? 0 : parseLevelMm(e.target.value);
+  if (mm === null || Math.abs(mm) > 20000) {
+    setStatusMessage("Type the top offset in millimetres, e.g. -255 to stop under the slab.", "warn");
+    render();
+    return;
+  }
+  const shown = placementTopShown(currentPlaceTop(), placementTopContext());
+  placeTopMemory = { ...placeTopMemory, [activeFunction]: { mode: "level-above", levelId: shown.levelId, offset: mm / 1000 } };
+  render();
+});
+
+el.wallBaseOff?.addEventListener("change", (e) => {
+  if (tool !== "wall") return;
+  const mm = String(e.target.value).trim() === "" ? 0 : parseLevelMm(e.target.value);
+  if (mm === null || Math.abs(mm) > 20000) {
+    setStatusMessage("Type the base offset in millimetres, e.g. -50 for a sunken floor.", "warn");
+    render();
+    return;
+  }
+  placeBaseOffsetM = mm / 1000;
+  render();
+});
+
+for (const input of [el.wallTopOff, el.wallBaseOff]) {
+  input?.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== "Escape") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.key === "Escape") {
+      const metres = input === el.wallBaseOff ? placeBaseOffsetM : placementTopShown(currentPlaceTop(), placementTopContext()).offset;
+      input.value = metres ? String(Math.round(metres * 1000)) : "";
+    }
+    input.blur();
+  });
+}
 
 el.wallTopH?.addEventListener("change", (e) => {
   if (tool !== "wall" || !activeFunction) return;
@@ -26130,7 +26398,7 @@ function syncHeightFields(obj, kind) {
   const room = kind === "room" ? obj : null;
   const opening = kind === "opening" ? obj : null;
   const segWall = seg ? wallsCache.find((w) => w.id === seg.id) : null;
-  const showSegH = Boolean(seg && segWall && !isStripFooting(skuById(seg.sku)));
+  const showSegH = Boolean(seg && segWall && !isStripFooting(skuById(seg.sku))) && !el.ctxWallLevels;
   setHidden(el.ctxWallHWrap, !(showSegH || room));
   if (el.ctxWallH && (showSegH || room) && activeEl() !== el.ctxWallH) {
     if (showSegH) {
@@ -32784,7 +33052,7 @@ function faceOpeningFieldNodes() {
 }
 
 function faceWallFieldNodes() {
-  return [el.ctxTopWrap, el.ctxWallHWrap, el.ctxAttachWrap].filter(Boolean);
+  return [el.ctxWallLevels, el.ctxTopWrap, el.ctxWallHWrap, el.ctxAttachWrap].filter(Boolean);
 }
 
 /** Put the moved size fields back where the markup left them, before the finish list is rewritten. */
@@ -32854,7 +33122,7 @@ function syncWallSettingsFold(kind) {
   for (const node of floorNodes) if (!wallNodes.includes(node)) restoreFold(node);
   if (kind === "segment") {
     for (const node of wallNodes) box.append(node);
-    setWallMoreTitle("Wall height and other settings");
+    setWallMoreTitle("Attach and other settings");
     setHidden(details, wallNodes.every((node) => node.hidden));
     return;
   }
@@ -33175,6 +33443,7 @@ function syncPlanContext() {
     setHidden(el.ctxOLevelWrap, true);
     setHidden(el.ctxTopWrap, true);
     setHidden(el.ctxWallHWrap, true);
+    setHidden(el.ctxWallLevels, true);
     setHidden(el.ctxSillWrap, true);
     setHidden(el.ctxOWidthWrap, true);
     setHidden(el.ctxOHeightWrap, true);
@@ -33232,8 +33501,9 @@ function syncPlanContext() {
   const attachable = Boolean(obj && ref && ATTACHABLE_KINDS.has(ref.kind));
   setHidden(el.ctxAttachWrap, !attachable);
   if (attachable && el.ctxAttach) el.ctxAttach.textContent = attachStateText(obj);
-  syncObjectLevel(obj && ref.kind !== "opening" && !faceEditing ? obj : null);
+  syncObjectLevel(obj && ref.kind !== "opening" && ref.kind !== "segment" && !faceEditing ? obj : null);
   syncWallTop(obj && ref.kind === "segment" && !draft ? obj : null);
+  syncWallLevels(!draft && ref?.kind === "segment" ? selectedBaseTopWalls() : null);
   syncHeightFields(obj && !draft ? obj : null, ref?.kind);
   syncWallSettingsFold(draft ? "segment" : ref?.kind);
   if (faceEditing) setHidden(el.ctxWallMore, true);

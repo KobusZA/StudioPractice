@@ -1265,6 +1265,10 @@ export function normalizeDoc(raw) {
       y2: seg.y2,
       status: seg.status === "existing" ? "existing" : "planned",
       top: seg.top === "level-above" ? "level-above" : null,
+      // The level a tied top runs to; absent is the next storey up.
+      ...(seg.top === "level-above" && typeof seg.topLevel === "string" && seg.topLevel ? { topLevel: seg.topLevel } : {}),
+      // Metres above (or below) that level.
+      ...(seg.top === "level-above" && Number.isFinite(seg.topOffset) && seg.topOffset !== 0 ? { topOffset: seg.topOffset } : {}),
       ...(typeof seg.foundation === "boolean" ? { foundation: seg.foundation } : {}),
       ...(typeof seg.foundationSku === "string" && seg.foundationSku ? { foundationSku: seg.foundationSku } : {}),
       ...(location === "exterior" || location === "interior" ? { location } : {}),

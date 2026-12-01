@@ -3455,6 +3455,21 @@ button.fin-kind {
   padding: 0 10px 10px;
 }
 
+/* Base and top: two rows of two, the height on its own, never folded. */
+.wall-levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.wall-levels[hidden] { display: none !important; }
+.wall-levels > label { min-width: 0; }
+.wall-levels > label select { width: 100%; }
+.wall-levels > .hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--warn, #8a4b0f);
+}
+
 .elev-preview .elev-band { cursor: pointer; }
 
 .elev-finish-callout {

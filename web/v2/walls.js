@@ -19,7 +19,7 @@ import {
   segLength,
 } from "./geom.js";
 import { effectiveLevel, nid, roomPolygon } from "./model.js";
-import { defaultWallTop, levelAboveRise } from "./level-view.js";
+import { defaultWallTop, levelAboveRise, wallTopRise } from "./level-view.js";
 import { arcFromRadius } from "./click-draw.js";
 import { foundationStorey, isFoundationLevel } from "./placement-warn.js";
 import {
@@ -288,10 +288,12 @@ export function deriveDrawnWalls(doc, pack, minLength = 0.3) {
       // uses its depth here so it is not extruded to `system.wallHeight`.
       height:
         seg.height
-        ?? (seg.top === "level-above" ? levelAboveRise(pack.levels, effectiveLevel(seg, pack)) : null)
+        ?? (seg.top === "level-above" ? wallTopRise(pack.levels, effectiveLevel(seg, pack), seg) : null)
         ?? skuDrawnHeight(sku)
         ?? pack.system.wallHeight,
       top: seg.top ?? null,
+      topLevel: seg.top === "level-above" ? seg.topLevel ?? null : null,
+      topOffset: seg.top === "level-above" ? seg.topOffset || 0 : 0,
       level: effectiveLevel(seg, pack),
       // Passed through untouched - compile.js resolves it, because that is
       // where the level datums and the target's height already are.
@@ -1231,12 +1233,18 @@ export function isDerivedFoundationId(id) {
  * The default top for a newly drawn segment. A foundation wall on the
  * foundation storey runs up to the ground floor: the type states no height,
  * and `system.wallHeight` would make it a storey tall. Strip footings keep
- * their depth; everything else follows `defaultWallTop`.
+ * their depth. A wall runs up to the next level when there is one, as in
+ * Revit, and takes its type height when there is not; everything else
+ * follows `defaultWallTop`.
  */
 export function defaultSegmentTop(levels, levelId, sku) {
   if (sku?.category === "foundation" && !isStripFooting(sku) && skuDrawnHeight(sku) === null) {
     const level = (levels || []).find((l) => l.id === levelId);
     if (isFoundationLevel(level) && levelAboveRise(levels, levelId) !== null) return "level-above";
+  }
+  if (sku?.category === "wall") {
+    const level = (levels || []).find((l) => l.id === levelId);
+    if (!isFoundationLevel(level) && levelAboveRise(levels, levelId) !== null) return "level-above";
   }
   return defaultWallTop(levels, levelId, skuDrawnHeight(sku));
 }
