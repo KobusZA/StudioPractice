@@ -179,8 +179,18 @@ export function ensureSections(doc) {
   return doc.sections;
 }
 
-function nextSectionName(sections) {
-  return `Section ${sections.length + 1}`;
+/** A section's number is fixed when it is made and never handed out again,
+ * so deleting Section 5 of 124 does not renumber the rest or reuse 5.
+ * `doc.sectionCount` is the highest number given so far; names and numbers
+ * already in the file count too, for documents saved before it existed. */
+export function nextSectionNumber(doc) {
+  let top = Number.isInteger(doc?.sectionCount) && doc.sectionCount > 0 ? doc.sectionCount : 0;
+  for (const s of doc?.sections || []) {
+    if (Number.isInteger(s?.number)) top = Math.max(top, s.number);
+    const m = /^Section (\d+)$/.exec(s?.name || "");
+    if (m) top = Math.max(top, Number(m[1]));
+  }
+  return top + 1;
 }
 
 /** `cut` must be a `sectionFromClicks()` result; a malformed one is refused
@@ -188,9 +198,11 @@ function nextSectionName(sections) {
  * unknown paper size. */
 export function createSection(doc, cut, { name } = {}) {
   if (!cut || cut.mode !== "section") return { ok: false, reason: "not a section cut" };
+  const number = nextSectionNumber(doc);
   const sections = ensureSections(doc);
-  const section = { id: nid("sec"), name: name || nextSectionName(sections), cut };
+  const section = { id: nid("sec"), number, name: name || `Section ${number}`, cut };
   sections.push(section);
+  doc.sectionCount = number;
   return { ok: true, section };
 }
 

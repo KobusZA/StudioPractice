@@ -149,6 +149,8 @@ export const RIBBON = [
         label: "Views",
         items: [
           { id: "section", label: "Section", command: "section" },
+          // Every saved section on the second screen: open one, or several side by side.
+          { id: "section-screen", label: "Sections window", command: "section-screen" },
           { id: "elevation", label: "Elevation", command: "elevation" },
           // Drawn on the plan, the same way a section is, so it sits with them.
           { id: "callout", label: "Call out", command: "callout" },
@@ -228,7 +230,7 @@ export const RIBBON = [
         items: [
           { id: "group", label: "Group", command: "group", needsSelection: true },
           { id: "ungroup", label: "Ungroup", command: "ungroup", needsSelection: true },
-          // Undo and Redo are on the plan strip, the History panel, and
+          // Undo and Redo are in the title bar, the History panel, and
           // Ctrl+Z / Ctrl+Y. Delete is the Delete key, and on every
           // contextual tab, so it stays defined here only for those tabs.
           { id: "delete", label: "Delete", command: "delete", needsSelection: true, contextOnly: true },

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./v2.css?v=20261111-section-side" />
+  <link rel="stylesheet" href="./v2.css?v=20261201-section-list" />
 </head>
 <body class="section-screen">
   <!-- The section on a second monitor. This page holds no document and no
@@ -37,18 +37,30 @@
     </div>
   </header>
   <main class="section-screen-main">
-    <p class="section-screen-wait" id="screen-waiting">Waiting for a section. Draw a cut on the plan.</p>
-    <div class="canvas-wrap mass-wrap section-screen-view" id="screen-view" hidden>
-      <p class="mass-gesture" id="screen-hint" hidden>Drag to pan · scroll to zoom</p>
-      <canvas id="screen-canvas"></canvas>
-      <div class="empty" id="screen-empty" hidden>
-        <h3>Nothing in this cut</h3>
-        <p>Draw the line through the plan.</p>
+    <!-- Every saved section. The plan tab fills and handles this list. -->
+    <aside class="section-screen-list" id="screen-list">
+      <h2>Sections</h2>
+      <ol class="section-screen-items" id="screen-list-items"></ol>
+      <p class="section-screen-list-note" id="screen-list-empty" hidden>No sections yet. Draw one with Section on the Document tab.</p>
+      <p class="section-screen-list-note" id="screen-list-hint" hidden>Click a section to open it. Beside shows it next to the open one, up to four at a time.</p>
+    </aside>
+    <div class="section-screen-stage">
+      <p class="section-screen-wait" id="screen-waiting">Pick a section from the list, or draw a cut on the plan.</p>
+      <div class="section-screen-panes" id="screen-panes" data-count="1" hidden>
+        <div class="canvas-wrap mass-wrap section-screen-view" id="screen-view" hidden>
+          <p class="section-pane-label" id="screen-view-label" hidden></p>
+          <p class="mass-gesture" id="screen-hint" hidden>Drag to pan · scroll to zoom</p>
+          <canvas id="screen-canvas"></canvas>
+          <div class="empty" id="screen-empty" hidden>
+            <h3>Nothing in this cut</h3>
+            <p>Draw the line through the plan.</p>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="section-screen-note" id="screen-note" hidden>
-      <p id="screen-note-text"></p>
-      <button type="button" id="screen-close" hidden>Close window</button>
+      <div class="section-screen-note" id="screen-note" hidden>
+        <p id="screen-note-text"></p>
+        <button type="button" id="screen-close" hidden>Close window</button>
+      </div>
     </div>
   </main>
   <script>
@@ -82,7 +94,7 @@
         close.hidden = state !== "closed";
         text.textContent = state === "closed"
           ? "The plan is closed."
-          : "The plan was reloaded. Draw a section on the plan to continue.";
+          : "The plan was reloaded. Open Sections window on the plan to continue.";
         document.title = "Section";
       }
       tick();

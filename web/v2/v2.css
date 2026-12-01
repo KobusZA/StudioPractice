@@ -1401,7 +1401,7 @@ tbody tr:hover { background: rgba(26, 22, 18, 0.04); }
    title + 14px padding that was eating the plan. Preview subtitle lives
    on the header title / visually-hidden copy, not a second line. */
 .chrome .topbar {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   gap: 8px 14px;
   padding: 4px 14px;
   min-height: 36px;
@@ -1911,6 +1911,130 @@ tbody tr:hover { background: rgba(26, 22, 18, 0.04); }
   font-size: 0.8rem;
 }
 
+/* Quick Access, the Word / Excel title-bar pair: flat icons, a split
+   chevron on Undo, grey when there is nothing to do. The hover is the
+   Office square, not the bordered text buttons beside New and Open. */
+.qat {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+
+.qat-split {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.chrome .topbar .qat button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #242424;
+}
+
+.chrome .topbar .qat button.qat-caret {
+  width: 16px;
+}
+
+.chrome .topbar .qat button svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  fill: currentColor;
+}
+
+.chrome .topbar .qat button.qat-caret svg {
+  width: 8px;
+  height: 5px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chrome .topbar .qat button:hover:not(:disabled),
+.chrome .topbar .qat button[aria-expanded="true"] {
+  background: #e6e6e6;
+  border-color: #c8c8c8;
+}
+
+.chrome .topbar .qat button:disabled {
+  color: #a19f9d;
+  opacity: 1;
+}
+
+.chrome .topbar .qat button:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+
+.qat-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 220px;
+  max-width: 320px;
+  max-height: 340px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 0 0;
+  background: #fff;
+  border: 1px solid #c8c6c4;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  color: #201f1e;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+}
+
+.qat-menu[hidden] { display: none; }
+
+.chrome .topbar .qat .qat-menu button {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chrome .topbar .qat .qat-menu button:hover,
+.chrome .topbar .qat .qat-menu button.is-picked,
+.chrome .topbar .qat .qat-menu button.is-picked:hover {
+  background: #cde6f7;
+  border-color: transparent;
+}
+
+.qat-menu-status {
+  position: sticky;
+  bottom: 0;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-top: 1px solid #edebe9;
+  background: #fff;
+  color: #605e5c;
+}
+
 /* Sign-in is a separate screen, not a veil over the planner. Hide the
    editor until a session exists so the drawing never sits behind the form. */
 body.auth-pending,
@@ -2292,7 +2416,7 @@ body.library-home {
 
 @media (max-width: 960px) {
   .chrome .topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
   }
 
   .chrome .actions {
@@ -3474,6 +3598,17 @@ button.fin-kind {
   padding: 12px 12px 14px;
   border-right: 1px solid var(--line);
   box-shadow: none;
+  /* One face for the whole drawer. Size and weight still vary; the rail
+     labels are the reference. Form controls do not inherit a face. */
+  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+.level-widget h2,
+.level-widget input,
+.level-widget select,
+.level-widget button,
+.level-widget textarea {
+  font-family: inherit;
 }
 
 .level-widget h2 {
@@ -3488,7 +3623,6 @@ button.fin-kind {
 
 .level-cut-name {
   flex-shrink: 0;
-  font-family: Fraunces, Georgia, serif;
   font-size: 1.05rem;
   font-weight: 500;
   margin: 0 0 2px;
@@ -3502,7 +3636,6 @@ button.fin-kind {
 
 /* The level code is a muted prefix, so the name reads first. */
 .level-cut-code {
-  font-family: "Source Sans 3", sans-serif;
   font-size: 0.78rem;
   color: var(--ink-soft);
   margin-right: 2px;
@@ -3540,6 +3673,57 @@ button.fin-kind {
   grid-column: 2;
   font-size: 0.72rem;
   color: var(--ink-soft);
+}
+
+.level-show {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 0 10px;
+  border: 0;
+  min-width: 0;
+}
+.level-show[hidden] { display: none; }
+.level-show legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.level-show-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.level-show-list label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+  font-size: 0.8rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.level-show-list input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.level-show-list .is-editing label { cursor: default; font-weight: 600; }
+.level-show-mm {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.level-show-note {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
 }
 
 .level-section-head {
@@ -8926,12 +9110,114 @@ body.section-screen {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+}
+
+.section-screen-list {
+  flex: 0 0 220px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 12px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+}
+.section-screen-list h2 {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.section-screen-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.section-screen-items li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+.section-screen-items .section-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.section-screen-items .section-open.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.section-screen-items .section-open.beside {
+  border-color: var(--ink);
+}
+.section-screen-items .section-row-btn {
+  flex: 0 0 auto;
+  padding-inline: 6px;
+  font-size: 0.75rem;
+}
+.section-screen-list-note {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.section-screen-list-note[hidden] { display: none; }
+
+.section-screen-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
   flex-direction: column;
 }
+
+.section-screen-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 1px;
+  background: var(--line);
+}
+.section-screen-panes[data-count="2"],
+.section-screen-panes[data-count="3"],
+.section-screen-panes[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.section-screen-panes[hidden] { display: none !important; }
+.section-screen-panes > .canvas-wrap { background-color: var(--paper); }
 
 .section-screen-view {
   flex: 1 1 auto;
   min-height: 0;
+}
+
+.section-pane-label {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 4px 2px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgba(244, 237, 225, 0.92);
+  border-radius: 99px;
+}
+.section-pane-label[hidden] { display: none !important; }
+.section-pane-label button {
+  padding: 0 7px;
+  font-size: 0.72rem;
+  line-height: 1.6;
 }
 
 .section-screen-wait,
@@ -8952,7 +9238,9 @@ body.section-screen {
 
 body.section-screen[data-link] .section-screen-bar,
 body.section-screen[data-link] .section-screen-wait,
-body.section-screen[data-link] .section-screen-view { display: none !important; }
+body.section-screen[data-link] .section-screen-view,
+body.section-screen[data-link] .section-screen-list,
+body.section-screen[data-link] .section-screen-panes { display: none !important; }
 
 .wall-screen-face {
   flex: 1 1 auto;

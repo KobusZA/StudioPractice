@@ -1401,11 +1401,13 @@ export function normalizeDoc(raw) {
       const far = Number(s.cut.far);
       return {
         id: s.id,
+        ...(Number.isInteger(s.number) && s.number > 0 ? { number: s.number } : {}),
         name: typeof s.name === "string" && s.name.trim() ? s.name.trim() : "Section",
         cut: { mode: "section", origin, along, look, length, far: far > 0 ? far : 20 },
       };
     })
     .filter(Boolean);
+  if (Number.isInteger(raw.sectionCount) && raw.sectionCount > 0) doc.sectionCount = raw.sectionCount;
   // Same drop-rather-than-half-load rule as `sections` above, checked
   // against `direction` instead of a positive `length`: an elevation has no
   // drawn length, so a malformed cut is one with a direction this file does

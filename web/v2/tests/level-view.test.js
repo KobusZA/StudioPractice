@@ -36,6 +36,9 @@ import {
   sectionMm,
   railLabelYs,
   sectionPartShown,
+  planShowableLevels,
+  fadedPlanLevels,
+  togglePlanLevel,
 } from "../level-view.js";
 import { ribbonItems } from "../ribbon.js";
 import { normalizeDoc, emptyDoc } from "../model.js";
@@ -46,6 +49,38 @@ const levels = [
   { id: "02 L1", elevation: 3 },
   { id: "03 L2", elevation: 6 },
 ];
+
+test("the plan list offers storeys top to bottom, without splits or reference levels", () => {
+  const withExtras = [
+    ...levels,
+    { id: "NGL", elevation: -0.3, kind: "reference" },
+    { id: "GF step", elevation: -0.17, parentId: "01 GFL" },
+  ];
+  assert.deepEqual(planShowableLevels(withExtras).map((l) => l.id), ["03 L2", "02 L1", "01 GFL", "00 FOUNDATION"]);
+});
+
+test("with no pick, the plan fades the neighbour the ghost always showed", () => {
+  assert.deepEqual(fadedPlanLevels(levels, "02 L1"), [{ levelId: "01 GFL", look: "down" }]);
+  assert.deepEqual(fadedPlanLevels(levels, "00 FOUNDATION"), [{ levelId: "01 GFL", look: "up" }]);
+});
+
+test("a pick fades exactly the levels picked, lowest first, never the active one", () => {
+  const faded = fadedPlanLevels(levels, "02 L1", { shown: ["03 L2", "00 FOUNDATION", "02 L1"] });
+  assert.deepEqual(faded.map((f) => f.levelId), ["00 FOUNDATION", "03 L2"]);
+});
+
+test("an empty pick shows the active level alone, and so does isolating it", () => {
+  assert.deepEqual(fadedPlanLevels(levels, "02 L1", { shown: [] }), []);
+  assert.deepEqual(fadedPlanLevels(levels, "02 L1", { isolate: true }), []);
+  assert.deepEqual(fadedPlanLevels(levels, "02 L1", { isolate: true, shown: ["03 L2"] }), []);
+});
+
+test("ticking a level starts from what the plan was already showing", () => {
+  assert.deepEqual(togglePlanLevel(levels, "02 L1", null, "03 L2", true), ["01 GFL", "03 L2"]);
+  assert.deepEqual(togglePlanLevel(levels, "02 L1", null, "01 GFL", false), []);
+  assert.deepEqual(togglePlanLevel(levels, "02 L1", ["03 L2"], "03 L2", false), []);
+  assert.deepEqual(togglePlanLevel(levels, "02 L1", [], "02 L1", true), []);
+});
 
 test("look-down is the storey immediately below, not every level under the cut", () => {
   assert.equal(lookDownLevelId(levels, "02 L1"), "01 GFL");

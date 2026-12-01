@@ -52,6 +52,44 @@ export function ghostContext(levels, activeId) {
   return null;
 }
 
+/**
+ * Storeys the "Levels on the plan" list offers, top to bottom: every cut
+ * level except split levels, which draw with their parent storey.
+ */
+export function planShowableLevels(levels) {
+  return cutLevels(levels).filter((l) => !l.parentId).reverse();
+}
+
+/**
+ * Other levels the plan draws faded under the active one. `shown` is the
+ * user's pick of level ids; null means they have not picked, and the plan
+ * ghosts the neighbour as `ghostContext` says. An empty pick shows the
+ * active level alone. Isolating the cut shows nothing else either way.
+ */
+export function fadedPlanLevels(levels, activeId, { isolate = false, shown = null } = {}) {
+  if (isolate) return [];
+  if (!Array.isArray(shown)) {
+    const ghost = ghostContext(levels, activeId);
+    return ghost ? [ghost] : [];
+  }
+  const picked = new Set(shown);
+  return planShowableLevels(levels)
+    .filter((l) => l.id !== activeId && picked.has(l.id))
+    .reverse()
+    .map((l) => ({ levelId: l.id, look: "down" }));
+}
+
+/** The user's pick after ticking or unticking `levelId`. Starting from no
+ * pick, the faded levels on screen are the starting point. */
+export function togglePlanLevel(levels, activeId, shown, levelId, on) {
+  const current = Array.isArray(shown)
+    ? shown.filter((id) => id !== activeId)
+    : fadedPlanLevels(levels, activeId).map((f) => f.levelId);
+  const next = current.filter((id) => id !== levelId);
+  if (on && levelId !== activeId) next.push(levelId);
+  return next;
+}
+
 // What "Show only this level" keeps. The neighbour ghost is never part of
 // this cut. The tracing sheet stays: Hide sheet is how it leaves the plan.
 // A floor or foundation plan keeps the whole storey. A ceiling plan keeps

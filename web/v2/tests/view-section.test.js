@@ -41,6 +41,47 @@ test("createSection saves the cut and names sections in order, like Revit's Sect
   assert.equal(doc.sections.length, 2);
 });
 
+test("a deleted section's number is never handed out again", () => {
+  const doc = emptyDoc();
+  createSection(doc, cut());
+  const second = createSection(doc, cut());
+  createSection(doc, cut());
+  removeSection(doc, second.section.id);
+  const next = createSection(doc, cut());
+  assert.equal(next.section.name, "Section 4");
+  assert.equal(next.section.number, 4);
+});
+
+test("deleting the newest section still does not reuse its number", () => {
+  const doc = emptyDoc();
+  createSection(doc, cut());
+  const last = createSection(doc, cut());
+  removeSection(doc, last.section.id);
+  assert.equal(createSection(doc, cut()).section.name, "Section 3");
+});
+
+test("a section given its own name still takes the next number", () => {
+  const doc = emptyDoc();
+  createSection(doc, cut(), { name: "Long section A-A" });
+  assert.equal(createSection(doc, cut()).section.name, "Section 2");
+});
+
+test("numbering carries on from a saved file, counter and all", () => {
+  const doc = emptyDoc();
+  createSection(doc, cut());
+  const gone = createSection(doc, cut());
+  removeSection(doc, gone.section.id);
+  const reloaded = normalizeDoc(JSON.parse(JSON.stringify(doc)));
+  assert.equal(reloaded.sections[0].number, 1);
+  assert.equal(createSection(reloaded, cut()).section.name, "Section 3");
+});
+
+test("a file saved before section numbers existed carries on from its names", () => {
+  const old = createSection(emptyDoc(), cut()).section;
+  const doc = normalizeDoc({ sections: [{ id: old.id, name: "Section 7", cut: old.cut }] });
+  assert.equal(createSection(doc, cut()).section.name, "Section 8");
+});
+
 test("createSection accepts an explicit name", () => {
   const doc = emptyDoc();
   const { section } = createSection(doc, cut(), { name: "Long section A-A" });

@@ -252,7 +252,7 @@ test("the permanent Modify tab keeps only the commands with no other home", () =
 test("Call out sits with Section, and site tools share one Site group", () => {
   const document = RIBBON.find((t) => t.id === "document");
   const views = document.groups.find((g) => g.label === "Views");
-  assert.deepEqual(views.items.map((item) => item.id), ["section", "elevation", "callout", "grids"]);
+  assert.deepEqual(views.items.map((item) => item.id), ["section", "section-screen", "elevation", "callout", "grids"]);
   const site = document.groups.find((g) => g.label === "Site");
   assert.deepEqual(site.items.map((item) => item.id), ["property-line", "sg-coords", "building-line", "contours", "platform"]);
   const output = RIBBON.find((t) => t.id === "output");

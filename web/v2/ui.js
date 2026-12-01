@@ -32,10 +32,9 @@
 import { complianceGaps, normalizePackUnits, GEOMETRY_LENGTH_KEYS } from "./schema.js";
 import { RULE_PACK, evaluateCompliance, groupFindingsByPart, summarizeFindings } from "./rules.js";
 import { deriveBuildingLine, hitPropertyLine, setBuildingLine, setPropertyLine, setSgReference } from "./site.js?v=20261015-property";
-import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261111-footing-batch";
+import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261201-section-screen";
 import { closeOverflowMenus, decorateRibbon, fitRibbon } from "./ribbon-fit.js?v=20261111-footing-batch";
 import {
-  ghostContext,
   MAX_FLOORS_TO_ADD,
   floorsAvailableToAdd as floorsAvailableToAddFor,
   canAddFloor as canAddFloorFor,
@@ -68,7 +67,10 @@ import {
   sectionMm,
   railLabelYs,
   sectionPartShown,
-} from "./level-view.js?v=20261111-level-name";
+  planShowableLevels,
+  fadedPlanLevels,
+  togglePlanLevel,
+} from "./level-view.js?v=20261201-plan-levels";
 import { foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261109-eaves-floor";
 import {
   alignSelection,
@@ -257,7 +259,7 @@ import {
   hostedFinishRegionsOf,
   carryFinishRegionsToLevel,
   translateShape,
-} from "./model.js?v=20261116-foundation-type";
+} from "./model.js?v=20261201-section-number";
 import { historyAction, historyListHtml } from "./history-panel.js?v=20261103-history-icons";
 import { clearShapeLink, enclosedFace, exteriorOuterFaces, footprintFace, footprintOuterFace, spaceAt, syncRoomBounds } from "./room-bound.js?v=20261108-ridge";
 import { DEFAULT_REGION_CONVENTION, REGION_CONVENTIONS, hatchLines, regionConvention } from "./region.js?v=20261111-annot3";
@@ -359,7 +361,7 @@ import {
   visualizePromptId,
 } from "./visualize-prompts.js?v=20261107-viz-refs";
 import { drawLookPlan, lookPlanCaption } from "./look-plan.js";
-import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261111-section-side";
+import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261201-section-number";
 import { ELEVATION_DIRECTIONS, elevationDirectionLabel, createElevation, ensureElevations, elevationById } from "./elevation.js";
 import { calloutFromClicks, createCallout, ensureCallouts, calloutById, calloutExtent } from "./callout.js";
 import {
@@ -596,6 +598,9 @@ const el = {
   cutMeta: document.getElementById("v2-cut-meta"),
   levelIsolate: document.getElementById("v2-level-isolate"),
   levelIsolateNote: document.getElementById("v2-level-isolate-note"),
+  levelShow: document.getElementById("v2-level-show"),
+  levelShowList: document.getElementById("v2-level-show-list"),
+  levelShowNote: document.getElementById("v2-level-show-note"),
   sectionDatum: document.getElementById("v2-section-datum"),
   slabName: document.getElementById("v2-slab-name"),
   floorBuildUpNote: document.getElementById("v2-floor-build-up-note"),
@@ -1447,6 +1452,17 @@ let activeLevel = null;
 // sheet stays; Hide sheet is what takes it off. Hit-testing stays on what
 // is drawn. The widget checkbox and the ribbon command share this flag.
 let isolateCurrentLevel = window.localStorage.getItem("v2-level-isolate") === "1";
+
+// Levels the user ticked to see faded under the one they are editing. Null
+// until they tick one: the plan then ghosts the neighbour, as above. A view
+// setting, kept per browser like the isolate flag.
+const PLAN_LEVELS_KEY = "v2-plan-levels";
+let planShownLevels = (() => {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(PLAN_LEVELS_KEY) || "null");
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : null;
+  } catch { return null; }
+})();
 
 // Room sizes on the plan strip: each room's width and depth and the overall
 // size, worked out on the fly. A view setting, kept per browser; nothing is
@@ -4102,6 +4118,7 @@ function renderLevelCut() {
       || sectionPartShown(s.kind, planLevel, part.dataset);
     part.classList.toggle("dim", isolateCurrentLevel && !kept);
   }
+  syncLevelShowList();
 }
 
 /** Commits to station `idx`: switches the active level when it belongs to a
@@ -4271,6 +4288,7 @@ function wireLevelWidget() {
   el.levelIsolate?.addEventListener("change", () => {
     setIsolateCurrentLevel(el.levelIsolate.checked);
   });
+  wireLevelShowList();
   syncLevelIsolateControl();
 }
 
@@ -4281,8 +4299,61 @@ function syncLevelIsolateControl() {
   if (el.levelIsolateNote) {
     el.levelIsolateNote.textContent = isolateCurrentLevel
       ? "On: the plan hides the rest. The section fades it."
-      : "Off: the neighbouring level is ghosted.";
+      : "Off: the levels ticked below are faded.";
   }
+  syncLevelShowList();
+}
+
+/** "Levels on the plan": the level being edited, and a tick for every other
+ * level to fade in under it. */
+function syncLevelShowList() {
+  if (!el.levelShow || !el.levelShowList) return;
+  const rows = pack && activeLevel ? planShowableLevels(widgetLevels) : [];
+  setHidden(el.levelShow, rows.length < 2);
+  if (rows.length < 2) return;
+  const faded = new Set(fadedPlanLevels(pack.levels, activeLevel, { isolate: isolateCurrentLevel, shown: planShownLevels })
+    .map((f) => f.levelId));
+  el.levelShowList.innerHTML = rows.map((level) => {
+    const { code, name } = levelDisplayName(level);
+    const editing = level.id === activeLevel;
+    const label = `${code ? `<span class="level-cut-code">${escapeHtml(code)}</span> ` : ""}${escapeHtml(name)}`;
+    return `<li class="${editing ? "is-editing" : ""}">
+      <label>
+        <input type="checkbox" data-plan-level="${escapeHtml(level.id)}" ${editing || faded.has(level.id) ? "checked" : ""} ${editing ? "disabled" : ""} />
+        <span class="level-show-name">${label}</span>
+        <span class="level-show-mm">${editing ? "editing" : `${sectionMm(level.elevation, true)} mm`}</span>
+      </label>
+    </li>`;
+  }).join("");
+  if (el.levelShowNote) {
+    el.levelShowNote.innerHTML = planShownLevels === null
+      ? "The level next to this one is faded. Tick any others to see them too."
+      : `${faded.size ? "Ticked levels are faded and cannot be picked." : "Only the level you are editing is shown."} <button type="button" class="mode-link" data-plan-level-reset>Back to automatic</button>`;
+  }
+}
+
+function setPlanShownLevels(next) {
+  planShownLevels = Array.isArray(next) ? next : null;
+  try {
+    if (planShownLevels) window.localStorage.setItem(PLAN_LEVELS_KEY, JSON.stringify(planShownLevels));
+    else window.localStorage.removeItem(PLAN_LEVELS_KEY);
+  } catch { /* private mode */ }
+  syncLevelShowList();
+  render();
+}
+
+function wireLevelShowList() {
+  el.levelShowList?.addEventListener("change", (event) => {
+    const box = event.target.closest?.("[data-plan-level]");
+    if (!box || !activeLevel) return;
+    const next = togglePlanLevel(pack.levels, activeLevel, planShownLevels, box.dataset.planLevel, box.checked);
+    // Ticking another level is asking to see it, so "only this level" goes off.
+    setPlanShownLevels(next);
+    if (box.checked && isolateCurrentLevel) setIsolateCurrentLevel(false);
+  });
+  el.levelShowNote?.addEventListener("click", (event) => {
+    if (event.target.closest?.("[data-plan-level-reset]")) setPlanShownLevels(null);
+  });
 }
 
 function setIsolateCurrentLevel(on) {
@@ -4369,9 +4440,8 @@ function draw() {
   // the candidates are re-drawn on top: the wrong thing is never clickable
   // rather than clickable-and-then-refused.
   if (attachPick) ctx.globalAlpha = 0.3;
-  if (!isolateCurrentLevel) {
-    const ghost = ghostContext(pack.levels, activeLevel);
-    if (ghost) drawPlanLevel(ghost.levelId, walls, { ghost: true, look: ghost.look });
+  for (const faded of fadedPlanLevels(pack.levels, activeLevel, { isolate: isolateCurrentLevel, shown: planShownLevels })) {
+    drawPlanLevel(faded.levelId, walls, { ghost: true, look: faded.look });
   }
   drawPlanLevel(activeLevel, walls, {
     allow: (role) => !isolateCurrentLevel || isolateShows(activeStationKind(), role),
@@ -12906,14 +12976,134 @@ function onRibbonFunction(item) {
 
 /** One entry point so the ribbon, the keyboard and the header buttons agree. */
 function stepHistory(dir) {
+  closeUndoMenu();
   if (dir === "redo") store.redo();
   else store.undo();
+  afterHistoryStep();
+}
+
+function afterHistoryStep() {
+  // A thickness typed into Floor build-up is only a preview until it is
+  // committed. Undo restores the document; the preview must not keep painting
+  // the number that was just undone.
+  if (el.floorBuildUp && activeEl() !== el.floorBuildUp) buildUpPreviewMm = undefined;
   syncPackLevels();
   drawLevelSwitcher();
   drawRibbon();
   render();
   refreshBom();
   renderJobSettings();
+}
+
+/** Leave an in-progress move or copy so a multi-step undo is about the list. */
+function releaseHistoryGesture() {
+  setPanMode(false);
+  if (moveSession?.base) abandonMove();
+  else if (tool === "move") endMoveTool();
+  if (copySession) abandonCopy();
+  else if (tool === "copy") endCopyTool();
+}
+
+function committedUndoLabels() {
+  return store.undoStack.filter((entry) => !entry.pending).map((entry) => entry.label || "Edit");
+}
+
+let undoMenuCount = 0;
+
+function undoMenuOpen() {
+  const menu = document.getElementById("v2-undo-list");
+  return Boolean(menu && !menu.hidden);
+}
+
+function closeUndoMenu() {
+  const menu = document.getElementById("v2-undo-list");
+  if (menu) menu.hidden = true;
+  document.getElementById("v2-undo-menu")?.setAttribute("aria-expanded", "false");
+  undoMenuCount = 0;
+}
+
+function setUndoMenuHover(count, { scroll = false } = {}) {
+  undoMenuCount = count;
+  const menu = document.getElementById("v2-undo-list");
+  if (!menu) return;
+  let current = null;
+  menu.querySelectorAll("[data-steps]").forEach((btn) => {
+    const on = Number(btn.dataset.steps) <= count;
+    btn.classList.toggle("is-picked", on);
+    if (on && Number(btn.dataset.steps) === count) current = btn;
+  });
+  if (scroll && current) current.scrollIntoView({ block: "nearest" });
+  const status = document.getElementById("v2-undo-status");
+  if (status) status.textContent = count ? `Undo ${count} ${count === 1 ? "Action" : "Actions"}` : "Undo";
+}
+
+function openUndoMenu() {
+  const labels = committedUndoLabels();
+  const menu = document.getElementById("v2-undo-list");
+  if (!menu || !labels.length) return;
+  const recentFirst = labels.slice().reverse();
+  menu.innerHTML = recentFirst.map((label, index) => {
+    const steps = index + 1;
+    return `<button type="button" role="menuitem" data-steps="${steps}" title="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+  }).join("") + `<div class="qat-menu-status" id="v2-undo-status">Undo</div>`;
+  menu.hidden = false;
+  document.getElementById("v2-undo-menu")?.setAttribute("aria-expanded", "true");
+  undoMenuCount = 0;
+  menu.querySelectorAll("[data-steps]").forEach((btn) => {
+    btn.addEventListener("mouseenter", () => setUndoMenuHover(Number(btn.dataset.steps)));
+    btn.addEventListener("click", () => undoSteps(Number(btn.dataset.steps)));
+  });
+}
+
+function toggleUndoMenu() {
+  if (undoMenuOpen()) closeUndoMenu();
+  else openUndoMenu();
+}
+
+/**
+ * Jump back several committed steps, the way the Undo chevron does in Word.
+ * A press that never became an edit is dropped first and is not one of the steps.
+ */
+function undoSteps(count) {
+  closeUndoMenu();
+  releaseHistoryGesture();
+  let dropped = false;
+  if (store.undoStack.at(-1)?.pending) dropped = store.dropUndo({ restore: true });
+  let done = 0;
+  const n = Math.max(0, count | 0);
+  for (let i = 0; i < n; i++) {
+    if (!store.undo()) break;
+    done += 1;
+  }
+  if (done || dropped) afterHistoryStep();
+}
+
+/** Arrow keys and Enter while the Undo list is open. Other keys close it. */
+function undoMenuHandlesKey(ev) {
+  if (!undoMenuOpen()) return false;
+  const total = committedUndoLabels().length;
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    closeUndoMenu();
+    return true;
+  }
+  if (ev.key === "ArrowDown") {
+    ev.preventDefault();
+    setUndoMenuHover(Math.min(total, (undoMenuCount || 0) + 1), { scroll: true });
+    return true;
+  }
+  if (ev.key === "ArrowUp") {
+    ev.preventDefault();
+    setUndoMenuHover(Math.max(1, (undoMenuCount || 1) - 1), { scroll: true });
+    return true;
+  }
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    undoSteps(undoMenuCount || 1);
+    return true;
+  }
+  closeUndoMenu();
+  return false;
 }
 
 let historyOpen = true;
@@ -12937,14 +13127,21 @@ function syncHistoryPanel() {
   }
   const canUndo = store.canUndo();
   const canRedo = store.redoStack.length > 0;
-  for (const id of ["v2-undo", "v2-history-undo"]) {
+  for (const id of ["v2-undo", "v2-undo-menu", "v2-history-undo"]) {
     const btn = document.getElementById(id);
     if (btn) btn.disabled = !canUndo;
   }
+  const undoBtn = document.getElementById("v2-undo");
+  if (undoBtn) undoBtn.title = canUndo ? "Undo (Ctrl+Z)" : "Nothing to undo";
+  const caret = document.getElementById("v2-undo-menu");
+  if (caret) caret.title = canUndo ? "Undo several steps" : "Nothing to undo";
   for (const id of ["v2-redo", "v2-history-redo"]) {
     const btn = document.getElementById(id);
     if (btn) btn.disabled = !canRedo;
   }
+  const redoBtn = document.getElementById("v2-redo");
+  if (redoBtn) redoBtn.title = canRedo ? "Redo (Ctrl+Y)" : "Nothing to redo";
+  if (!canUndo && undoMenuOpen()) closeUndoMenu();
   const key = `${canUndo}|${canRedo}`;
   if (key !== lastHistoryKey) {
     lastHistoryKey = key;
@@ -12954,9 +13151,11 @@ function syncHistoryPanel() {
   if (notice) setStatusMessage(notice);
 }
 
+// "v2-history-shown": closed unless the user opened it. A new key, so a panel
+// left open under the old one starts closed too.
 function setHistoryOpen(open) {
   historyOpen = Boolean(open);
-  try { localStorage.setItem("v2-history-open", historyOpen ? "1" : "0"); } catch { /* private mode */ }
+  try { localStorage.setItem("v2-history-shown", historyOpen ? "1" : "0"); } catch { /* private mode */ }
   const panel = document.getElementById("v2-history");
   if (panel) panel.hidden = !historyOpen;
   const toggle = document.getElementById("v2-history-toggle");
@@ -12967,11 +13166,20 @@ function setHistoryOpen(open) {
 }
 
 function wireHistory() {
-  try { historyOpen = localStorage.getItem("v2-history-open") !== "0"; } catch { historyOpen = true; }
+  try { historyOpen = localStorage.getItem("v2-history-shown") === "1"; } catch { historyOpen = false; }
   setHistoryOpen(historyOpen);
   document.getElementById("v2-history-hide")?.addEventListener("click", () => setHistoryOpen(false));
   document.getElementById("v2-history-toggle")?.addEventListener("click", () => setHistoryOpen(!historyOpen));
   document.getElementById("v2-redo")?.addEventListener("click", () => runCommand("redo"));
+  document.getElementById("v2-undo-menu")?.addEventListener("click", () => {
+    if (!store.canUndo()) return;
+    toggleUndoMenu();
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    if (!undoMenuOpen()) return;
+    if (ev.target instanceof Element && ev.target.closest(".qat-split")) return;
+    closeUndoMenu();
+  });
   document.getElementById("v2-history-undo")?.addEventListener("click", () => runCommand("undo"));
   document.getElementById("v2-history-redo")?.addEventListener("click", () => runCommand("redo"));
 }
@@ -13033,6 +13241,7 @@ function runCommand(name) {
     case "view-3d": openMassing(); return;
     case "view-camera": startCameraLook(); return;
     case "section": startSectionCut(); return;
+    case "section-screen": openSectionsWindow(); return;
     case "elevation": openElevationPicker(); return;
     case "callout": startCalloutCrop(); return;
     case "revision": startRevisionCloud(); return;
@@ -13472,6 +13681,11 @@ let sectionPaintQueued = false;
 let sectionStatusFilter = "both";
 let sectionShowServices = false;
 let sectionFloatPos = null;
+// Sections shown beside the main one on the second screen: { id, view, node }.
+// Their canvases live in that window's document and go with it.
+let sectionPanes = [];
+let sectionListKey = "";
+const SECTION_PANES_MAX = 4;
 
 function sectionHostPref() {
   try {
@@ -13585,6 +13799,7 @@ function dismissSectionWindow() {
   sectionView = null;
   sectionViewDoc = null;
   sectionHold = null;
+  forgetSectionPanes();
   try { delete window.__tspSectionScreen; } catch { /* nothing to remove */ }
   if (win) {
     try { win.close(); } catch { /* already going */ }
@@ -13608,7 +13823,8 @@ function startSectionWatch() {
       if (sectionViewDoc && sectionViewDoc !== doc && doc.getElementById("screen-canvas")) {
         sectionView = null;
         sectionViewDoc = null;
-        paintSectionScreen(sectionHold || { reframe: true });
+        forgetSectionPanes();
+        if (!paintSectionScreen(sectionHold || { reframe: true })) showSectionScreenIdle();
       }
     } catch { /* mid-navigation */ }
   }, 400);
@@ -13619,7 +13835,10 @@ function adoptSectionWindow(win) {
   window.__tspSectionScreen = win;
   if (!win.__tspSectionResize) {
     win.__tspSectionResize = true;
-    win.addEventListener("resize", () => sectionView?.resize());
+    win.addEventListener("resize", () => {
+      sectionView?.resize();
+      for (const pane of sectionPanes) pane.view.resize();
+    });
   }
   startSectionWatch();
 }
@@ -13632,6 +13851,7 @@ function sectionScreenClosed() {
   sectionView = null;
   sectionViewDoc = null;
   sectionHold = null;
+  forgetSectionPanes();
   try { delete window.__tspSectionScreen; } catch { /* nothing to remove */ }
   const live = sectionLive;
   setStatusMessage("The second screen was closed.", "ok", live?.cut ? {
@@ -13655,6 +13875,7 @@ function retrySectionScreen() {
     sectionView = null;
     sectionViewDoc = null;
     sectionHold = null;
+    forgetSectionPanes();
     try { delete window.__tspSectionScreen; } catch { /* nothing to remove */ }
     setStatusMessage("The browser blocked the second screen. Allow pop-ups for this site, then try again.", "warn");
     if (cut) openMassing(cut);
@@ -13708,15 +13929,32 @@ function bindSectionChrome(doc) {
           other.classList.toggle("active", other === btn);
         });
         sectionView?.setStatusFilter(sectionStatusFilter);
+        for (const pane of sectionPanes) pane.view.setStatusFilter(sectionStatusFilter);
       });
     });
     doc.getElementById("screen-services")?.addEventListener("change", (event) => {
       sectionShowServices = Boolean(event.target.checked);
       sectionView?.setShowServices(sectionShowServices);
+      for (const pane of sectionPanes) pane.view.setShowServices(sectionShowServices);
       if (sectionLive?.cut) paintSectionScreen({ reframe: false });
     });
     doc.querySelectorAll("[data-section-host]").forEach((btn) => {
       btn.addEventListener("click", () => chooseSectionHost(btn.dataset.sectionHost));
+    });
+    doc.getElementById("screen-list-items")?.addEventListener("click", (event) => {
+      const btn = event.target.closest?.("[data-section-act]");
+      if (!btn) return;
+      const id = btn.dataset.sectionId;
+      if (btn.dataset.sectionAct === "open") openSavedSection(id);
+      else if (btn.dataset.sectionAct === "beside") addSectionBeside(id);
+      else if (btn.dataset.sectionAct === "delete") deleteSavedSection(id);
+    });
+    doc.getElementById("screen-panes")?.addEventListener("click", (event) => {
+      const btn = event.target.closest?.("[data-pane-act]");
+      if (!btn) return;
+      const id = btn.dataset.sectionId;
+      if (btn.dataset.paneAct === "close") closeSectionPane(id);
+      else if (btn.dataset.paneAct === "fit") fitSectionPane(id);
     });
   }
   doc.querySelectorAll("[data-section-status]").forEach((btn) => {
@@ -13757,7 +13995,209 @@ function syncSectionPanes(show) {
   const job = store.doc?.name || "Untitled job";
   const next = show ? `Section · ${name}` : `Section · ${job}`;
   if (doc.title !== next) doc.title = next;
+  const panes = doc.getElementById("screen-panes");
+  if (panes) {
+    panes.hidden = !show;
+    panes.dataset.count = String(1 + sectionPanes.length);
+  }
+  // With more than one section up, each pane names itself.
+  const label = doc.getElementById("screen-view-label");
+  if (label) {
+    label.hidden = !show || !sectionPanes.length;
+    label.textContent = name;
+  }
+  syncSectionList(true);
   syncSectionHostButtons();
+}
+
+/** The saved sections on the second screen: open one, put one beside, delete one. */
+function syncSectionList(force = false) {
+  if (!sectionScreenAlive()) return;
+  let doc;
+  try { doc = sectionWin.document; } catch { return; }
+  const list = doc.getElementById("screen-list-items");
+  if (!list) return;
+  const sections = ensureSections(store.doc);
+  const besideIds = new Set(sectionPanes.map((p) => p.id));
+  const key = JSON.stringify([sections.map((s) => [s.id, s.name]), sectionLive?.id || null, [...besideIds]]);
+  if (!force && key === sectionListKey && list.dataset.filled === "1") return;
+  sectionListKey = key;
+  list.dataset.filled = "1";
+  const full = 1 + sectionPanes.length >= SECTION_PANES_MAX;
+  list.innerHTML = sections.map((s) => {
+    const open = s.id === sectionLive?.id;
+    const beside = besideIds.has(s.id);
+    const id = escapeHtml(s.id);
+    const canBeside = sectionLive?.cut && !open && !beside && !full;
+    return `<li>
+      <button type="button" class="section-open${open ? " active" : ""}${beside ? " beside" : ""}" data-section-act="open" data-section-id="${id}" title="Open ${escapeHtml(s.name)}">${escapeHtml(s.name)}</button>
+      <button type="button" class="section-row-btn" data-section-act="beside" data-section-id="${id}" ${canBeside ? "" : "disabled"} title="Show it beside the section that is open">Beside</button>
+      <button type="button" class="section-row-btn" data-section-act="delete" data-section-id="${id}" title="Delete ${escapeHtml(s.name)}. Undo brings it back." aria-label="Delete ${escapeHtml(s.name)}">✕</button>
+    </li>`;
+  }).join("");
+  const empty = doc.getElementById("screen-list-empty");
+  if (empty) empty.hidden = sections.length > 0;
+  const hint = doc.getElementById("screen-list-hint");
+  if (hint) hint.hidden = sections.length === 0;
+}
+
+/** The window with no section open yet: the list, and a line saying what to do. */
+function showSectionScreenIdle(tries = 0) {
+  if (!sectionScreenAlive()) return;
+  if (!ensureSectionView()) {
+    if (tries < 40) window.setTimeout(() => showSectionScreenIdle(tries + 1), 150);
+    return;
+  }
+  syncSectionPanes(Boolean(sectionLive?.cut));
+}
+
+/** Document > Views > Sections window: the second screen with every saved section listed. */
+function openSectionsWindow() {
+  rememberSectionHost("screen");
+  if (sectionScreenAlive()) {
+    try { sectionWin.focus(); } catch { /* the browser may refuse */ }
+    showSectionScreenIdle();
+    return;
+  }
+  const sections = ensureSections(store.doc);
+  const live = sectionLive?.cut ? sectionLive : null;
+  const latest = sections[sections.length - 1];
+  if (live || latest) {
+    const pick = live || { cut: latest.cut, name: latest.name, id: latest.id };
+    if (openSectionView(pick.cut, { name: pick.name, id: pick.id })) return;
+    showSectionInPanel(pick.cut);
+    return;
+  }
+  const win = acquireSectionScreen();
+  if (!win) {
+    setStatusMessage("The browser blocked the second screen. Allow pop-ups for this site, then try again.", "warn");
+    return;
+  }
+  adoptSectionWindow(win);
+  try { win.focus(); } catch { /* the browser may refuse */ }
+  showSectionScreenIdle();
+}
+
+/** Make a saved section the main one on the second screen. */
+function openSavedSection(id) {
+  const saved = sectionById(store.doc, id);
+  if (!saved || !sectionScreenAlive()) return;
+  if (sectionPanes.some((p) => p.id === id)) removeSectionPane(id);
+  sectionLive = { cut: saved.cut, name: saved.name, id: saved.id };
+  paintSectionScreen({ reframe: true });
+}
+
+/** A second (third, fourth) section next to the main one, each with its own pan and zoom. */
+function addSectionBeside(id) {
+  const saved = sectionById(store.doc, id);
+  if (!saved || !sectionScreenAlive()) return;
+  if (!sectionLive?.cut) {
+    openSavedSection(id);
+    return;
+  }
+  if (id === sectionLive.id || sectionPanes.some((p) => p.id === id)) return;
+  if (1 + sectionPanes.length >= SECTION_PANES_MAX) return;
+  let doc;
+  try { doc = sectionWin.document; } catch { return; }
+  const host = doc.getElementById("screen-panes");
+  if (!host) return;
+  const node = doc.createElement("div");
+  node.className = "canvas-wrap mass-wrap section-screen-view";
+  node.dataset.sectionPane = id;
+  node.innerHTML = `
+    <p class="section-pane-label"><span></span>
+      <button type="button" data-pane-act="fit" data-section-id="${escapeHtml(id)}" title="Fit the cut in this pane">Fit</button>
+      <button type="button" data-pane-act="close" data-section-id="${escapeHtml(id)}" title="Take this section off the screen" aria-label="Close">✕</button>
+    </p>
+    <canvas></canvas>
+    <div class="empty" hidden><h3>Nothing in this cut</h3><p></p></div>`;
+  node.querySelector(".section-pane-label span").textContent = saved.name;
+  host.append(node);
+  const emptyEl = node.querySelector(".empty");
+  const view = createMassingView({
+    canvas: node.querySelector("canvas"),
+    emptyEl,
+    hintEl: null,
+    titleEl: null,
+    onDraw: (_cam, _payload, info) => {
+      const copy = emptyEl?.querySelector("p");
+      if (copy) copy.textContent = info?.note || "Nothing is drawn where this section cuts.";
+    },
+  });
+  sectionPanes.push({ id, view, node, fresh: true });
+  paintSectionScreen({ reframe: false });
+}
+
+function removeSectionPane(id) {
+  const pane = sectionPanes.find((p) => p.id === id);
+  if (!pane) return;
+  sectionPanes = sectionPanes.filter((p) => p !== pane);
+  try { pane.node.remove(); } catch { /* the window is going away */ }
+}
+
+function closeSectionPane(id) {
+  removeSectionPane(id);
+  if (sectionLive?.cut) paintSectionScreen({ reframe: false });
+  else syncSectionPanes(false);
+}
+
+function fitSectionPane(id) {
+  const pane = sectionPanes.find((p) => p.id === id);
+  if (!pane) return;
+  pane.fresh = true;
+  paintSectionScreen({ reframe: false });
+}
+
+/** Panes whose canvases went with a closed or reloaded window. */
+function forgetSectionPanes() {
+  sectionPanes = [];
+  sectionListKey = "";
+}
+
+/** Draw every pane beside the main one from the same compiled building. */
+function paintSectionPanes(payload) {
+  for (const pane of [...sectionPanes]) {
+    const saved = sectionById(store.doc, pane.id);
+    if (!saved) {
+      removeSectionPane(pane.id);
+      continue;
+    }
+    const label = pane.node.querySelector(".section-pane-label span");
+    if (label && label.textContent !== saved.name) label.textContent = saved.name;
+    pane.view.setShowServices(sectionShowServices);
+    pane.view.setStatusFilter(sectionStatusFilter);
+    pane.view.setServices(serviceMassingRoutes(store.doc, pack));
+    pane.view.setPayload(payload, { reframe: false });
+    if (pane.fresh || pane.view.mode() !== "section") {
+      pane.view.setSection(saved.cut);
+      pane.fresh = false;
+    }
+  }
+}
+
+/** Delete a saved section from the second screen's list. Undo brings it back. */
+function deleteSavedSection(id) {
+  const saved = sectionById(store.doc, id);
+  if (!saved) return;
+  store.pushUndo(`Deleted ${saved.name}`);
+  removeSection(store.doc, id);
+  store.persist();
+  removeSectionPane(id);
+  if (sectionLive?.id === id) {
+    const next = sectionPanes.shift();
+    if (next) {
+      try { next.node.remove(); } catch { /* the window is going away */ }
+      openSavedSection(next.id);
+    } else {
+      clearSectionScreen();
+    }
+  } else if (sectionLive?.cut) {
+    paintSectionScreen({ reframe: false });
+  } else {
+    syncSectionList(true);
+  }
+  setStatusMessage(`${saved.name} deleted. Its number is not used again.`, "ok");
+  render();
 }
 
 /** Draw the open cut. `reframe` fits it; a live edit leaves the pan and zoom. */
@@ -13781,10 +14221,14 @@ function paintSectionScreen({ reframe = false, frame = null } = {}) {
     if (frame) view.useCutFrame(frame);
     sectionHold = null;
   }
+  paintSectionPanes(payload);
   sectionSeenEpoch = sectionEpoch;
   // Layout may not have given the canvas a size in this turn. A second frame
   // is what actually fits a cut that was just shown.
-  requestAnimationFrame(() => requestAnimationFrame(() => view.resize()));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    view.resize();
+    for (const pane of sectionPanes) pane.view.resize();
+  }));
   return true;
 }
 
@@ -13797,6 +14241,7 @@ function clearSectionScreen() {
   sectionLive = null;
   sectionHold = null;
   sectionSeenEpoch = sectionEpoch;
+  for (const pane of [...sectionPanes]) removeSectionPane(pane.id);
   syncSectionPanes(false);
 }
 
@@ -13817,6 +14262,7 @@ function openSectionView(cut, { name = "Section", id = null, frame = null } = {}
   if (sectionWin !== win) {
     sectionView = null;
     sectionViewDoc = null;
+    forgetSectionPanes();
   }
   adoptSectionWindow(win);
   closeMassing();
@@ -13917,6 +14363,7 @@ function syncSectionScreen() {
     sectionScreenClosed();
     return;
   }
+  if (sectionWin) syncSectionList();
   const moving = sectionIsLiveEditing();
   if (!moving && sectionEpoch === sectionSeenEpoch) return;
   const onScreen = Boolean(sectionLive?.cut && sectionScreenAlive() && pack);
@@ -23432,6 +23879,7 @@ function wireKeyboard() {
     }
     const tag = activeEl()?.tagName;
     const typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+    if (!typing && undoMenuHandlesKey(ev)) return;
 
     if ((ev.key === "Alt" || ev.code === "AltLeft" || ev.code === "AltRight") && wallMoveDisjoinLive()) {
       ev.preventDefault();

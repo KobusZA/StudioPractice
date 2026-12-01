@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261116-foundation-takeoff" />
+  <link rel="stylesheet" href="./v2.css?v=20261201-plan-levels" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -54,6 +54,22 @@
           <img class="brand-logo" src="../logo.png" alt="StudioPractice" />
         </span>
       </button>
+      <!-- Quick access, in the Word / Excel title-bar slot: always visible,
+           icon only, independent of the ribbon tab. -->
+      <div class="qat" role="toolbar" aria-label="Quick access">
+        <div class="qat-split">
+          <button type="button" id="v2-undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.03 3.03a.75.75 0 0 1 0 1.06L3.87 5.25h5.38a4.75 4.75 0 1 1 0 9.5H6.5a.75.75 0 0 1 0-1.5h2.75a3.25 3.25 0 0 0 0-6.5H3.87l1.16 1.16a.75.75 0 1 1-1.06 1.06l-2.5-2.5a.75.75 0 0 1 0-1.06l2.5-2.5a.75.75 0 0 1 1.06 0Z"/></svg>
+          </button>
+          <button type="button" class="qat-caret" id="v2-undo-menu" aria-label="Undo several steps" title="Undo several steps" aria-haspopup="menu" aria-expanded="false" aria-controls="v2-undo-list" disabled>
+            <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1.2 5 4.8 9 1.2"/></svg>
+          </button>
+          <div class="qat-menu" id="v2-undo-list" role="menu" hidden></div>
+        </div>
+        <button type="button" id="v2-redo" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.97 3.03a.75.75 0 0 0 0 1.06l1.16 1.16H6.75a4.75 4.75 0 1 0 0 9.5H9.5a.75.75 0 0 0 0-1.5H6.75a3.25 3.25 0 0 1 0-6.5h5.38l-1.16 1.16a.75.75 0 1 0 1.06 1.06l2.5-2.5a.75.75 0 0 0 0-1.06l-2.5-2.5a.75.75 0 0 0-1.06 0Z"/></svg>
+        </button>
+      </div>
       <!-- The open job, in reading order: which job, what it is called, and
            whether what is on screen has been written anywhere. The app's own
            status trails it, because it is about the app and not the drawing. -->
@@ -370,9 +386,14 @@
           <p class="level-cut-meta" id="v2-cut-meta">—</p>
           <label class="level-isolate" title="The tracing sheet stays. Hide sheet is how it leaves the plan.">
             <input type="checkbox" id="v2-level-isolate" />
-            Show only this cut in the plan
+            Show only this level
             <small id="v2-level-isolate-note">Off: the neighbouring level is ghosted.</small>
           </label>
+          <fieldset class="level-show" id="v2-level-show" hidden>
+            <legend>Levels on the plan</legend>
+            <ul class="level-show-list" id="v2-level-show-list"></ul>
+            <p class="level-show-note" id="v2-level-show-note"></p>
+          </fieldset>
           <div class="level-section-head">
             <span>Section</span>
             <span id="v2-section-datum">mm from ground floor FFL</span>
@@ -409,8 +430,6 @@
         <div class="planner-tools plan-float-tools" id="v2-plan-tools" role="toolbar" aria-label="Plan tools">
           <button type="button" data-tool="select" class="active">Select</button>
           <button type="button" id="v2-pan" aria-pressed="false" title="Pan the plan with the left button. Esc or Pan again goes back to the tool you were using. The middle button, or Alt-drag, pans without switching.">Pan</button>
-          <button type="button" id="v2-undo">Undo</button>
-          <button type="button" id="v2-redo" disabled>Redo</button>
           <button type="button" id="v2-history-toggle" aria-pressed="true" title="Show or hide the history (F6)">History</button>
           <!-- How you look at the loaded sheet, not commands on it. Shown only
                while a sheet is loaded; synced by syncSheetToggles() in ui.js. -->
@@ -1582,6 +1601,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261116-foundation-takeoff"></script>
+  <script type="module" src="./ui.js?v=20261201-plan-levels"></script>
 </body>
 </html>
