@@ -76,6 +76,16 @@ export function summariseBaseTop(rows) {
   };
 }
 
+/**
+ * Ids of the walls standing on `levelId`, for "Select all walls on this
+ * level". `levelOf(seg)` is the wall's effective level; `eligible(seg)` says
+ * whether a base and top apply (a strip footing has a depth instead).
+ */
+export function wallsOnLevel(segments, levelId, { levelOf = (s) => s.level, eligible = () => true } = {}) {
+  if (!levelId) return [];
+  return (segments || []).filter((seg) => seg && levelOf(seg) === levelId && eligible(seg)).map((seg) => seg.id);
+}
+
 /** `L0 → L1 · 3 000`, or `L0 · 2 700 fixed` - the label a wall shows on hover. */
 export function wallTopLabel(levels, seg, levelId, drawnHeight = null) {
   const f = wallBaseTop(levels, seg, levelId, drawnHeight);

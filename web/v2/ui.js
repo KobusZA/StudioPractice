@@ -79,7 +79,8 @@ import {
   wallBaseChoices,
   wallBaseTop,
   wallTopChoices,
-} from "./wall-top.js?v=20261201-wall-top";
+  wallsOnLevel,
+} from "./wall-top.js?v=20261201-multi-walls";
 import { addLevelPlan, applyLevelReveal, applyStartingLevels, nextLevelSuggestion, validateAddLevel } from "./add-level.js?v=20261201-add-level";
 import { offAngleEdges, offAngleMessage, sketchEdges } from "./slab-sketch.js?v=20261201-slab-sketch";
 import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
@@ -762,6 +763,8 @@ const el = {
   ctxTopOffWrap: document.getElementById("v2-ctx-top-off-wrap"),
   ctxWallHeight: document.getElementById("v2-ctx-wall-height"),
   ctxWallLevelsMsg: document.getElementById("v2-ctx-wall-levels-msg"),
+  ctxWallLevelsCount: document.getElementById("v2-ctx-wall-levels-count"),
+  ctxSelectLevelWalls: document.getElementById("v2-ctx-select-level-walls"),
   ctxTop: document.getElementById("v2-ctx-top"),
   ctxTopWrap: document.getElementById("v2-ctx-top-wrap"),
   ctxWallH: document.getElementById("v2-ctx-wallh"),
@@ -25996,8 +25999,31 @@ function selectedBaseTopWalls() {
   return store.selected
     .filter((ref) => ref.kind === "segment")
     .map((ref) => objByRef(ref))
-    .filter((seg) => seg && !isStripFooting(skuById(seg.sku)) && skuById(seg.sku)?.category !== "beam");
+    .filter(baseTopEligible);
 }
+
+function baseTopEligible(seg) {
+  const sku = skuById(seg?.sku);
+  return Boolean(seg) && !isStripFooting(sku) && sku?.category !== "beam";
+}
+
+function levelWallIds(levelId) {
+  return wallsOnLevel(store.doc.segments, levelId, { levelOf: (seg) => effectiveLevel(seg, pack), eligible: baseTopEligible });
+}
+
+el.ctxSelectLevelWalls?.addEventListener("click", () => {
+  const f = summariseBaseTop(selectedBaseTopWalls().map(baseTopOf));
+  const levelId = !f || f.baseLevel === VARIES ? activeLevel : f.baseLevel;
+  const ids = levelWallIds(levelId);
+  if (!ids.length) {
+    setStatusMessage("There are no walls on this level to select.", "warn");
+    return;
+  }
+  store.setSelection(ids.map((id) => ({ kind: "segment", id })));
+  const name = wallLevelLabel((pack.levels || []).find((l) => l.id === levelId)) || "this level";
+  setStatusMessage(`${ids.length} ${ids.length === 1 ? "wall" : "walls"} on ${name} selected.`, "ok");
+  render();
+});
 
 function baseTopOf(seg) {
   const drawn = wallsCache.find((w) => w.id === seg.id)?.height;
@@ -26006,16 +26032,33 @@ function baseTopOf(seg) {
 
 let wallLevelsMessage = "";
 
-/** Base, base offset, top, top offset and height for the selected wall, unfolded. */
+/** Base, base offset, top, top offset and height for the selected walls,
+ * unfolded. A field they disagree on reads Varies; a change sets every one. */
 function syncWallLevels(segs) {
   const list = segs || [];
-  const show = list.length === 1;
+  const show = list.length >= 1;
   setHidden(el.ctxWallLevels, !show);
   if (!show) {
     wallLevelsMessage = "";
     return;
   }
   const f = summariseBaseTop(list.map(baseTopOf));
+  if (el.ctxWallLevelsCount) {
+    const others = store.selected.length - list.length;
+    el.ctxWallLevelsCount.textContent = list.length > 1
+      ? `Base and top of ${list.length} walls${others > 0 ? ` (the other ${others} selected ${others === 1 ? "object is" : "objects are"} left as they are)` : ""}.`
+      : "";
+    setHidden(el.ctxWallLevelsCount, list.length <= 1);
+  }
+  if (el.ctxSelectLevelWalls) {
+    const levelId = f.baseLevel === VARIES ? activeLevel : f.baseLevel;
+    const onLevel = levelWallIds(levelId);
+    const all = onLevel.length > 0 && onLevel.length === list.length && list.every((seg) => onLevel.includes(seg.id));
+    el.ctxSelectLevelWalls.disabled = all;
+    el.ctxSelectLevelWalls.title = all
+      ? "Every wall on this level is already selected."
+      : `Select all ${onLevel.length} walls on ${wallLevelLabel((pack.levels || []).find((l) => l.id === levelId)) || "this level"}, to set their base and top together`;
+  }
   const fmt = (m) => (m === VARIES ? "" : Math.abs(m) < 5e-4 ? "" : String(Math.round(m * 1000)));
   const varies = (input, value) => {
     if (!input) return;
@@ -33455,6 +33498,8 @@ function syncPlanContext() {
     setHidden(el.ctxRemove, true);
     setHidden(el.ctxAttachWrap, true);
     setHidden(el.ctxWallMore, true);
+    // Several walls take the same base and top fields as one.
+    syncWallLevels(multi && tool === "select" ? selectedBaseTopWalls() : null);
     syncInspectStatus(showMultiStatus ? multiStatusObjs : null, false);
     finishPlanContext();
     return;

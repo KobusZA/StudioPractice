@@ -10,6 +10,7 @@ import {
   wallBaseTop,
   wallTopChoices,
   wallTopLabel,
+  wallsOnLevel,
 } from "../wall-top.js";
 import { applyFloorRemoval, wallTopLevel, wallTopRise } from "../level-view.js";
 import { compile } from "../compile.js";
@@ -89,6 +90,30 @@ test("several walls show what they share and VARIES where they differ", () => {
   assert.equal(f.topOffset, VARIES);
   assert.equal(f.height, VARIES);
   assert.equal(f.count, 2);
+});
+
+test("one change on several walls sets that field on each and leaves the others as they were", () => {
+  const segs = [
+    { id: "a", level: "L0", top: "level-above" },
+    { id: "b", level: "L0", top: "level-above", topLevel: "L2" },
+  ];
+  for (const seg of segs) applyBaseTop(seg, wallBaseTop(levels, seg, "L0"), { topOffset: -0.255 });
+  assert.deepEqual(segs.map((s) => [s.topLevel ?? "next", s.topOffset]), [["next", -0.255], ["L2", -0.255]]);
+  const rows = segs.map((s) => wallBaseTop(levels, s, "L0"));
+  assert.equal(summariseBaseTop(rows).topOffset, -0.255);
+  assert.equal(summariseBaseTop(rows).topChoice, VARIES);
+});
+
+test("select all walls on a level takes only the walls a base and top apply to", () => {
+  const segs = [
+    { id: "a", level: "L0" },
+    { id: "b", level: "L1" },
+    { id: "foot", level: "L0", strip: true },
+    { id: "c", level: "Step" },
+  ];
+  const levelOf = (s) => (s.level === "Step" ? "L0" : s.level);
+  assert.deepEqual(wallsOnLevel(segs, "L0", { levelOf, eligible: (s) => !s.strip }), ["a", "c"]);
+  assert.deepEqual(wallsOnLevel(segs, null), []);
 });
 
 test("the hover label says where a wall starts and ends", () => {

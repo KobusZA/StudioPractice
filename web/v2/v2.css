@@ -3469,6 +3469,12 @@ button.fin-kind {
   margin: 0;
   color: var(--warn, #8a4b0f);
 }
+.wall-levels > .wall-levels-count {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 600;
+}
+.wall-levels > button { grid-column: 1 / -1; justify-self: start; }
 
 .elev-preview .elev-band { cursor: pointer; }
 

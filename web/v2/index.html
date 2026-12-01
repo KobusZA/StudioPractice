@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261201-wall-top" />
+  <link rel="stylesheet" href="./v2.css?v=20261201-multi-walls" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -954,6 +954,7 @@
           <!-- A wall's base and top, as Revit's four properties. Never folded:
                where a wall ends is the first thing asked of it. -->
           <div class="wall-levels" id="v2-ctx-wall-levels" hidden>
+            <p class="wall-levels-count" id="v2-ctx-wall-levels-count" hidden></p>
             <label title="The level the wall stands on.">Base
               <select id="v2-ctx-base-level"></select>
             </label>
@@ -979,6 +980,7 @@
               </span>
             </label>
             <p class="hint" id="v2-ctx-wall-levels-msg" hidden></p>
+            <button type="button" id="v2-ctx-select-level-walls" title="Select every wall on this level, to set their base and top together">Select all walls on this level</button>
           </div>
           <details class="wall-more" id="v2-ctx-wall-more" hidden>
             <summary>Wall height and other settings</summary>
@@ -1639,6 +1641,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261201-wall-top"></script>
+  <script type="module" src="./ui.js?v=20261201-multi-walls"></script>
 </body>
 </html>
