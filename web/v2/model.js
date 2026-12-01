@@ -215,12 +215,13 @@ export function emptyDoc() {
     // client's own facts (PHILOSOPHY.md's "unknown is never a plausible
     // default", applied to the project, not a SKU).
     projectInfo: { jobNumber: null, clientName: null },
-    // How many storeys above the ground floor the level switcher currently
-    // offers, beyond the pack's own lowest non-foundation level - see
-    // ui.js's "+ Add floor" ribbon command. 0 is "waiting, like a new Revit
-    // project": just the ground floor and its foundation, never every
-    // storey the template happens to define, even on a four-level pack.
+    // How many of the template's storeys above the ground floor the job
+    // shows - see add-level.js. Never every storey the template happens to
+    // define, even on a four-level pack.
     floorsRevealed: 0,
+    // "pending" on a newly minted job: add-level.js's applyStartingLevels
+    // gives it L0 and L1 once the template is loaded, then marks it "done".
+    levelsStart: "pending",
     // Floor build-up on the ground storey, mm of screed and finish above the
     // slab top (the level line). Null is not stated: the finished floor is then
     // taken at the slab top, and Check says so.
@@ -1520,6 +1521,8 @@ export function normalizeDoc(raw) {
   }
   // Kept as read: absent means an old file, which slab-datum.js converts.
   doc.levelDatum = raw.levelDatum === "slab" ? "slab" : null;
+  // Absent on every job minted before starting levels; those keep their stack.
+  doc.levelsStart = raw.levelsStart === "pending" || raw.levelsStart === "done" ? raw.levelsStart : null;
   doc.foundationWalls = raw.foundationWalls !== false;
   doc.foundationWallSku = typeof raw.foundationWallSku === "string" && raw.foundationWallSku ? raw.foundationWallSku : null;
   // `num` rather than `Number(x)`: null and "" both coerce to 0, which would

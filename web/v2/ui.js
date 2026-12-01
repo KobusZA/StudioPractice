@@ -32,20 +32,15 @@
 import { complianceGaps, normalizePackUnits, GEOMETRY_LENGTH_KEYS } from "./schema.js";
 import { RULE_PACK, evaluateCompliance, groupFindingsByPart, summarizeFindings } from "./rules.js";
 import { deriveBuildingLine, hitPropertyLine, setBuildingLine, setPropertyLine, setSgReference } from "./site.js?v=20261015-property";
-import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261201-section-screen";
+import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261201-add-level";
 import { closeOverflowMenus, decorateRibbon, fitRibbon } from "./ribbon-fit.js?v=20261111-footing-batch";
 import {
-  MAX_FLOORS_TO_ADD,
-  floorsAvailableToAdd as floorsAvailableToAddFor,
-  canAddFloor as canAddFloorFor,
   visibleLevels as visibleLevelsFor,
   floorRemovalTarget,
   floorWork,
   floorRemovalMessage,
   applyFloorRemoval,
-  topRevealedStorey,
   mergedLevels,
-  validateLevelInsert,
   insertLevel as insertLevelInto,
   applyLevelElevations,
   levelAboveRise,
@@ -72,7 +67,8 @@ import {
   fadedPlanLevels,
   togglePlanLevel,
   parseLevelMm,
-} from "./level-view.js?v=20261201-levels-panel";
+} from "./level-view.js?v=20261201-add-level";
+import { addLevelPlan, applyLevelReveal, applyStartingLevels, nextLevelSuggestion, validateAddLevel } from "./add-level.js?v=20261201-add-level";
 import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
 import {
   alignSelection,
@@ -158,7 +154,7 @@ import {
   snapReferencePixel,
 } from "./underlay.js?v=20261111-notes";
 import { alignablePages, applyCeilingHeights, setCeilingHeight, isPlanPage, mirrorLegacySource, pagesOfSource, sameSheetGeometry, setPageShown, shownPagesBeside } from "./sheet-set.js";
-import { createSheetUi } from "./sheet-ui.js?v=20261109-sheet-mark";
+import { createSheetUi } from "./sheet-ui.js?v=20261201-add-level";
 import { SATELLITE_ATTRIBUTION, locateSuggestion, suggestAddresses } from "./satellite.js?v=20261015-geocode";
 import { pickedDimension, planDimensionLines } from "./dimensions.js?v=20260917-measure";
 import {
@@ -261,7 +257,7 @@ import {
   hostedFinishRegionsOf,
   carryFinishRegionsToLevel,
   translateShape,
-} from "./model.js?v=20261201-levels-panel";
+} from "./model.js?v=20261201-add-level";
 import { historyAction, historyListHtml } from "./history-panel.js?v=20261103-history-icons";
 import { clearShapeLink, enclosedFace, exteriorOuterFaces, footprintFace, footprintOuterFace, spaceAt, syncRoomBounds } from "./room-bound.js?v=20261108-ridge";
 import { DEFAULT_REGION_CONVENTION, REGION_CONVENTIONS, hatchLines, regionConvention } from "./region.js?v=20261111-annot3";
@@ -3419,32 +3415,25 @@ function orderedLevels() {
  * widget from; everything downstream (station build, house geometry,
  * keyboard paging, the inspector cut list) reads its result via
  * `widgetLevels` / `houseStations`. */
-function floorsAvailableToAdd() {
-  return floorsAvailableToAddFor(pack.levels);
-}
-function canAddFloor() {
-  return canAddFloorFor(pack.levels, store.doc?.floorsRevealed);
-}
 function visibleLevels() {
   return visibleLevelsFor(pack.levels, store.doc?.floorsRevealed);
 }
 
-/** Reveals the next template storey, capped at MAX_FLOORS_TO_ADD. No-ops
- * past the cap or once the template has no more storeys to offer. */
+/** What Add level offers next: the template's next storey, or the top
+ * storey plus a floor-to-floor. */
+function levelSuggestion() {
+  return nextLevelSuggestion(pack.levels, store.doc?.floorsRevealed);
+}
+
+/** Add the suggested level without asking, for the sheet import's "+ Add
+ * level" when a plan has no floor to go on. */
 function addFloor() {
-  if (!canAddFloor()) return;
-  store.pushUndo("Added a floor");
-  store.doc.floorsRevealed = (store.doc.floorsRevealed || 0) + 1;
-  store.persist();
-  drawLevelSwitcher();
-  drawRibbon();
-  render();
-  const added = topRevealedStorey(pack.levels, store.doc.floorsRevealed);
-  setStatusMessage(added ? `${added.name || added.id} added.` : "Floor added.", "ok");
+  const suggestion = levelSuggestion();
+  addLevelFromSpec({ name: suggestion.name, elevation: suggestion.elevation, kind: null, parentId: null });
 }
 
 /** The storey Remove floor would take: the inserted level on screen, or
- * the top storey "+ Add floor" revealed. */
+ * the top storey Add level revealed. */
 function removalTarget() {
   if (!pack) return null;
   return floorRemovalTarget(pack.levels, store.doc?.floorsRevealed, { activeLevelId: activeLevel });
@@ -3509,6 +3498,8 @@ function syncPackLevels() {
   // A job saved when the level line was the finished floor moves over to the
   // slab-top line once, here, because it needs the template to do it.
   if (store.doc && templatePack) migrateToSlabDatum(store.doc, templatePack);
+  // A newly minted job gets L0 and L1 once, here, for the same reason.
+  if (store.doc && templatePack) applyStartingLevels(store.doc, templatePack.levels);
   const own = store.doc?.levels || [];
   const ceilingHeights = { ...(store.doc?.sheetSet?.ceilingHeights || {}), ...(store.doc?.ceilingHeights || {}) };
   const typedCeilings = Object.keys(ceilingHeights).length > 0;
@@ -3660,8 +3651,10 @@ function commitStationEdit(station, text) {
 
 function openLevelInsert() {
   levelInsertOpen = true;
-  if (el.levelName) el.levelName.value = "";
-  if (el.levelElevation) el.levelElevation.value = "";
+  const suggestion = levelSuggestion();
+  if (el.levelName) el.levelName.value = suggestion.name;
+  if (el.levelElevation) el.levelElevation.value = String(Math.round(suggestion.elevation * 1000));
+  if (el.levelHint) el.levelHint.textContent = LEVEL_PANEL_HINT;
   if (el.levelReference) el.levelReference.checked = false;
   if (el.levelParent) {
     const storeys = (pack.levels || []).filter((l) => l.elevation >= 0 && !l.parentId && !isReferenceLevel(l));
@@ -3671,6 +3664,7 @@ function openLevelInsert() {
   }
   render();
   el.levelName?.focus();
+  el.levelName?.select();
 }
 
 function closeLevelInsert() {
@@ -3699,7 +3693,7 @@ function commitLevelInsert() {
     parentId: el.levelParent?.value || null,
   };
   if (elevationRaw === "") {
-    const message = "Enter the level's elevation in millimetres above the ground floor, e.g. 6000.";
+    const message = "Enter the level's height in millimetres above L0, e.g. 6000.";
     if (el.levelHint) el.levelHint.textContent = message;
     setStatusMessage(message, "warn");
     return;
@@ -3711,26 +3705,37 @@ function commitLevelInsert() {
     return;
   }
   levelInsertOpen = false;
-  if (el.levelHint) el.levelHint.textContent = "Name the storey and its elevation above the ground floor.";
+  if (el.levelHint) el.levelHint.textContent = LEVEL_PANEL_HINT;
   render();
 }
 
+const LEVEL_PANEL_HINT = "The next level the template defines, or the top one plus a storey. Change either to suit.";
+
 /** Add a level to the job, or return the one reason it was refused. Shared by
- * the Insert level panel and Insert level in a section. */
+ * the Add level panel and Insert level in a section. A plain storey where
+ * the template's next storey would go reveals that storey; anything else
+ * is a level of the job's own. */
 function addLevelFromSpec(spec) {
-  const check = validateLevelInsert(pack.levels || [], spec);
+  const plan = addLevelPlan(pack.levels || [], store.doc.floorsRevealed, spec);
+  const check = validateAddLevel(pack.levels || [], plan, spec);
   if (!check.ok) return check;
-  store.pushUndo(`Added level ${spec.name || ""}`.trim());
-  store.doc.levels = insertLevelInto(store.doc.levels, spec);
+  const name = String(spec.name).trim();
+  store.pushUndo(`Added level ${name}`);
+  if (plan.kind === "reveal") applyLevelReveal(store.doc, pack.levels || [], plan, { ...spec, name });
+  else store.doc.levels = insertLevelInto(store.doc.levels, spec);
   syncPackLevels();
   store.persist();
   drawLevelSwitcher();
   drawRibbon();
   render();
-  // Floor-to-ceiling is null on an inserted level, so say so once here rather
-  // than letting the Part C check be the first place the user learns it.
+  if (plan.kind === "reveal") {
+    setStatusMessage(`${name} added at ${sectionMm(Number(spec.elevation), true)} mm.`, "ok");
+    return check;
+  }
+  // Floor-to-ceiling is null on a level of the job's own, so say so once here
+  // rather than letting the Part C check be the first place the user learns it.
   setStatusMessage(
-    `${String(spec.name).trim()} inserted. Its floor-to-ceiling height is unknown, so Part C reports "cannot check" on this storey until the firm supplies one.`,
+    `${name} added. Its floor-to-ceiling height is unknown, so Part C reports "cannot check" on this storey until the firm supplies one.`,
     "warn"
   );
   return check;
@@ -3934,7 +3939,7 @@ function activeStationIndex() {
  */
 function drawLevelSwitcher() {
   const levels = visibleLevels();
-  // A floor just hidden, or an undo of "+ Add floor", can leave the cut on
+  // A floor just hidden, or an undo of Add level, can leave the cut on
   // a storey the switcher no longer offers. Land on the highest storey
   // still shown.
   if (activeLevel && levels.length && !levels.some((l) => l.id === activeLevel)) {
@@ -13346,17 +13351,8 @@ function ribbonCommandState(item) {
       : { title: "Tie the outline to the external walls so it follows them." };
   }
   if (item.id === "add-floor") {
-    if (!canAddFloor()) {
-      const cappedByTemplate = floorsAvailableToAdd() < MAX_FLOORS_TO_ADD;
-      return {
-        disabled: true,
-        title: cappedByTemplate
-          ? "The template defines no more storeys above this one."
-          : `Every storey this document can add (${MAX_FLOORS_TO_ADD}) is already shown.`,
-      };
-    }
-    const revealed = store.doc?.floorsRevealed || 0;
-    return { title: `Reveal the next storey (${revealed} of ${Math.min(MAX_FLOORS_TO_ADD, floorsAvailableToAdd())} added).` };
+    const next = levelSuggestion();
+    return { active: levelInsertOpen, title: `Add a level. Suggests ${next.name} at ${sectionMm(next.elevation, true)} mm; change the name or height to suit.` };
   }
   if (item.id === "remove-floor") {
     const target = removalTarget();
@@ -13856,7 +13852,7 @@ function runCommand(name) {
     case "calibrate": startCalibration(); return;
     case "underlay-toggle": toggleUnderlayVisibility(); return;
     case "trace-view": toggleTraceView(); return;
-    case "add-floor": addFloor(); return;
+    case "add-floor": openLevelInsert(); return;
     case "remove-floor": removeFloor(); return;
     case "insert-level": openLevelInsert(); return;
     case "underlay-off": removeUnderlay(); return;
@@ -18610,7 +18606,7 @@ const sheetUi = createSheetUi({
     render();
   },
   addFloor: () => addFloor(),
-  canAddFloor: () => canAddFloor(),
+  canAddFloor: () => true,
   goToLevel: (id) => {
     if (!id || id === activeLevel) return;
     const idx = houseStations.findIndex((s) => s.id === `${id}::floor`);

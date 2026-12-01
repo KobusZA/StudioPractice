@@ -114,22 +114,14 @@ export function isolateShows(stationKind, role) {
   return true;
 }
 
-// --- "+ Add floor": how many template storeys the level switcher shows ----
+// --- How many template storeys the level switcher shows -------------------
 //
-// A new document (or one that has never touched this) shows only the
-// ground floor and its foundation - "waiting, like a new Revit project" -
-// even against a four-level TSP pack that also defines 02 L1 and 03 L2.
-// ui.js's "+ Add floor" ribbon command reveals one more already-defined
-// template storey at a time, up to MAX_FLOORS_TO_ADD. It never creates a
-// level; "Insert level" (below) is the command for a storey the template
-// does not define.
+// A job shows the ground floor, its foundation, and as many of the
+// template's storeys above as `floorsRevealed` says. Add level (add-level.js)
+// offers the next template storey as its suggestion and counts it here when
+// the user takes it; any other level they add lives on `doc.levels`.
 
-/** A product decision, not something derived from the template: at most two
- * storeys above the ground floor may ever be revealed, even against a pack
- * that defines more than two. */
-export const MAX_FLOORS_TO_ADD = 2;
-
-/** Non-foundation storeys, bottom to top - the ones "+ Add floor" reveals
+/** Non-foundation storeys, bottom to top - the ones Add level reveals
  * one at a time. A foundation (elevation < 0) is never counted as a
  * "floor" here; it is always part of the level switcher regardless of how
  * many storeys are revealed. */
@@ -137,32 +129,24 @@ export function storeyLevels(levels) {
   return cutLevels(levels).filter((l) => l.elevation >= 0 && !l.parentId);
 }
 
-/** The subset of `storeyLevels` that "+ Add floor" is about: storeys the
+/** The subset of `storeyLevels` that Add level is about: storeys the
  * template itself defines. A level the user inserted is never something to
  * reveal - it exists because they asked for it - so it neither consumes a
  * reveal slot nor raises the count of storeys still on offer. */
-function templateStoreyLevels(levels) {
+export function templateStoreyLevels(levels) {
   return storeyLevels(levels).filter((l) => !l.userSupplied);
 }
 
-/** How many storeys the template actually offers beyond the ground floor -
- * the real ceiling on "+ Add floor" once it is lower than MAX_FLOORS_TO_ADD. */
+/** How many storeys the template actually offers beyond the ground floor. */
 export function floorsAvailableToAdd(levels) {
   return Math.max(0, templateStoreyLevels(levels).length - 1);
 }
 
-/** True while "+ Add floor" still has a template storey left to reveal and
- * has not hit its own cap. */
-export function canAddFloor(levels, floorsRevealed) {
-  return (floorsRevealed || 0) < Math.min(MAX_FLOORS_TO_ADD, floorsAvailableToAdd(levels));
-}
-
 /**
  * Levels the switcher actually offers for a given `floorsRevealed`: every
- * foundation-kind level (always shown), the ground floor, and one more
- * storey per `floorsRevealed` on top of that, capped at MAX_FLOORS_TO_ADD.
- * A fresh document or a single-storey template therefore shows exactly
- * "roof, ground floor, foundation" - never every storey a shared
+ * foundation-kind level (always shown), the ground floor, one more template
+ * storey per `floorsRevealed` on top of that, and every level the job added
+ * itself. A job that has revealed nothing never sees every storey a shared
  * multi-storey template happens to define.
  */
 export function visibleLevels(levels, floorsRevealed) {
@@ -175,13 +159,13 @@ export function visibleLevels(levels, floorsRevealed) {
 }
 
 /** How many template storeys above the ground floor are actually on screen.
- * A counter past the cap, or past what the template defines, still only
- * shows the storeys `visibleLevels` would. */
+ * A counter past what the template defines still only shows the storeys
+ * `visibleLevels` would. */
 export function floorsShown(levels, floorsRevealed) {
-  return Math.max(0, Math.min(floorsRevealed || 0, MAX_FLOORS_TO_ADD, floorsAvailableToAdd(levels)));
+  return Math.max(0, Math.min(floorsRevealed || 0, floorsAvailableToAdd(levels)));
 }
 
-/** The template storey "+ Add floor" most recently put on screen, or null
+/** The template storey Add level most recently put on screen, or null
  * when the switcher is still ground floor and foundation only. */
 export function topRevealedStorey(levels, floorsRevealed) {
   const n = floorsShown(levels, floorsRevealed);
@@ -195,15 +179,15 @@ export function canRemoveFloor(levels, floorsRevealed) {
   return topRevealedStorey(levels, floorsRevealed) != null;
 }
 
-/** `floorsRevealed` after one Remove floor. A counter stuck above the cap
- * drops to the storey actually on screen, then hides that one. */
+/** `floorsRevealed` after one Remove floor. A counter past what the
+ * template defines drops to the storey actually on screen, then hides it. */
 export function floorsRevealedAfterRemove(levels, floorsRevealed) {
   return Math.max(0, floorsShown(levels, floorsRevealed) - 1);
 }
 
 /** The storey Remove floor would take, plus any split level hanging off it.
  * An inserted level you are standing on wins: that is the one you can see.
- * Otherwise it is the top storey "+ Add floor" revealed. Null when neither
+ * Otherwise it is the top storey Add level revealed. Null when neither
  * exists — the ground floor and the foundation are not removable. */
 export function floorRemovalTarget(levels, floorsRevealed, { activeLevelId } = {}) {
   const active = (levels || []).find((l) => l.id === activeLevelId);
@@ -396,12 +380,12 @@ export function applyFloorRemoval(doc, target) {
   return doc;
 }
 
-// --- "Insert level": storeys the user supplies ---------------------------
+// --- Levels the user supplies --------------------------------------------
 //
 // PHILOSOPHY.md's second principle: the template defines the defaults, not
-// the limits. The TSP template names four storeys, and "+ Add floor" reveals
-// the ones it already defines; a builder doing a third storey, a split level
-// or a different floor-to-floor supplies their own instead. An elevation the
+// the limits. Add level suggests the template's next storey; a builder doing
+// a third storey, a split level or a different floor-to-floor supplies their
+// own instead. An elevation the
 // user types is a supplied fact, not a guess, so nothing here conflicts with
 // "unknown is null" - and `floorToFloor`/`floorToCeiling` stay null on an
 // inserted level precisely because the user was not asked for them.
@@ -813,7 +797,7 @@ export function sectionPartShown(stationKind, planLevelId, part) {
  * Stations the inspector lists for an object: the same cuts the switcher
  * offers, plus a floor station for the object's current storey if that
  * storey is not yet revealed. Without the extra row, an object on 02 L1
- * before "+ Add floor" would have nowhere in the dropdown that matches
+ * before Add level would have nowhere in the dropdown that matches
  * where it actually sits.
  */
 export function inspectorStations(stations, levels, objectLevelId) {

@@ -1193,6 +1193,7 @@ function blankDrawing(name) {
     groups: [],
     sheets: [],
     floorsRevealed: 0,
+    levelsStart: "pending",
     levels: [],
   };
 }

@@ -540,12 +540,12 @@
              elevation are the only fields, because they are the only two facts
              the user is being asked to supply. -->
         <div class="planner-underlay-panel" id="v2-level-panel" hidden>
-          <strong>Insert level</strong>
-          <p class="hint" id="v2-level-hint">Name the storey and its elevation above the ground floor.</p>
+          <strong>Add level</strong>
+          <p class="hint" id="v2-level-hint">The next level the template defines, or the top one plus a storey. Change either to suit.</p>
           <label>Name
-            <input id="v2-level-name" type="text" autocomplete="off" placeholder="03 L2" />
+            <input id="v2-level-name" type="text" autocomplete="off" placeholder="L2" />
           </label>
-          <label>Elevation
+          <label>Height above L0
             <span class="plan-context-field">
               <input id="v2-level-elevation" type="text" inputmode="decimal" autocomplete="off" />
               <span>mm</span>
@@ -558,7 +558,7 @@
             <input id="v2-level-reference" type="checkbox" />
             Reference only (e.g. NGL): not a storey, not a cut
           </label>
-          <button type="button" id="v2-level-confirm">Insert level</button>
+          <button type="button" id="v2-level-confirm">Add level</button>
           <button type="button" id="v2-level-cancel">Cancel</button>
         </div>
         <!-- Attach base: the named-list alternative to clicking the target on
@@ -1098,7 +1098,7 @@
           People and cars
         </label>
         <div class="mass-actions">
-          <button type="button" id="v2-mass-insert-level" hidden aria-pressed="false" title="Click a height in the section to add a level there. Click a level's head to rename it or change its height.">Insert level</button>
+          <button type="button" id="v2-mass-insert-level" hidden aria-pressed="false" title="Click a height in the section to add a level there. Click a level's head to rename it or change its height.">Add level</button>
           <button type="button" id="v2-mass-flip" hidden title="Look the other way. The cut line stays where it is.">Flip look</button>
           <div class="seg section-host" id="v2-mass-host" hidden role="group" aria-label="Where the section is shown">
             <button type="button" data-section-host="overlay" title="Cover the plan">Overlay</button>
@@ -1596,6 +1596,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261201-section-levels"></script>
+  <script type="module" src="./ui.js?v=20261201-add-level"></script>
 </body>
 </html>

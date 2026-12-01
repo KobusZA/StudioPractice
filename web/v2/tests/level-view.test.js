@@ -6,9 +6,7 @@ import {
   lookUpLevelId,
   ghostContext,
   isolateShows,
-  MAX_FLOORS_TO_ADD,
   floorsAvailableToAdd,
-  canAddFloor,
   canRemoveFloor,
   topRevealedStorey,
   floorsRevealedAfterRemove,
@@ -153,30 +151,29 @@ test("this level only is the Active cut checkbox, not a ribbon button", () => {
   assert.equal(ribbonItems().has("level-isolate"), false);
 });
 
-// A new document (or one that has never touched "+ Add floor") shows only
-// the ground floor and its foundation - "waiting, like a new Revit project"
-// - even against a four-level TSP pack that also defines 02 L1 and 03 L2.
-test("a fresh document shows only the ground floor and its foundation, not every template storey", () => {
+// A job that has revealed nothing shows only the ground floor and its
+// foundation, even against a four-level TSP pack that also defines 02 L1
+// and 03 L2.
+test("a job that revealed nothing shows only the ground floor and its foundation, not every template storey", () => {
   const shown = visibleLevels(levels, 0);
   assert.deepEqual(shown.map((l) => l.id), ["00 FOUNDATION", "01 GFL"]);
 });
 
-test("+ Add floor reveals one more storey at a time, in order", () => {
+test("revealed storeys come on one at a time, in order", () => {
   assert.deepEqual(visibleLevels(levels, 1).map((l) => l.id), ["00 FOUNDATION", "01 GFL", "02 L1"]);
   assert.deepEqual(visibleLevels(levels, 2).map((l) => l.id), ["00 FOUNDATION", "01 GFL", "02 L1", "03 L2"]);
 });
 
-test("+ Add floor caps at MAX_FLOORS_TO_ADD even if more storeys exist", () => {
+test("there is no cap on revealed storeys beyond what the template defines", () => {
   const fiveLevels = [
     ...levels,
     { id: "04 L3", elevation: 9 },
   ];
-  assert.equal(MAX_FLOORS_TO_ADD, 2);
   assert.deepEqual(
-    visibleLevels(fiveLevels, 99).map((l) => l.id),
-    ["00 FOUNDATION", "01 GFL", "02 L1", "03 L2"],
-    "revealing past the cap never surfaces a third added storey"
+    visibleLevels(fiveLevels, 3).map((l) => l.id),
+    ["00 FOUNDATION", "01 GFL", "02 L1", "03 L2", "04 L3"]
   );
+  assert.deepEqual(visibleLevels(fiveLevels, 99).map((l) => l.id), visibleLevels(fiveLevels, 3).map((l) => l.id));
 });
 
 test("Remove floor hides the top added storey and never the ground floor", () => {
@@ -186,7 +183,7 @@ test("Remove floor hides the top added storey and never the ground floor", () =>
   assert.equal(topRevealedStorey(levels, 2).id, "03 L2");
   assert.equal(floorsRevealedAfterRemove(levels, 2), 1);
   assert.equal(floorsRevealedAfterRemove(levels, 1), 0);
-  assert.equal(floorsRevealedAfterRemove(levels, 99), 1, "a counter past the cap drops to the storey on screen, then hides it");
+  assert.equal(floorsRevealedAfterRemove(levels, 99), 1, "a counter past the template drops to the storey on screen, then hides it");
   const target = floorRemovalTarget(levels, 2, { activeLevelId: "01 GFL" });
   assert.equal(target.kind, "revealed");
   assert.equal(target.level.id, "03 L2");
@@ -273,15 +270,9 @@ test("remove floor is a ribbon command beside add floor", () => {
   assert.equal(item?.group, "Levels");
 });
 
-test("canAddFloor and floorsAvailableToAdd agree on when the button should disable", () => {
+test("floorsAvailableToAdd counts the template's storeys above the ground floor", () => {
   assert.equal(floorsAvailableToAdd(levels), 2);
-  assert.equal(canAddFloor(levels, 0), true);
-  assert.equal(canAddFloor(levels, 1), true);
-  assert.equal(canAddFloor(levels, 2), false, "already at the cap");
-
-  const singleStorey = [{ id: "01 GFL", elevation: 0 }];
-  assert.equal(floorsAvailableToAdd(singleStorey), 0);
-  assert.equal(canAddFloor(singleStorey, 0), false, "the template has nothing left to reveal");
+  assert.equal(floorsAvailableToAdd([{ id: "01 GFL", elevation: 0 }]), 0);
 });
 
 test("a pack with no storeys at all (elevation never >= 0) is returned as-is", () => {
@@ -291,10 +282,11 @@ test("a pack with no storeys at all (elevation never >= 0) is returned as-is", (
 
 // --- Insert level: the template is the default stack, not the limit -------
 
-test("insert level is a live command, not a todo", () => {
-  const item = ribbonItems().get("levels");
-  assert.equal(item?.command, "insert-level");
-  assert.equal(item?.todo, undefined, "'levels come from the template' was never an integrity block");
+test("the ribbon has one Add level and no separate Insert level", () => {
+  const item = ribbonItems().get("add-floor");
+  assert.equal(item?.label, "Add level");
+  assert.equal(item?.todo, undefined);
+  assert.equal(ribbonItems().has("levels"), false);
 });
 
 test("an inserted level joins the template stack in elevation order", () => {
@@ -311,7 +303,7 @@ test("an inserted level states no floor-to-ceiling rather than borrowing a neigh
   assert.equal(level.elevation, 1.4, "the elevation is a supplied fact, so it is a real number");
 });
 
-test("an inserted level is always visible, without consuming an + Add floor reveal", () => {
+test("an inserted level is always visible, without consuming a template reveal", () => {
   const own = insertLevel([], { name: "04 L3", elevation: 9 });
   const merged = mergedLevels(levels, own);
   assert.deepEqual(
@@ -320,7 +312,6 @@ test("an inserted level is always visible, without consuming an + Add floor reve
     "the user asked for this storey, so it is not something to reveal later"
   );
   assert.equal(floorsAvailableToAdd(merged), 2, "the template still has two storeys left to reveal");
-  assert.equal(canAddFloor(merged, 2), false, "and an inserted level does not raise the cap");
 });
 
 test("a comma followed by exactly three digits is a thousands separator in a level height", () => {

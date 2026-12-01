@@ -43,13 +43,11 @@ export const RIBBON = [
       {
         label: "Levels",
         items: [
-          // Two different jobs: "Add level" reveals a storey the template
-          // already defines, "Insert level" adds one it does not. The template
-          // is the default stack, not the limit (PHILOSOPHY.md). "Floor" is
-          // kept for slabs, so a storey is always a level on the ribbon.
+          // One Add level: the template's next storey is its suggestion, not
+          // its limit (PHILOSOPHY.md). "Floor" is kept for slabs, so a storey
+          // is always a level on the ribbon.
           { id: "add-floor", label: "Add level", command: "add-floor" },
           { id: "remove-floor", label: "Remove level", command: "remove-floor" },
-          { id: "levels", label: "Insert level", command: "insert-level" },
         ],
       },
       {

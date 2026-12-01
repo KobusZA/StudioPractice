@@ -238,10 +238,17 @@ plan with everything stacked on top of itself.
 ### Levels the user inserts
 
 The template's four storeys are the plan's **default** stack, not its limit
-([../../PHILOSOPHY.md](../../PHILOSOPHY.md) principle 2). Two separate commands:
-`+ Add floor` reveals a storey the template already defines (capped at
-`MAX_FLOORS_TO_ADD`), while **Insert level** adds one it does not — a third
-storey, a mezzanine, a different floor-to-floor.
+([../../PHILOSOPHY.md](../../PHILOSOPHY.md) principle 2). One **Add level**
+command suggests the template's next storey by name and height. A plain storey
+where that one would go reveals it (`doc.floorsRevealed` + 1, with any typed
+name or height in `levelNames` / `levelElevations`); anything else — a third
+storey, a mezzanine, a different floor-to-floor — is added as the job's own.
+There is no cap (`add-level.js`).
+
+A newly minted job carries `levelsStart: "pending"`. The first time the
+template is loaded it gets L0 at 0 and L1 at +3 000 (the foundation stays
+below L0) and the field becomes `"done"`. A file without the field keeps the
+levels it had.
 
 An inserted level lives on the document as `doc.levels[]` (additive, no
 `DOC_SCHEMA` bump), never written into the pack: the pack is regenerated from

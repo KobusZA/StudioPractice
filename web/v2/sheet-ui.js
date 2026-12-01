@@ -460,7 +460,7 @@ export function createSheetUi(ctx) {
       if (!missing.length) return;
       notice.append(`${missing.map((r) => r.label).join(", ")} has no floor to go on yet. `);
       if (ctx.canAddFloor()) {
-        notice.append(h("button", { type: "button", text: "+ Add floor", onclick: () => {
+        notice.append(h("button", { type: "button", text: "+ Add level", onclick: () => {
           ctx.addFloor();
           for (const r of rows) if (r.role === "plan" && !r.levelId) r.levelId = defaultLevelForKind(r.kind, levels()) || levels().at(-1)?.id || null;
           paintRows();
