@@ -121,7 +121,7 @@ export function roomFinishHtml(doc, room, editingId = null, opts = {}) {
   return `<section class="fin-sec" data-fin-block="room">
     <h4>Wall finishes · ${esc(room.name)}</h4>
     <div class="fin-kinds">
-    ${rules.length ? rules.map((r) => ruleRow(doc, room, r)).join("") : '<p class="fin-note">No rules yet. Walls of a plastered type already get plaster.</p>'}
+    ${rules.length ? rules.map((r) => ruleRow(doc, room, r)).join("") : '<p class="fin-note">No rules yet. Masonry walls already get plaster on both faces.</p>'}
     </div>
     <div class="fin-add-floor" data-fin-newrule>
       <p class="fin-kicker">Finish every wall of this room</p>

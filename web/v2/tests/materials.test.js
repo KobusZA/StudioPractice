@@ -13,8 +13,8 @@ const pack = normalizePackUnits(
   JSON.parse(readFileSync(new URL("../../samples/tsp-pack.json", import.meta.url))),
 );
 
-const WALL = "TSP_WAL_MASONARY_WALL_220MM_PLASTER";
-const PARTITION = "TSP_WAL_MASONARY_WALL_110MM_PLASTER";
+const WALL = "TSP_WAL_MASONARY_WALL_220MM";
+const PARTITION = "TSP_WAL_MASONARY_WALL_110MM";
 const FND_WALL = "TSP_FND_MASONARY_WALL_220MM_FOUNDATI";
 const FOOTING = "TSP_FND_BEARING_FOOTING_600X200_MM";
 const DOOR = pack.skus.find((s) => s.category === "door")?.id;

@@ -7,7 +7,8 @@
 //                     position (the way `wallForOpening` matches an opening)
 //   * floor regions   `doc.finishRegions`, polygons on a floor (a room
 //                     and/or the slab the user actually clicked)
-//   * the default     a computed plaster coat on both faces of a plastered type,
+//   * the default     a computed plaster coat on both faces of a masonry wall
+//                     (a bare type that states its core; see bare-walls.js),
 //                     never stored; any coat-layer finish replaces it where it
 //                     lands, and "No finish" removes it
 //
@@ -18,6 +19,7 @@
 // Heights are metres above the wall's base; offsets are metres from the
 // wall's first end (the elevation view converts to viewing order).
 
+import { takesDefaultPlaster } from "./bare-walls.js";
 import { arcFromRadius, arcPoints } from "./click-draw.js";
 import { area as polyArea, clipPolygon, distToSeg, pointInPoly, segNormal } from "./geom.js";
 import { floorLevel } from "./floor-levels.js";
@@ -839,7 +841,7 @@ export function resolveFinishes(doc, pack, walls, { wallBases = null, onlyWallId
   const coat = (b) => FINISH_CATEGORIES[b.category]?.layer === "coat";
   for (const wall of targetWalls) {
     const sku = skuById(pack, wall.sku);
-    if (wall.category !== "wall" || sku?.compliance?.plastered !== true) continue;
+    if ((wall.category !== "wall" && wall.category !== "boundarywall") || !takesDefaultPlaster(sku)) continue;
     for (const side of [1, -1]) {
       const kind = sidesOf(wall)[side].size ? "internal" : "external";
       const category = kind === "internal" ? "plaster" : externalCategory(doc);

@@ -10,7 +10,7 @@ const pack = normalizePackUnits(
   JSON.parse(readFileSync(new URL("../../samples/tsp-pack.json", import.meta.url))),
 );
 
-const WALL = "TSP_WAL_MASONARY_WALL_220MM_PLASTER";
+const WALL = "TSP_WAL_MASONARY_WALL_220MM";
 const DOOR = "TSP_DOR_1800_X_2100MM";
 const WINDOW = "TSP_WIN_2150_X_1500MM";
 const LEVEL = "01 GFL";

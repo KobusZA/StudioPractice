@@ -56,7 +56,7 @@ import {
 } from "./floor-levels.js";
 import { arcPoints } from "./click-draw.js";
 import { edgeHomeLevel, runGradient, serviceTakeoff } from "./services.js";
-import { finishRegionAreas, resolveFinishes, wallFaceFills } from "./finish-model.js?v=20261111-boq-click";
+import { finishRegionAreas, resolveFinishes, wallFaceFills } from "./finish-model.js?v=20261201-bare-walls";
 import { joineryAlong, joineryHeights, joineryIsRun, joineryPolygon } from "./joinery.js";
 import { markKind, markSide, sizedTypeName } from "./marks.js";
 

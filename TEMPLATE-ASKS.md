@@ -91,6 +91,18 @@ ground floor walls at 220 (`system.foundationWallThickness`). A foundation
 wall the user draws as its own wall takes the type's 240. Ask the firm to
 correct the type to 220, or to say why it is 240.
 
+**The rate book's wall rows are described as "(plaster)".** Walls are now bare
+110 / 220 mm cores and plaster is a finish counted on its own (`bare-walls.js`),
+but `TSP_MAS007`, `TSP_MAS008`, `TSP_MAS009` and `TSP_CON052` are still priced as
+"Masonry wall 110mm (plaster)" and so on, per m³. The rate references are kept.
+Ask the firm whether those rates include the plaster coat. If they do, a wall
+is paid for plaster twice (once in its m³ rate, once as the plaster finish).
+
+**The "(No-plaster)" foundation wall still states 240 mm.** The "Perimeter
+(plaster)" foundation type is now the bare 220. The no-plaster one carries no
+plaster to remove, so its 240 is left as the template states it. Same question
+as above: correct it to 220, or say why it is 240.
+
 **236 assumed dimensions.** Most do not matter: 192 of them are the 64
 electrical SKUs' placeholder 86 mm width/depth/height, and those are count-only
 items priced as PC sums, so their geometry is never measured. The ones worth

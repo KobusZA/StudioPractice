@@ -181,18 +181,18 @@ test("a drawn 110 mm wall prices its own rate, and the foundation wall under it 
   const doc = normalizeDoc({
     segments: [{
       id: "w1",
-      sku: "TSP_WAL_MASONARY_WALL_110MM_PLASTER",
+      sku: "TSP_WAL_MASONARY_WALL_110MM",
       level: "01 GFL",
       x1: 0, y1: 0, x2: 3, y2: 0,
     }],
   });
   const rows = boqRows(compile(doc, template), rateBook);
 
-  const wall = rows.find((r) => r.model === "TSP_WAL_MASONARY_WALL_110MM_PLASTER");
+  const wall = rows.find((r) => r.model === "TSP_WAL_MASONARY_WALL_110MM");
   assert.equal(wall.rateRef, "TSP_MAS008");
   assert.equal(wall.rate, 3650);
   assert.equal(wall.description, "Masonry wall 110mm (plaster)");
-  assert.ok(Math.abs(wall.qty - 1.17) < 1e-9);
+  assert.ok(Math.abs(wall.qty - 0.99) < 1e-9);
 
   const foundation = rows.find((r) => r.model === "TSP_FND_MASONARY_WALL_220MM_FOUNDATI");
   assert.equal(foundation.rateRef, "TSP_EW132");

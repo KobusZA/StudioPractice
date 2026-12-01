@@ -20,6 +20,7 @@ import {
   simplify,
   unionRectsOuter,
 } from "./geom.js";
+import { bareWallId } from "./bare-walls.js";
 import {
   normalizeFinishPresets,
   normalizeFinishProducts,
@@ -1209,7 +1210,8 @@ export function normalizeDoc(raw) {
     name: room.name || "Room",
     use: room.use || inferUseFromName(room.name),
     level: room.level || null,
-    wallSku: room.wallSku || null,
+    // A "(plaster)" wall type moves to its bare type; see bare-walls.js.
+    wallSku: bareWallId(room.wallSku) || null,
     floorSku: room.floorSku || null,
     ceilingSku: room.ceilingSku || null,
     // This room's wall height in metres; null follows the wall type / level above.
@@ -1242,7 +1244,9 @@ export function normalizeDoc(raw) {
     const fillet = arc ? normalizeFilletLink(seg.fillet) : null;
     return {
       id: seg.id || nid("s"),
-      sku: seg.sku,
+      // The line stored is the centreline, so a wall moved to a bare type
+      // keeps it and loses its plaster thickness equally on both faces.
+      sku: bareWallId(seg.sku),
       level: seg.level ?? null,
       x1: seg.x1,
       y1: seg.y1,

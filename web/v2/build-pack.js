@@ -17,6 +17,7 @@
 // The catalog is the file Export Catalog writes, not TSP/output (that copy is stale).
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { bareWallSku } from "./bare-walls.js";
 import { BOUNDARY_SKUS } from "./boundaries.js";
 import { JOINERY_SKUS } from "./joinery.js";
 import { PLAIN_OPENING_SKUS } from "./openings.js";
@@ -515,6 +516,10 @@ export function buildPack(catalog, { includeUnplaced = false, id, name, version 
       schedule: { report: [...(REQUIRED_MEASURES[category] || ["count"])], scheduleName: null },
     });
   }
+
+  // The template's "(plaster)" wall types become bare 110 / 220 types: plaster
+  // is a finish on the faces, not part of the type. See bare-walls.js.
+  for (let i = 0; i < skus.length; i += 1) skus[i] = bareWallSku(skus[i]);
 
   // A plain opening and an arch are not in the Revit catalog export. They
   // live in the Doors list: a hole, and the same hole with an arched head.

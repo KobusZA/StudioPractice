@@ -11,6 +11,19 @@ const catalog = catalogFromTsv(tsv);
 const { pack, assumed, skipped } = buildPack(catalog);
 
 const byName = (needle) => pack.skus.find((s) => s.name.includes(needle));
+const exact = (name) => pack.skus.find((s) => s.name === name);
+
+test("the template's (plaster) wall types are built as bare types", () => {
+  assert.equal(pack.skus.some((s) => (s.category === "wall" || s.category === "boundarywall") && /plaster/i.test(`${s.id} ${s.name}`)), false);
+  const wall = exact("Masonary wall 220mm");
+  assert.equal(wall.id.endsWith("_PLASTER"), false);
+  assert.equal(wall.geometry.thickness, wall.geometry.coreThickness);
+  assert.equal(wall.compliance.plastered, false);
+  // The Revit type it came from is still the one a handoff names.
+  assert.equal(wall.revit.type, "Masonary wall 220mm (plaster)");
+  assert.equal(exact("Masonary wall 220mm Foundation Perimeter").geometry.thickness, 220);
+  assert.equal(pack.system.defaultWallSku.endsWith("_PLASTER"), false);
+});
 
 test("type names drop the TSP library mark", () => {
   assert.ok(pack.skus.length > 0);
@@ -36,7 +49,7 @@ test("a pack built from the template validates", () => {
 });
 
 test("walls, foundations and boundary walls are told apart by type name", () => {
-  assert.equal(byName("Masonary wall 220mm (plaster)").category, "wall");
+  assert.equal(exact("Masonary wall 220mm").category, "wall");
   assert.equal(byName("Masonary wall 220mm Foundation (No-plaster)").category, "foundation");
 });
 
@@ -45,11 +58,11 @@ test("erf walls and fences are added even though the template names none", () =>
   const fences = pack.skus.filter((s) => s.category === "fence");
   assert.equal(boundary.length, 13);
   assert.equal(fences.length, 2);
-  const brick = byName("Stock brick 220 mm, plastered, 1.8 m");
-  assert.equal(brick.geometry.thickness, 240);
+  const brick = byName("Stock brick 220 mm, 1.8 m");
+  assert.equal(brick.geometry.thickness, 220);
   assert.equal(brick.geometry.coreThickness, 220);
   assert.equal(brick.geometry.height, 1800);
-  assert.equal(brick.compliance.plastered, true);
+  assert.equal(brick.compliance.plastered, false);
   const palisade = byName("Steel palisade, 1.8 m");
   assert.equal(palisade.category, "fence");
   assert.equal(palisade.unit, "m");
@@ -58,18 +71,18 @@ test("erf walls and fences are added even though the template names none", () =>
 });
 
 test("a named masonry wall records its core, and a foundation does not", () => {
-  assert.equal(byName("Masonary wall 110mm (plaster)").geometry.coreThickness, 110);
-  assert.equal(byName("Masonary wall 220mm (plaster)").geometry.coreThickness, 220);
+  assert.equal(exact("Masonary wall 110mm").geometry.coreThickness, 110);
+  assert.equal(exact("Masonary wall 220mm").geometry.coreThickness, 220);
   assert.equal(byName("Masonary wall 220mm Foundation (No-plaster)").geometry.coreThickness, undefined);
 });
 
 test("the 110 mm wall and its foundation wall point at the demo rate book", () => {
-  assert.equal(byName("Masonary wall 110mm (plaster)").cost.rateRef, "TSP_MAS008");
+  assert.equal(exact("Masonary wall 110mm").cost.rateRef, "TSP_MAS008");
   assert.equal(byName("Masonary wall 220mm Foundation (No-plaster)").cost.rateRef, "TSP_EW132");
 });
 
 test("dimensional type names yield real geometry", () => {
-  assert.equal(byName("Masonary wall 110mm (plaster)").geometry.thickness, 110);
+  assert.equal(exact("Masonary wall 110mm").geometry.thickness, 110);
   const door = byName("Door-Interior-Single-4_Panel-Wood — 850 x 2100mm");
   assert.equal(door.geometry.width, 850);
   assert.equal(door.geometry.height, 2100);

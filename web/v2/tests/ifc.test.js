@@ -11,7 +11,7 @@ const pack = normalizePackUnits(
   JSON.parse(readFileSync(new URL("../../samples/tsp-pack.json", import.meta.url))),
 );
 
-const WALL = "TSP_WAL_MASONARY_WALL_220MM_PLASTER";
+const WALL = "TSP_WAL_MASONARY_WALL_220MM";
 const DOOR = "TSP_DOR_1800_X_2100MM";
 const WINDOW = "TSP_WIN_2150_X_1500MM";
 const LEVEL = "01 GFL";
@@ -139,11 +139,11 @@ test("a SKU with no recorded template type is reported, never given a lookalike"
   nameless.skus.find((s) => s.id === WALL).revit = { category: "Walls", family: null, type: null };
   const { text, report } = exportIfc(roomDoc(), nameless);
   assert.equal(report.unmappedTypes.length, 1);
-  assert.match(report.unmappedTypes[0], /Masonary wall 220mm \(plaster\)/);
+  assert.match(report.unmappedTypes[0], /Masonary wall 220mm/);
   // Falls back to the SKU's own name - never to another wall type in the pack.
   assert.ok(entitiesOf(text, "IFCWALLSTANDARDCASE")
     .filter((l) => !l.includes("Foundation"))
-    .every((l) => l.includes("'Masonary wall 220mm (plaster)'")));
+    .every((l) => l.includes("'Masonary wall 220mm'")));
 });
 
 test("a wall with no thickness is skipped and reported rather than guessed", () => {
@@ -193,8 +193,8 @@ test("a door cuts a real void in its host wall and fills it", () => {
 test("the void is cut deeper than the wall, so the opening actually shows", () => {
   const { text } = exportIfc(docWithOpening(DOOR), pack);
   const profiles = entitiesOf(text, "IFCRECTANGLEPROFILEDEF");
-  assert.ok(profiles.some((l) => l.endsWith("1.8,0.26);")), "void is wall thickness + 20 mm");
-  assert.ok(profiles.some((l) => l.endsWith("1.8,0.24);")), "leaf is the wall thickness");
+  assert.ok(profiles.some((l) => l.endsWith("1.8,0.24);")), "void is wall thickness + 20 mm");
+  assert.ok(profiles.some((l) => l.endsWith("1.8,0.22);")), "leaf is the wall thickness");
 });
 
 test("a window is an IfcWindow at its sill height, not an IfcDoor on the floor", () => {

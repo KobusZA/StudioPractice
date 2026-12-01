@@ -16,7 +16,7 @@
   },
   "system": {
     "wallHeight": 3000,
-    "defaultWallSku": "TSP_WAL_MASONARY_WALL_220MM_PLASTER",
+    "defaultWallSku": "TSP_WAL_MASONARY_WALL_220MM",
     "defaultFloorSku": "TSP_FLR_GENERIC_85MM",
     "defaultFoundationSku": "TSP_FND_BEARING_FOOTING_600X200_MM",
     "defaultFoundationWallSku": "TSP_FND_MASONARY_WALL_220MM_FOUNDATI",
@@ -3837,8 +3837,8 @@
       }
     },
     {
-      "id": "TSP_WAL_MASONARY_WALL_110MM_PLASTER",
-      "name": "Masonary wall 110mm (plaster)",
+      "id": "TSP_WAL_MASONARY_WALL_110MM",
+      "name": "Masonary wall 110mm",
       "family": "Basic Wall",
       "category": "wall",
       "unit": "m3",
@@ -3850,7 +3850,7 @@
         "placedCount": 27
       },
       "geometry": {
-        "thickness": 130,
+        "thickness": 110,
         "height": 3000,
         "coreThickness": 110
       },
@@ -3861,7 +3861,7 @@
       "compliance": {
         "rValue": null,
         "surfaceDensity": null,
-        "plastered": true,
+        "plastered": false,
         "rendered": null,
         "cavity": null,
         "loadBearing": null,
@@ -3883,8 +3883,8 @@
       }
     },
     {
-      "id": "TSP_WAL_MASONARY_WALL_220MM_PLASTER",
-      "name": "Masonary wall 220mm (plaster)",
+      "id": "TSP_WAL_MASONARY_WALL_220MM",
+      "name": "Masonary wall 220mm",
       "family": "Basic Wall",
       "category": "wall",
       "unit": "m3",
@@ -3896,7 +3896,7 @@
         "placedCount": 33
       },
       "geometry": {
-        "thickness": 240,
+        "thickness": 220,
         "height": 3000,
         "coreThickness": 220
       },
@@ -3907,7 +3907,7 @@
       "compliance": {
         "rValue": null,
         "surfaceDensity": null,
-        "plastered": true,
+        "plastered": false,
         "rendered": null,
         "cavity": null,
         "loadBearing": null,
@@ -3969,7 +3969,7 @@
     },
     {
       "id": "TSP_FND_MASONARY_WALL_220MM_FOUNDATI_2",
-      "name": "Masonary wall 220mm Foundation Perimeter (plaster)",
+      "name": "Masonary wall 220mm Foundation Perimeter",
       "family": "Basic Wall",
       "category": "foundation",
       "unit": "m3",
@@ -3981,8 +3981,8 @@
         "placedCount": 15
       },
       "geometry": {
-        "thickness": 240,
-        "width": 240,
+        "thickness": 220,
+        "width": 220,
         "depth": 200
       },
       "cost": {
@@ -4007,8 +4007,8 @@
       }
     },
     {
-      "id": "TSP_WAL_POOL_MASONRY_WALL_220MM_PLAS",
-      "name": "Pool Masonry wall 220mm (plaster)",
+      "id": "TSP_WAL_POOL_MASONRY_WALL_220MM",
+      "name": "Pool Masonry wall 220mm",
       "family": "Basic Wall",
       "category": "wall",
       "unit": "m3",
@@ -4020,7 +4020,7 @@
         "placedCount": 4
       },
       "geometry": {
-        "thickness": 240,
+        "thickness": 220,
         "height": 1970,
         "coreThickness": 220
       },
@@ -4031,7 +4031,7 @@
       "compliance": {
         "rValue": null,
         "surfaceDensity": null,
-        "plastered": true,
+        "plastered": false,
         "rendered": null,
         "cavity": null,
         "loadBearing": null,
@@ -4344,8 +4344,8 @@
       }
     },
     {
-      "id": "TSP_BND_BRICK_220_PLASTER_1800",
-      "name": "Stock brick 220 mm, plastered, 1.8 m",
+      "id": "TSP_BND_BRICK_220_1800",
+      "name": "Stock brick 220 mm, 1.8 m",
       "family": "Boundary wall",
       "category": "boundarywall",
       "unit": "m3",
@@ -4353,11 +4353,11 @@
       "revit": {
         "category": "Walls",
         "family": "Boundary wall",
-        "type": "Stock brick 220 mm, plastered, 1.8 m",
+        "type": "Stock brick 220 mm, 1.8 m",
         "placedCount": 0
       },
       "geometry": {
-        "thickness": 240,
+        "thickness": 220,
         "height": 1800,
         "coreThickness": 220
       },
@@ -4367,7 +4367,7 @@
       },
       "compliance": {
         "loadBearing": false,
-        "plastered": true
+        "plastered": false
       },
       "drawing": {
         "colourClass": "masonry",
@@ -4426,7 +4426,7 @@
     },
     {
       "id": "TSP_BND_BRICK_110_PIERS_1800",
-      "name": "Stock brick 110 mm, plastered, with brick piers, 1.8 m",
+      "name": "Stock brick 110 mm, with brick piers, 1.8 m",
       "family": "Boundary wall",
       "category": "boundarywall",
       "unit": "m3",
@@ -4434,11 +4434,11 @@
       "revit": {
         "category": "Walls",
         "family": "Boundary wall",
-        "type": "Stock brick 110 mm, plastered, with brick piers, 1.8 m",
+        "type": "Stock brick 110 mm, with brick piers, 1.8 m",
         "placedCount": 0
       },
       "geometry": {
-        "thickness": 130,
+        "thickness": 110,
         "height": 1800,
         "coreThickness": 110
       },
@@ -4448,7 +4448,7 @@
       },
       "compliance": {
         "loadBearing": false,
-        "plastered": true
+        "plastered": false
       },
       "drawing": {
         "colourClass": "masonry",
@@ -4467,7 +4467,7 @@
     },
     {
       "id": "TSP_BND_BLOCK_140_PIERS_1800",
-      "name": "Concrete block 140 mm, plastered, with piers, 1.8 m",
+      "name": "Concrete block 140 mm, with piers, 1.8 m",
       "family": "Boundary wall",
       "category": "boundarywall",
       "unit": "m3",
@@ -4475,11 +4475,11 @@
       "revit": {
         "category": "Walls",
         "family": "Boundary wall",
-        "type": "Concrete block 140 mm, plastered, with piers, 1.8 m",
+        "type": "Concrete block 140 mm, with piers, 1.8 m",
         "placedCount": 0
       },
       "geometry": {
-        "thickness": 160,
+        "thickness": 140,
         "height": 1800,
         "coreThickness": 140
       },
@@ -4489,7 +4489,7 @@
       },
       "compliance": {
         "loadBearing": false,
-        "plastered": true
+        "plastered": false
       },
       "drawing": {
         "colourClass": "concrete",
@@ -4508,7 +4508,7 @@
     },
     {
       "id": "TSP_BND_BLOCK_190_PIERS_1800",
-      "name": "Concrete block 190 mm, plastered, with piers, 1.8 m",
+      "name": "Concrete block 190 mm, with piers, 1.8 m",
       "family": "Boundary wall",
       "category": "boundarywall",
       "unit": "m3",
@@ -4516,11 +4516,11 @@
       "revit": {
         "category": "Walls",
         "family": "Boundary wall",
-        "type": "Concrete block 190 mm, plastered, with piers, 1.8 m",
+        "type": "Concrete block 190 mm, with piers, 1.8 m",
         "placedCount": 0
       },
       "geometry": {
-        "thickness": 210,
+        "thickness": 190,
         "height": 1800,
         "coreThickness": 190
       },
@@ -4530,7 +4530,7 @@
       },
       "compliance": {
         "loadBearing": false,
-        "plastered": true
+        "plastered": false
       },
       "drawing": {
         "colourClass": "concrete",
@@ -4789,7 +4789,7 @@
     },
     {
       "id": "TSP_BND_BRICK_220_PALISADE_1200",
-      "name": "Stock brick 220 mm, plastered, 1.2 m, with steel palisade above",
+      "name": "Stock brick 220 mm, 1.2 m, with steel palisade above",
       "family": "Boundary wall",
       "category": "boundarywall",
       "unit": "m3",
@@ -4797,11 +4797,11 @@
       "revit": {
         "category": "Walls",
         "family": "Boundary wall",
-        "type": "Stock brick 220 mm, plastered, 1.2 m, with steel palisade above",
+        "type": "Stock brick 220 mm, 1.2 m, with steel palisade above",
         "placedCount": 0
       },
       "geometry": {
-        "thickness": 240,
+        "thickness": 220,
         "height": 1200,
         "coreThickness": 220
       },
@@ -4811,7 +4811,7 @@
       },
       "compliance": {
         "loadBearing": false,
-        "plastered": true
+        "plastered": false
       },
       "drawing": {
         "colourClass": "masonry",
@@ -4830,7 +4830,7 @@
     },
     {
       "id": "TSP_BND_BRICK_220_CLEARVU_1200",
-      "name": "Stock brick 220 mm, plastered, 1.2 m, with ClearVu above",
+      "name": "Stock brick 220 mm, 1.2 m, with ClearVu above",
       "family": "Boundary wall",
       "category": "boundarywall",
       "unit": "m3",
@@ -4838,11 +4838,11 @@
       "revit": {
         "category": "Walls",
         "family": "Boundary wall",
-        "type": "Stock brick 220 mm, plastered, 1.2 m, with ClearVu above",
+        "type": "Stock brick 220 mm, 1.2 m, with ClearVu above",
         "placedCount": 0
       },
       "geometry": {
-        "thickness": 240,
+        "thickness": 220,
         "height": 1200,
         "coreThickness": 220
       },
@@ -4852,7 +4852,7 @@
       },
       "compliance": {
         "loadBearing": false,
-        "plastered": true
+        "plastered": false
       },
       "drawing": {
         "colourClass": "masonry",
@@ -4947,17 +4947,17 @@
   "recipes": {
     "requires": [
       {
-        "whenSku": "TSP_WAL_MASONARY_WALL_110MM_PLASTER",
+        "whenSku": "TSP_WAL_MASONARY_WALL_110MM",
         "addSku": "TSP_FND_BEARING_FOOTING_600X200_MM",
         "per": "wallLength"
       },
       {
-        "whenSku": "TSP_WAL_MASONARY_WALL_220MM_PLASTER",
+        "whenSku": "TSP_WAL_MASONARY_WALL_220MM",
         "addSku": "TSP_FND_BEARING_FOOTING_600X200_MM",
         "per": "wallLength"
       },
       {
-        "whenSku": "TSP_WAL_POOL_MASONRY_WALL_220MM_PLAS",
+        "whenSku": "TSP_WAL_POOL_MASONRY_WALL_220MM",
         "addSku": "TSP_FND_BEARING_FOOTING_600X200_MM",
         "per": "wallLength"
       }
