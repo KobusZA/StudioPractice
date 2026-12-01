@@ -2,11 +2,14 @@
 // base sit. compile.js, walls.js and the views all read these, so nothing works
 // out an elevation on its own.
 //
-// A floor step is an offset from its storey's level (`offset`, mm, on a room or
-// a slab), not a level of its own. On the ground storey the slab top sits below
-// finished floor level (FFL) by the floor build-up (`doc.floorBuildUp`, mm).
-// The DPC is at the slab top (SANS 10400-K 4.5.3.3), and so is the base of the
-// ground-storey brickwork that carries on from it.
+// A level line is the top of the structural slab, as in Revit. A floor step is
+// an offset from its storey's level (`offset`, mm, on a room or a slab), not a
+// level of its own. On the ground storey the finish (screed, tiles) sits above
+// the slab top by the floor build-up (`doc.floorBuildUp`, mm), so finished
+// floor level (FFL) = slab top + build-up. The DPC is at the slab top (SANS
+// 10400-K 4.5.3.3), and so is the base of the ground-storey brickwork that
+// carries on from it. Jobs saved before this (the level line was the FFL) are
+// moved over once on load by slab-datum.js.
 
 import { pointInPoly } from "./geom.js";
 import { effectiveLevel, roomPolygon, shapePolygon } from "./model.js";
@@ -61,15 +64,29 @@ export function floorBuildUpStated(doc) {
   return Number.isFinite(doc?.floorBuildUp) && doc.floorBuildUp >= 0;
 }
 
-/** Finished floor level of a room or floor slab: its level plus its offset. */
+/** Top of the structural slab of a room or floor slab: its level plus its offset. */
 export function floorLevel(pack, obj, levelId = effectiveLevel(obj, pack)) {
   return datum(pack, levelId) + floorOffsetMm(obj) / 1000;
 }
 
-/** Top of the structural slab: FFL less the build-up on the ground storey, FFL elsewhere. */
+/** Top of the structural slab. The same as `floorLevel`: the level line is the slab top. */
 export function slabTop(doc, pack, obj, levelId = effectiveLevel(obj, pack)) {
-  const ffl = floorLevel(pack, obj, levelId);
-  return onGroundStorey(pack, levelId) ? ffl - floorBuildUpM(doc) : ffl;
+  return floorLevel(pack, obj, levelId);
+}
+
+/** Finish thickness above the slab top, metres: the build-up on the ground storey, 0 elsewhere. */
+export function finishAllowanceM(doc, pack, levelId) {
+  return onGroundStorey(pack, levelId) ? floorBuildUpM(doc) : 0;
+}
+
+/** The level line with its finish on it: where a floor is walked on and doors and furniture stand. */
+export function finishedLevel(doc, pack, levelId) {
+  return datum(pack, levelId) + finishAllowanceM(doc, pack, levelId);
+}
+
+/** Finished floor level (FFL) of a room or floor slab: slab top plus the finish above it. */
+export function finishedFloorLevel(doc, pack, obj, levelId = effectiveLevel(obj, pack)) {
+  return floorLevel(pack, obj, levelId) + finishAllowanceM(doc, pack, levelId);
 }
 
 /** The level's floor-to-ceiling, else the document's wall height. Null when neither is stated. */
@@ -81,10 +98,11 @@ export function levelFloorToCeiling(pack, levelId) {
 
 /**
  * A ceiling slab hangs from the structure above, so a step in the floor under
- * it does not move it. Only its own offset does.
+ * it does not move it. Only its own offset does. Floor-to-ceiling is read from
+ * the finished floor, so on the ground storey `doc` adds the build-up.
  */
-export function ceilingElevation(pack, slab, levelId = effectiveLevel(slab, pack)) {
-  return datum(pack, levelId) + (levelFloorToCeiling(pack, levelId) || 0) + floorOffsetMm(slab) / 1000;
+export function ceilingElevation(pack, slab, levelId = effectiveLevel(slab, pack), doc = null) {
+  return finishedLevel(doc, pack, levelId) + (levelFloorToCeiling(pack, levelId) || 0) + floorOffsetMm(slab) / 1000;
 }
 
 function slabSku(pack, slab) {
@@ -165,7 +183,7 @@ function categoryOf(pack, wall) {
 /**
  * Where a ground-storey wall starts: the lowest slab top beside it. A wall at a
  * step starts at the lower floor and the higher slab butts against it. With no
- * floor beside it, the level datum less the build-up. Null when the rule does
+ * floor beside it, the level datum (the slab top). Null when the rule does
  * not apply: not a wall, not on the ground storey, attached, or carrying the
  * `baseOffset` Detach writes. Those keep the base they had. `floors` is
  * `groundFloorsOf(doc, pack)`, passed in when many walls are read at once.
@@ -184,7 +202,7 @@ export function groundWallBase(doc, pack, wall, floors = null) {
       }
     }
   }
-  return Number.isFinite(lowest) ? lowest : datum(pack, levelId) - floorBuildUpM(doc);
+  return Number.isFinite(lowest) ? lowest : datum(pack, levelId);
 }
 
 /** True when `wallBase` is still on the ground storey, below the next floor. */
@@ -205,7 +223,7 @@ export function footingBelongsUnder(pack, wallBase) {
  */
 export function roomCeilingHeight(doc, pack, room, levelId = effectiveLevel(room, pack), centre = null) {
   if (Number.isFinite(room?.ceilingHeight)) return room.ceilingHeight;
-  const ffl = floorLevel(pack, room, levelId);
+  const ffl = finishedFloorLevel(doc, pack, room, levelId);
   if (centre && Number.isFinite(centre[0]) && Number.isFinite(centre[1])) {
     const storey = storeyOf(pack?.levels, levelId);
     let lowest = Infinity;
@@ -215,7 +233,7 @@ export function roomCeilingHeight(doc, pack, room, levelId = effectiveLevel(room
       if (storeyOf(pack?.levels, slabLevel) !== storey) continue;
       const poly = shapePolygon(slab.shape);
       if (poly.length < 3 || !pointInPoly(centre[0], centre[1], poly)) continue;
-      lowest = Math.min(lowest, ceilingElevation(pack, slab, slabLevel));
+      lowest = Math.min(lowest, ceilingElevation(pack, slab, slabLevel, doc));
     }
     if (Number.isFinite(lowest)) return lowest - ffl;
   }

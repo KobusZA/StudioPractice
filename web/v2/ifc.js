@@ -25,7 +25,7 @@
 // windows, rooms. Floors, roofs, beams, stairs and placed items are compiled
 // already and are a later addition to this file, not a redesign of it.
 
-import { compile } from "./compile.js";
+import { compile } from "./compile.js?v=20261201-slab-datum";
 import { skuById } from "./openings.js";
 
 const SCHEMA = "IFC2X3";

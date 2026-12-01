@@ -593,9 +593,10 @@ test("a floor placed on the roof eaves sits at that cut, and a storey floor stay
   const out = compile(doc, pack);
   const up = out.sketchForms.find((f) => f.elementId === "f1");
   const down = out.sketchForms.find((f) => f.elementId === "f2");
-  assert.equal(up.elevation, roofEavesElevation(level));
+  // A floor slab hangs below its level line, so its top is at the line.
+  assert.ok(Math.abs(up.elevation + up.depth - roofEavesElevation(level)) < 1e-9);
   assert.ok(up.elevation > down.elevation, "the eaves floor is above the storey floor");
-  assert.equal(down.elevation, level.elevation);
+  assert.ok(Math.abs(down.elevation + down.depth - level.elevation) < 1e-9);
 });
 
 test("a ceiling slab renders at floor-to-ceiling height, not flush with the floor", () => {
@@ -630,9 +631,9 @@ test("a ceiling slab renders at floor-to-ceiling height, not flush with the floo
     normalizeDoc({ slabs: [{ id: "f1", sku: pack.system.defaultFloorSku, level: "01 GFL", rect: { x: 0, y: 0, w: 4, h: 3 } }] }),
     ceilingPack,
   ).sketchForms.find((f) => f.elementId === "f1");
-  assert.equal(floorForm.elevation, 0, "a floor on 01 GFL sits at that level's datum");
+  assert.equal(floorForm.elevation + floorForm.depth, 0, "a floor on 01 GFL has its top at that level's line");
   assert.equal(ceilingForm.elevation, 2.8, "a ceiling on 01 GFL sits at floor-to-ceiling height above it, using the wallHeight fallback since floorToCeiling is null");
-  assert.notEqual(ceilingForm.elevation, floorForm.elevation, "a ceiling must never land flush with the floor");
+  assert.notEqual(ceilingForm.elevation, floorForm.elevation + floorForm.depth, "a ceiling must never land flush with the floor");
 
   const noRoomOut = compile(doc, ceilingPack);
   assert.equal(noRoomOut.warnings.length, 1, "a ceiling on a level with no rooms is flagged, not silently accepted");

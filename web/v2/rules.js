@@ -25,7 +25,7 @@ import { pointInPoly } from "./geom.js";
 import { roomPolygon, shapePolygon } from "./model.js";
 import { openingSize, skuById, wallForOpening } from "./openings.js";
 import { deriveWalls } from "./walls.js";
-import { compile } from "./compile.js";
+import { compile } from "./compile.js?v=20261201-slab-datum";
 
 export const RULE_PACK = {
   id: "sans10400-za",

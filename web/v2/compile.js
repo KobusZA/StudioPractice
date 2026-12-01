@@ -49,11 +49,13 @@ import {
 import { deriveDrawnWalls, deriveWalls, isExternalWall, isStripFooting, skuDrawnHeight } from "./walls.js";
 import {
   ceilingElevation,
+  finishedFloorLevel,
+  finishedLevel,
   floorLevel,
   groundWallBase,
   roomCeilingHeight,
   spotLevelLabel,
-} from "./floor-levels.js";
+} from "./floor-levels.js?v=20261201-slab-datum";
 import { arcPoints } from "./click-draw.js";
 import { edgeHomeLevel, runGradient, serviceTakeoff } from "./services.js";
 import { finishRegionAreas, resolveFinishes, wallFaceFills } from "./finish-model.js?v=20261201-bare-walls";
@@ -420,7 +422,7 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
     const floor = skuById(pack, room.floorSku) || skuById(pack, pack.system.defaultFloorSku);
     const level = room.level || defaultLevelFor(pack, floor);
     const use = roomUse(room.use);
-    const ffl = floorLevel(pack, room, level);
+    const ffl = finishedFloorLevel(doc, pack, room, level);
     const spot = spotLevelLabel(pack, room, level);
 
     sketchForms.push({
@@ -507,8 +509,9 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
     const elevation = eavesZ != null
       ? eavesZ
       : isCeiling
-        ? ceilingElevation(pack, slab, level)
+        ? ceilingElevation(pack, slab, level, doc)
         : floorLevel(pack, slab, level);
+    const slabDepth = sku.geometry?.thickness || 0.085;
     const spot = !isCeiling && eavesZ == null ? spotLevelLabel(pack, slab, level) : null;
     if (isCeiling && !levelsWithRooms.has(level)) {
       const levelName = (pack.levels || []).find((l) => l.id === level)?.name || level;
@@ -521,8 +524,10 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
       elementId: slab.id,
       name: sku.name,
       isSolid: true,
-      depth: sku.geometry?.thickness || 0.085,
-      elevation,
+      depth: slabDepth,
+      // A floor or eaves slab hangs below its level line (the slab top); a
+      // ceiling hangs from its line. `elevation` is the underside either way.
+      elevation: isCeiling ? elevation : elevation - slabDepth,
       ...(spot ? { spotLevel: spot } : {}),
       profileLoops: [polyLoop(poly)],
       status: objectStatus(slab),
@@ -798,7 +803,8 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
     const box = poly?.length >= 4 ? null : itemRect(item, sku);
     const heights = joineryHeights(item, sku, wall?.height);
     const depth = joineryIsRun(sku) ? (heights.top - heights.bottom) : (sku.geometry?.height || 0.4);
-    const elevation = levelElevation(pack, effectiveLevel(item, pack)) + (joineryIsRun(sku) ? heights.bottom : 0);
+    // Doors, windows and furniture stand on the finished floor, not the slab.
+    const elevation = finishedLevel(doc, pack, effectiveLevel(item, pack)) + (joineryIsRun(sku) ? heights.bottom : 0);
     sketchForms.push({
       kind: "Extrusion",
       selectKind: "item",
@@ -885,7 +891,7 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
         name: sku.name,
         isSolid: true,
         depth: riser * steps,
-        elevation: levelElevation(pack, levelId),
+        elevation: finishedLevel(doc, pack, levelId),
         profileLoops: [polyLoop([
           [x, y],
           [x + dx * length, y + dy * length],

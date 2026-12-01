@@ -22,7 +22,7 @@
 import { takesDefaultPlaster } from "./bare-walls.js";
 import { arcFromRadius, arcPoints } from "./click-draw.js";
 import { area as polyArea, clipPolygon, distToSeg, pointInPoly, segNormal } from "./geom.js";
-import { floorLevel } from "./floor-levels.js";
+import { floorLevel } from "./floor-levels.js?v=20261201-slab-datum";
 import { effectiveLevel, finishRegionPolygon, finishRegionSlab, polyShape, roomArea, roomPolygon, shapeAsPoly } from "./model.js";
 import { archRise, archVoidPolygon } from "./arch-head.js";
 import { isArchHead, openingOnWall, openingSize, pointOnWall, skuById, wallForOpening, wallNormal } from "./openings.js";

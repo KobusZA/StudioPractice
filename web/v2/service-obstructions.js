@@ -21,7 +21,7 @@
 //
 // This file imports compile.js, so services.js must never import it back.
 
-import { compile } from "./compile.js";
+import { compile } from "./compile.js?v=20261201-slab-datum";
 import { openingSize, skuById } from "./openings.js";
 import { gableForForm } from "./roof.js";
 

@@ -30,7 +30,7 @@ import {
   groundWallBase,
   naturalGroundLevel,
   onGroundStorey,
-} from "./floor-levels.js";
+} from "./floor-levels.js?v=20261201-slab-datum";
 
 function skuById(pack, id) {
   return pack?.skus?.find((s) => s.id === id) || null;
@@ -92,7 +92,7 @@ function skuIdOrDefault(pack, id) {
 }
 
 /** Thickest wall SKU wins where rooms disagree, matching v1 pickWallSku. */
-function pickWallSku(pack, rooms) {
+export function pickWallSku(pack, rooms) {
   let best = rooms[0]?.wallSku || pack.system.defaultWallSku;
   let thick = skuById(pack, best)?.geometry?.thickness || 0;
   for (const room of rooms) {
@@ -1254,7 +1254,7 @@ export function foundationChecks(doc, pack, walls = null) {
   if (!groundWalls.length) return out;
 
   if (!floorBuildUpStated(doc)) {
-    out.push({ kind: "build-up", message: "Floor build-up not stated; the DPC is taken at finished floor level." });
+    out.push({ kind: "build-up", message: "Floor build-up not stated; the finished floor is taken at the top of the slab, with no screed above it. The DPC is at the slab top either way." });
   }
   const wanted = groundWalls.some((w) => wantsFoundationWall(doc, w));
   if (wanted && !foundationStorey(pack?.levels)) {

@@ -89,16 +89,31 @@ test("a 5 x 4 room gets four 220 foundation walls on its wall lines, from the fo
 
 // --- 2. Floor build-up -------------------------------------------------------
 
-test("a 30 mm build-up drops the foundation tops and lengthens the walls without moving their tops", () => {
+test("a 30 mm build-up is finish above the slab top: walls and foundations stay on the level line", () => {
   const doc = roomDoc({ floorBuildUp: 30 });
   const walls = deriveWalls(doc, pack);
-  for (const f of derived(walls)) near(f.height, 0.57);
+  for (const f of derived(walls)) near(f.height, 0.6);
   const out = compile(doc, pack);
   for (const w of out.walls.filter((row) => row.level === GFL)) {
-    near(w.baseElevation, -0.03);
-    near(w.height, 3.03);
-    near(w.baseElevation + w.height, 3);
+    near(w.baseElevation, 0);
+    near(w.height, 3);
   }
+  // The finished floor is 30 mm up; the slab top is the level line.
+  near(out.sketchForms.find((f) => f.kind === "Room").elevation, 0.03);
+  near(out.rooms[0].floorLevel, 0.03);
+});
+
+test("a ground ceiling is measured from the finished floor, so the build-up lifts it and Part C stays put", () => {
+  const withCeiling = (extra) => normalizeDoc({
+    rooms: [room("r1", 0, 0, 4, 4)],
+    slabs: [{ id: "c1", sku: CEILING, level: GFL, rect: { x: 0, y: 0, w: 4, h: 4 } }],
+    ...extra,
+  });
+  const plain = compile(withCeiling({}), pack);
+  const built = compile(withCeiling({ floorBuildUp: 30 }), pack);
+  near(built.sketchForms.find((f) => f.elementId === "c1").elevation
+    - plain.sketchForms.find((f) => f.elementId === "c1").elevation, 0.03);
+  near(built.rooms[0].ceilingHeight, plain.rooms[0].ceilingHeight);
 });
 
 // --- 3. A step in the floor --------------------------------------------------
@@ -341,7 +356,9 @@ test("a balcony slab 85 mm below 02 L1 sits at 2.915, and no upper storey gets a
     rooms: [{ ...room("u1", 0, 0, 4, 4), level: "02 L1" }],
   });
   const out = compile(doc, pack);
-  near(out.sketchForms.find((f) => f.elementId === "b1").elevation, 2.915);
+  // The slab top is at 2.915; the slab hangs below it.
+  const form = out.sketchForms.find((f) => f.elementId === "b1");
+  near(form.elevation + form.depth, 2.915);
   assert.equal(derived(deriveWalls(doc, pack)).length, 0);
   for (const w of out.walls) near(w.baseElevation, 3);
 });
@@ -411,7 +428,8 @@ test("a document with no offsets and no build-up keeps every wall, floor and roo
     near(w.baseElevation, 0);
     near(w.height, 2.8);
   }
-  near(out.sketchForms.find((f) => f.elementId === "s1").elevation, 0);
+  const slab = out.sketchForms.find((f) => f.elementId === "s1");
+  near(slab.elevation + slab.depth, 0);
   near(out.sketchForms.find((f) => f.kind === "Room").elevation, 0);
   assert.equal(derived(deriveWalls(doc, plannerPack)).length, 0, "no foundation storey, no derived walls");
 });

@@ -221,9 +221,14 @@ export function emptyDoc() {
     // project": just the ground floor and its foundation, never every
     // storey the template happens to define, even on a four-level pack.
     floorsRevealed: 0,
-    // Floor build-up on the ground storey, mm from FFL to the slab top. Null
-    // is not stated: the DPC is then taken at FFL, and Check says so.
+    // Floor build-up on the ground storey, mm of screed and finish above the
+    // slab top (the level line). Null is not stated: the finished floor is then
+    // taken at the slab top, and Check says so.
     floorBuildUp: null,
+    // "slab" once the level line is the top of the structural slab. A file
+    // without it was saved when the line was the finished floor; slab-datum.js
+    // moves it over once on load.
+    levelDatum: "slab",
     // Foundation walls drawn under ground storey masonry walls. False turns
     // them off for the job; a wall's own `foundation` flag still wins.
     foundationWalls: true,
@@ -1497,8 +1502,10 @@ export function normalizeDoc(raw) {
     clientName: infoStr(raw.projectInfo?.clientName),
   };
   doc.floorsRevealed = Number.isInteger(raw.floorsRevealed) && raw.floorsRevealed >= 0 ? raw.floorsRevealed : 0;
-  // Millimetres from FFL down to the slab top on the ground storey. Null is not stated.
+  // Millimetres of finish above the slab top on the ground storey. Null is not stated.
   doc.floorBuildUp = Number.isFinite(raw.floorBuildUp) && raw.floorBuildUp >= 0 ? raw.floorBuildUp : null;
+  // Kept as read: absent means an old file, which slab-datum.js converts.
+  doc.levelDatum = raw.levelDatum === "slab" ? "slab" : null;
   doc.foundationWalls = raw.foundationWalls !== false;
   doc.foundationWallSku = typeof raw.foundationWallSku === "string" && raw.foundationWallSku ? raw.foundationWallSku : null;
   // `num` rather than `Number(x)`: null and "" both coerce to 0, which would

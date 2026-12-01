@@ -260,7 +260,7 @@ import {
   hostedFinishRegionsOf,
   carryFinishRegionsToLevel,
   translateShape,
-} from "./model.js?v=20261201-bare-walls";
+} from "./model.js?v=20261201-slab-datum";
 import { historyAction, historyListHtml } from "./history-panel.js?v=20261103-history-icons";
 import { clearShapeLink, enclosedFace, exteriorOuterFaces, footprintFace, footprintOuterFace, spaceAt, syncRoomBounds } from "./room-bound.js?v=20261108-ridge";
 import { DEFAULT_REGION_CONVENTION, REGION_CONVENTIONS, hatchLines, regionConvention } from "./region.js?v=20261111-annot3";
@@ -271,8 +271,9 @@ import { FINISH_CATEGORIES, finishId, finishSwatch, normalizeFinishProducts, nor
 import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, productsHtml, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261201-bare-walls";
 import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261116-align-dots";
 import { FLOOR_TYPE_GROUPS, alignFloorPoint, faceToPlan, floorBox, floorFaceOf, floorFrameFromHold, floorHoldCentered, floorPictureSvg, planToFace, resolveFloorFinishOpen, trackFloorHold } from "./floor-picture.js?v=20261108-floor-scale";
-import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationSku, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261116-foundation-type";
-import { floorBuildUpStated, groundStorey, onGroundStorey, spotLevelLabel } from "./floor-levels.js?v=20261109-floor-offsets";
+import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationSku, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261201-slab-datum";
+import { floorBuildUpStated, groundStorey, onGroundStorey, spotLevelLabel } from "./floor-levels.js?v=20261201-slab-datum";
+import { migrateToSlabDatum } from "./slab-datum.js?v=20261201-slab-datum";
 import { findJoinTarget, resolveJoin, sideTowardTarget } from "./wall-join.js?v=20261022-corner-b";
 import {
   doorAction,
@@ -336,7 +337,7 @@ import {
   levelElevation,
   objectLabel,
   resolvedBase,
-} from "./compile.js?v=20261116-materials";
+} from "./compile.js?v=20261201-slab-datum";
 import { exportDxf } from "./dxf.js?v=20261111-annot3";
 import { exportIfc } from "./ifc.js";
 import { boqRows, bomRows, familyHeadingAt, scheduleCode, scheduleLineKey, scheduleTotal, untypedFittingLines } from "./schedule.js?v=20261116-foundation-takeoff";
@@ -3491,6 +3492,9 @@ let levelInsertOpen = false;
  * after any change to the document's own levels; `templatePack` is never
  * mutated, so a re-export of the template cannot be polluted by a job. */
 function syncPackLevels() {
+  // A job saved when the level line was the finished floor moves over to the
+  // slab-top line once, here, because it needs the template to do it.
+  if (store.doc && templatePack) migrateToSlabDatum(store.doc, templatePack);
   const own = store.doc?.levels || [];
   const typedCeilings = Object.keys(store.doc?.sheetSet?.ceilingHeights || {}).length > 0;
   const elevEdits = store.doc?.levelElevations || {};
@@ -4011,13 +4015,14 @@ function drawHouse() {
     return part(l.id, "ceiling", `<rect class="house-ceiling" x="${HOUSE_X1}" y="${y}" width="${slabW}" height="${Math.max(1, houseZToY(l.elevation + l.floorToCeiling - HOUSE_CEIL) - y)}" />`);
   }).join("");
 
-  const fflY = houseZToY(ground.elevation);
-  const slabTopY = houseZToY(ground.elevation - bu);
+  // The level line is the slab top; the screed and finish stand on it.
+  const fflY = houseZToY(ground.elevation + bu);
+  const slabTopY = houseZToY(ground.elevation);
   const screed = bu > 0
     ? `<rect class="house-screed" x="${HOUSE_X1}" y="${fflY}" width="${slabW}" height="${Math.max(1.5, slabTopY - fflY)}" />`
     : "";
   const gfSlab = part(ground.id, "floor",
-    `${screed}<rect class="house-poche" x="${HOUSE_X1}" y="${slabTopY}" width="${slabW}" height="${Math.max(1.8, houseZToY(ground.elevation - bu - HOUSE_SLAB) - slabTopY)}" />`,
+    `${screed}<rect class="house-poche" x="${HOUSE_X1}" y="${slabTopY}" width="${slabW}" height="${Math.max(1.8, houseZToY(ground.elevation - HOUSE_SLAB) - slabTopY)}" />`,
     ` house-gf-slab${buildUpFocused ? " focus" : ""}`);
 
   const labelYs = railLabelYs(houseStations.map((s) => houseZToY(s.elevation)), HOUSE_LABEL_GAP, 10, H - 10);
@@ -33260,8 +33265,8 @@ function renderBuildUpNote(invalid = false) {
   if (invalid) el.floorBuildUp?.setAttribute("aria-invalid", "true");
   else el.floorBuildUp?.removeAttribute("aria-invalid");
   if (invalid) note.textContent = "Enter a thickness in mm, 0 or more.";
-  else if (mm == null) note.textContent = "Not stated yet. Until it is, the DPC is taken at finished floor level.";
-  else note.textContent = `Screed and finish on the slab. Ground floor walls start ${mm} mm below finished floor level.`;
+  else if (mm == null) note.textContent = "Not stated yet. Until it is, the finished floor is taken at the top of the slab.";
+  else note.textContent = `Screed and finish on the slab. Finished floor level is ${mm} mm above the level line (the slab top).`;
 }
 
 function setBuildUpFocus(on) {

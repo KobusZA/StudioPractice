@@ -13,7 +13,7 @@
 // (the same flip ifc.js makes).
 
 import { arcFromRadius } from "./click-draw.js";
-import { compile } from "./compile.js";
+import { compile } from "./compile.js?v=20261201-slab-datum";
 import { skuById } from "./openings.js";
 
 const MM = 1000;

@@ -9,10 +9,10 @@
 // end; side -1 is mirrored. Offsets in the model are always in viewing order.
 
 import { defaultWallTop, isReferenceLevel, levelAboveRise } from "./level-view.js";
-import { levelElevation, resolvedBase } from "./compile.js";
+import { levelElevation, resolvedBase } from "./compile.js?v=20261201-slab-datum";
 import { nid } from "./model.js";
 import { foundationStorey } from "./placement-warn.js";
-import { footingBelongsUnder } from "./floor-levels.js";
+import { footingBelongsUnder } from "./floor-levels.js?v=20261201-slab-datum";
 import { archRise, fitArchSize } from "./arch-head.js";
 import {
   isArchHead,

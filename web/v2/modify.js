@@ -16,7 +16,7 @@ import {
   levelElevation,
   objectLabel,
   resolvedBase,
-} from "./compile.js";
+} from "./compile.js?v=20261201-slab-datum";
 import { MIN_TRACE, centerlineFromLocation, keepArcSweep, locationLineOf, mirroredWallLocation, normalizeWallLocation, realignAboutLocation, rethickenAboutLocation } from "./click-draw.js?v=20261111-fillet-follow";
 import { bbox, roundGrid } from "./geom.js";
 import {
