@@ -418,6 +418,22 @@ export function mergedLevels(packLevels, docLevels) {
 }
 
 /**
+ * Millimetres from what a person typed into a level height field, or null
+ * when it is not a number. Heights are written the way South African drawings
+ * write them, so a comma followed by exactly three digits is a thousands
+ * separator ("3,000" is 3000, "-1,250" is -1250) and any other comma is a
+ * decimal point ("3,5" is 3.5). Spaces ("3 000") and a trailing "mm" are
+ * ignored. Never returns a guess: unreadable text is null.
+ */
+export function parseLevelMm(text) {
+  const cleaned = String(text ?? "").replace(/[\s\u00a0]+/g, "").replace(/mm$/i, "");
+  if (cleaned === "") return null;
+  const grouped = /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned);
+  const n = Number(grouped ? cleaned.replace(/,/g, "") : cleaned.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
  * Whether `spec` may be inserted into `levels`, with one distinct message per
  * cause (this codebase's convention - see modify.js). Deliberately absent: any
  * cap on how many levels a document may have. The template's count is a
@@ -437,7 +453,7 @@ export function validateLevelInsert(levels, spec) {
   // `Number("")` is 0, so a blank field would otherwise read as ground level.
   const elevation = String(spec?.elevation ?? "").trim() === "" ? NaN : Number(spec.elevation);
   if (!Number.isFinite(elevation)) {
-    return { ok: false, message: "Enter the level's elevation in metres above the ground floor, e.g. 6." };
+    return { ok: false, message: "Enter the level's elevation in millimetres above the ground floor, e.g. 6000." };
   }
 
   // Two levels at one elevation is the same problem compile.js's floor/ceiling

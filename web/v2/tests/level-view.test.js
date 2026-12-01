@@ -19,6 +19,7 @@ import {
   visibleLevels,
   mergedLevels,
   validateLevelInsert,
+  parseLevelMm,
   insertLevel,
   buildHouseStations,
   roofEavesElevation,
@@ -321,9 +322,36 @@ test("an inserted level is always visible, without consuming an + Add floor reve
   assert.equal(canAddFloor(merged, 2), false, "and an inserted level does not raise the cap");
 });
 
+test("a comma followed by exactly three digits is a thousands separator in a level height", () => {
+  assert.equal(parseLevelMm("3,000"), 3000);
+  assert.equal(parseLevelMm("-1,250"), -1250);
+  assert.equal(parseLevelMm("12,345,678"), 12345678);
+  assert.equal(parseLevelMm("3,000.5"), 3000.5);
+  assert.equal(parseLevelMm("3 000"), 3000);
+  assert.equal(parseLevelMm(" 3000 mm "), 3000);
+});
+
+test("any other comma in a level height is a decimal point, and plain numbers are untouched", () => {
+  assert.equal(parseLevelMm("3,5"), 3.5);
+  assert.equal(parseLevelMm("3,25"), 3.25);
+  assert.equal(parseLevelMm("3,0000"), 3);
+  assert.equal(parseLevelMm("3000"), 3000);
+  assert.equal(parseLevelMm("-650"), -650);
+  assert.equal(parseLevelMm("0"), 0);
+});
+
+test("unreadable level heights are null, never a guess", () => {
+  assert.equal(parseLevelMm(""), null);
+  assert.equal(parseLevelMm("   "), null);
+  assert.equal(parseLevelMm("abc"), null);
+  assert.equal(parseLevelMm("3,00,0"), null);
+  assert.equal(parseLevelMm(null), null);
+  assert.equal(parseLevelMm(undefined), null);
+});
+
 test("insert level refuses each bad spec for its own distinct reason", () => {
   assert.match(validateLevelInsert(levels, { name: "  ", elevation: 9 }).message, /^Name the level/);
-  assert.match(validateLevelInsert(levels, { name: "04 L3", elevation: "" }).message, /elevation in metres/);
+  assert.match(validateLevelInsert(levels, { name: "04 L3", elevation: "" }).message, /elevation in millimetres above the ground floor, e\.g\. 6000/);
   assert.match(validateLevelInsert(levels, { name: "02 l1", elevation: 9 }).message, /already exists/);
   assert.match(validateLevelInsert(levels, { name: "04 L3", elevation: 3 }).message, /cannot share an elevation/);
   assert.equal(validateLevelInsert(levels, { name: "04 L3", elevation: 9 }).ok, true);

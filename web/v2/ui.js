@@ -70,7 +70,8 @@ import {
   planShowableLevels,
   fadedPlanLevels,
   togglePlanLevel,
-} from "./level-view.js?v=20261201-plan-levels";
+  parseLevelMm,
+} from "./level-view.js?v=20261201-level-mm";
 import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
 import {
   alignSelection,
@@ -3601,8 +3602,8 @@ function commitStationName(station, text) {
 }
 
 function commitStationEdit(station, text) {
-  const n = Number(String(text).trim().replace(",", "."));
-  if (String(text).trim() === "" || !Number.isFinite(n)) {
+  const n = parseLevelMm(text);
+  if (n === null) {
     setStatusMessage("Enter the elevation in millimetres, e.g. 3000.", "warn");
     drawLevelSwitcher();
     return;
@@ -3670,8 +3671,8 @@ function commitLevelInsert() {
   // sit below datum (foundations), so this allows zero/negative unlike
   // parseLengthMm, which is only for strictly-positive object dimensions.
   const elevationRaw = String(el.levelElevation?.value ?? "").trim();
-  const elevationN = elevationRaw === "" ? NaN : Number(elevationRaw.replace(",", "."));
-  const elevation = Number.isFinite(elevationN) ? elevationN / 1000 : "";
+  const elevationMm = parseLevelMm(elevationRaw);
+  const elevation = elevationMm === null ? "" : elevationMm / 1000;
   const spec = {
     name: el.levelName?.value,
     elevation,
