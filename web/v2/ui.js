@@ -67,8 +67,10 @@ import {
   fadedPlanLevels,
   togglePlanLevel,
   parseLevelMm,
+  lookDownLevelId,
 } from "./level-view.js?v=20261201-add-level";
 import { addLevelPlan, applyLevelReveal, applyStartingLevels, nextLevelSuggestion, validateAddLevel } from "./add-level.js?v=20261201-add-level";
+import { offAngleEdges, offAngleMessage, sketchEdges } from "./slab-sketch.js?v=20261201-slab-sketch";
 import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
 import {
   alignSelection,
@@ -4921,7 +4923,8 @@ function draw() {
   if (tool === "room" && roomDraft?.length) drawPolyDraft(roomDraft, "#b2451e");
   if ((tool === "slab" || tool === "roof") && boundaryDraft?.length) {
     if (tool === "roof" && roofPlaceMode === "walls") drawRoofAnchorDraft(boundaryDraft);
-    else drawPolyDraft(boundaryDraft, tool === "roof" ? "#6e6458" : "#8a5a32");
+    else if (tool === "slab") drawSlabSketch(boundaryDraft);
+    else drawPolyDraft(boundaryDraft, "#6e6458");
   }
   if (tool === "roof-cut" && roofCutDraft?.points?.length) {
     drawPolyDraft(roofCutDraft.points, roofCutKind === "remove" ? "#8a3a1e" : "#5c5348");
@@ -5844,6 +5847,12 @@ function popPolygonCorner() {
   const sketch = polygonSketch();
   if (!sketch) return false;
   polyFinishNudge = false;
+  if (tool === "slab" && boundaryDraft?.closed) {
+    boundaryDraft.closed = false;
+    setStatusMessage("Outline reopened. Click the next corner, or the first to close it again.", "ok");
+    updateRibbonHint();
+    return true;
+  }
   sketch.pop();
   const left = polygonSketch();
   setStatusMessage(left ? "Last corner removed." : "Outline cleared.", "ok");
@@ -5867,7 +5876,13 @@ function syncSketchBar(sketch) {
   el.modeStep.hidden = false;
   el.modePrompt.hidden = false;
   el.modeStep.textContent = n === 1 ? "1 corner" : `${n} corners`;
-  const prompt = polyFinishNudge
+  const slabSketch = tool === "slab" && boundaryDraft?.length ? boundaryDraft : null;
+  const offAngle = slabSketch ? offAngleMessage(slabSketchWarnings(slabSketch)) : null;
+  const prompt = offAngle
+    ? offAngle
+    : slabSketch?.closed
+    ? "Outline closed. ✓ Finish places the floor, ✗ Cancel discards it, Backspace reopens it."
+    : polyFinishNudge
     ? (n >= 3
       ? "Press Finish or Enter to close. Esc again discards the outline."
       : "Esc again discards the outline.")
@@ -11316,6 +11331,83 @@ function drawRoofAnchorDraft(points) {
   else if (end?.closing && last) drawLengthLabel(last.x, last.y, end.x, end.y);
 }
 
+/** Revit's sketch colour, so a floor still being drawn never reads as a placed one. */
+const SKETCH_MAGENTA = "#c4128c";
+const SKETCH_WARN = "#d9822b";
+
+/** Walls a floor sketch is judged against: this storey's and the one it sits on. */
+function sketchWalls() {
+  const below = lookDownLevelId(pack.levels || [], activeLevel);
+  return (store.doc.segments || []).filter((s) => s.level === activeLevel || (below && s.level === below));
+}
+
+function slabSketchWarnings(points) {
+  return offAngleEdges(points, sketchWalls(), { closed: Boolean(points?.closed) });
+}
+
+/** A floor outline in sketch: magenta, the first corner marked, edges a few
+ * degrees off a wall in orange. Closed, it waits for Finish or Cancel. */
+function drawSlabSketch(points) {
+  if (!points?.length) return;
+  if (!points.closed) drawPolyDraft(points, SKETCH_MAGENTA);
+  else {
+    ctx.save();
+    traceScreenRing(points, null);
+    ctx.closePath();
+    ctx.globalAlpha = 0.1;
+    ctx.fillStyle = SKETCH_MAGENTA;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = SKETCH_MAGENTA;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.restore();
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      drawLengthLabel(a.x, a.y, b.x, b.y);
+    }
+  }
+  const [fx, fy] = worldToScreen(points[0].x, points[0].y);
+  ctx.save();
+  ctx.fillStyle = SKETCH_MAGENTA;
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  const edges = sketchEdges(points, { closed: Boolean(points.closed) });
+  for (const warn of slabSketchWarnings(points)) {
+    const e = edges.find((row) => row.index === warn.index);
+    if (!e) continue;
+    const [x1, y1] = worldToScreen(e.x1, e.y1);
+    const [x2, y2] = worldToScreen(e.x2, e.y2);
+    ctx.save();
+    ctx.strokeStyle = SKETCH_WARN;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    const label = `${warn.deg}° off the wall`;
+    ctx.font = "600 12px Source Sans 3, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2 - 10;
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = "rgba(255, 252, 247, 0.94)";
+    ctx.fillRect(mx - tw / 2 - 4, my - 16, tw + 8, 19);
+    ctx.fillStyle = "#8a4b0f";
+    ctx.fillText(label, mx, my);
+    ctx.restore();
+  }
+}
+
 function drawPolyDraft(points, colour) {
   if (!points?.length) return;
   const end = polyDraftEnd(points);
@@ -13098,6 +13190,10 @@ function updateRibbonHint() {
         ? "Click around the part to remove. Enter closes it."
         : "Click around the hole. Enter closes it.");
     } else setRibbonHint(HINTS["roof-cut"]);
+    return;
+  }
+  if (tool === "slab" && boundaryDraft?.closed) {
+    setRibbonHint("Outline closed. Finish or Enter places the floor. Cancel discards it. Backspace reopens it.");
     return;
   }
   if ((tool === "slab" || tool === "roof") && boundaryDraft?.length) {
@@ -22877,8 +22973,22 @@ function clickBoundaryCorner(wx, wy) {
     render();
     return;
   }
+  if (tool === "slab" && boundaryDraft.closed) {
+    setStatusMessage("The outline is closed. ✓ Finish places the floor, ✗ Cancel discards it, Backspace reopens it.", "warn");
+    return;
+  }
   if (polyCanClose(boundaryDraft, p)) {
-    finishBoundaryDraft();
+    if (tool !== "slab") {
+      finishBoundaryDraft();
+      return;
+    }
+    // A floor is a sketch: closing it waits for Finish, so it can be checked first.
+    boundaryDraft.closed = true;
+    const warning = offAngleMessage(slabSketchWarnings(boundaryDraft));
+    setStatusMessage(warning || "Outline closed. ✓ Finish places the floor, ✗ Cancel discards it.", warning ? "warn" : "ok");
+    updateRibbonHint();
+    drawRibbon();
+    render();
     return;
   }
   boundaryDraft.push(p);
