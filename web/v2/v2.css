@@ -6123,6 +6123,30 @@ input.level-station-elev:focus {
   color: #7a5310;
 }
 
+#v2-wall-tops-report .wall-top-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  color: #7a5310;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+#v2-wall-tops-report .wall-top-row:hover {
+  background: rgba(224, 123, 0, 0.08);
+}
+
+#v2-wall-tops-report .wall-top-all {
+  margin-top: 6px;
+}
+
 /* Document-structure nudges from compile() - e.g. a ceiling drawn on a level
    with no rooms yet, almost always the level switcher left on the wrong
    storey. Distinct from #v2-gaps (which is compliance facts, not what was

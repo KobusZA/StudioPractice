@@ -48,6 +48,7 @@ export const RIBBON = [
           // is always a level on the ribbon.
           { id: "add-floor", label: "Add level", command: "add-floor" },
           { id: "remove-floor", label: "Remove level", command: "remove-floor" },
+          { id: "wall-tops", label: "Colour walls by top", command: "wall-tops" },
         ],
       },
       {

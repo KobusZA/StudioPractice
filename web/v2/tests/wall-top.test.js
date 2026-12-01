@@ -7,9 +7,14 @@ import {
   applyBaseTop,
   summariseBaseTop,
   validateBaseTop,
+  WALL_TOP_FIXED_COLOUR,
+  fixedHeightMessage,
+  fixedHeightWalls,
   wallBaseTop,
   wallTopChoices,
+  wallTopColour,
   wallTopLabel,
+  wallTopLegend,
   wallsOnLevel,
 } from "../wall-top.js";
 import { applyFloorRemoval, wallTopLevel, wallTopRise } from "../level-view.js";
@@ -120,6 +125,38 @@ test("the hover label says where a wall starts and ends", () => {
   assert.equal(wallTopLabel(levels, { top: "level-above" }, "L0"), "L0 \u2192 L1 \u00b7 3\u202f000");
   assert.equal(wallTopLabel(levels, { top: "level-above", topOffset: -0.255, baseOffset: -0.05 }, "L0"), "L0 \u2212 50 \u2192 L1 \u2212 255 \u00b7 2\u202f795");
   assert.equal(wallTopLabel(levels, { top: null }, "L0", 2.7), "L0 \u00b7 2\u202f700 fixed");
+});
+
+test("colour by top: L1 blue, L2 green, fixed orange, and the legend lists only tops in use", () => {
+  const blue = wallTopColour(levels, "L1");
+  const green = wallTopColour(levels, "L2");
+  assert.equal(blue, "#2f6fd0");
+  assert.equal(green, "#2e9a4f");
+  assert.notEqual(wallTopColour(levels, "L0"), blue, "foundation walls up to L0 are told apart");
+  assert.equal(wallTopColour(levels, null), WALL_TOP_FIXED_COLOUR);
+  assert.equal(wallTopColour(levels, "Gone"), WALL_TOP_FIXED_COLOUR);
+  const rows = [
+    wallBaseTop(levels, { top: null }, "L0", 2.7),
+    wallBaseTop(levels, { top: "level-above" }, "L0"),
+    wallBaseTop(levels, { top: "level-above" }, "L0"),
+  ];
+  assert.deepEqual(wallTopLegend(levels, rows).map((r) => [r.label, r.colour, r.count]), [
+    ["Up to L1", blue, 2],
+    ["Fixed height", WALL_TOP_FIXED_COLOUR, 1],
+  ]);
+  assert.deepEqual(wallTopLegend(levels, []), []);
+});
+
+test("Check lists walls on a fixed height only where a level above could carry them", () => {
+  const rows = [
+    { id: "tied", levelId: "L0", fields: wallBaseTop(levels, { top: "level-above" }, "L0") },
+    { id: "fixed", levelId: "L0", fields: wallBaseTop(levels, { top: null }, "L0", 2.7) },
+    { id: "parapet", levelId: "L2", fields: wallBaseTop(levels, { top: null }, "L2", 1.1) },
+  ];
+  assert.deepEqual(fixedHeightWalls(levels, rows).map((r) => r.id), ["fixed"]);
+  assert.equal(fixedHeightMessage(0), null);
+  assert.match(fixedHeightMessage(1), /^1 wall ends at a fixed height, not a level/);
+  assert.match(fixedHeightMessage(3), /^3 walls end at a fixed height, not a level/);
 });
 
 test("a new wall runs up to the next level when there is one, else takes its type height", () => {

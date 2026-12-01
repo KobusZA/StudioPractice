@@ -30,6 +30,7 @@ const GLYPHS = {
   cad: '<path d="M7 4h7l5 5v11H7z"/><path d="M14 4v5h5"/>',
   "add-floor": '<path d="M3 14h12M3 19h12"/><path d="M3 9h7" stroke-dasharray="2 2"/><path d="M18 4v6M15 7h6"/>',
   "remove-floor": '<path d="M3 14h12M3 19h12"/><path d="M15 7h6"/>',
+  "wall-tops": '<path d="M3 5h18M3 19h18"/><path d="M7 19V5" stroke-width="3"/><path d="M13 19v-9" stroke-width="3"/><path d="M19 19v-6" stroke-width="3" stroke-dasharray="2 1.5"/>',
   levels: '<path d="M3 5h18M3 19h18"/><path d="M3 12h9"/><path d="M15 12h6M18 9v6"/>',
   "level-isolate": '<path d="M4 7h16M4 12h16M4 17h16"/><rect x="5" y="10" width="14" height="4" fill="currentColor" stroke="none"/>',
   walls: '<path d="M3 19V5h12v4.67h3v4.66h3V19z"/><path d="M3 9.67h12M3 14.33h15"/><path stroke-width="1.3" d="M9 5v4.67M6 9.67v4.66M12 9.67v4.66M9 14.33V19M15 14.33V19"/>',

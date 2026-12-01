@@ -41,7 +41,7 @@ test("Build is regrouped in drawing order, each modelling group led by one tool"
   assert.deepEqual(onRow("Walls & openings").map((i) => i.id), ["walls", "doors", "windows", "boundary", "foundations"]);
   assert.deepEqual(onRow("Floors & roofs").map((i) => i.id), ["floors", "ceilings", "roofs", "roof-cut"]);
   assert.deepEqual(onRow("Interiors").map((i) => i.id), ["furniture", "casework", "scale-person", "scale-car", "wall-finishes", "finishes"]);
-  assert.deepEqual(onRow("Levels").map((i) => i.label), ["Add level", "Remove level"]);
+  assert.deepEqual(onRow("Levels").map((i) => i.label), ["Add level", "Remove level", "Colour walls by top"]);
   assert.equal(ribbonItems().get("room-sep").label, "Room separator");
   assert.equal(build.groups.find((g) => g.label === "Walls & openings").short, "Walls");
   assert.equal(build.groups.find((g) => g.label === "Floors & roofs").short, "Floors");

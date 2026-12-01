@@ -32,8 +32,8 @@
 import { complianceGaps, normalizePackUnits, GEOMETRY_LENGTH_KEYS } from "./schema.js";
 import { RULE_PACK, evaluateCompliance, groupFindingsByPart, summarizeFindings } from "./rules.js";
 import { deriveBuildingLine, hitPropertyLine, setBuildingLine, setPropertyLine, setSgReference } from "./site.js?v=20261015-property";
-import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261201-add-level";
-import { closeOverflowMenus, decorateRibbon, fitRibbon } from "./ribbon-fit.js?v=20261111-footing-batch";
+import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261201-wall-ends";
+import { closeOverflowMenus, decorateRibbon, fitRibbon } from "./ribbon-fit.js?v=20261201-wall-ends";
 import {
   visibleLevels as visibleLevelsFor,
   floorRemovalTarget,
@@ -73,14 +73,19 @@ import {
 import {
   VARIES,
   applyBaseTop,
+  fixedHeightMessage,
+  fixedHeightWalls,
   levelLabel as wallLevelLabel,
   summariseBaseTop,
   validateBaseTop,
   wallBaseChoices,
   wallBaseTop,
   wallTopChoices,
+  wallTopColour,
+  wallTopLabel,
+  wallTopLegend,
   wallsOnLevel,
-} from "./wall-top.js?v=20261201-multi-walls";
+} from "./wall-top.js?v=20261201-wall-ends";
 import { addLevelPlan, applyLevelReveal, applyStartingLevels, nextLevelSuggestion, validateAddLevel } from "./add-level.js?v=20261201-add-level";
 import { offAngleEdges, offAngleMessage, sketchEdges } from "./slab-sketch.js?v=20261201-slab-sketch";
 import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
@@ -570,6 +575,8 @@ const el = {
   attachCancel: document.getElementById("v2-attach-cancel"),
   attachReport: document.getElementById("v2-attach-report"),
   attachCount: document.getElementById("v2-attach-count"),
+  wallTopsReport: document.getElementById("v2-wall-tops-report"),
+  wallTopsCount: document.getElementById("v2-wall-tops-count"),
   foundationReport: document.getElementById("v2-foundation-report"),
   foundationCount: document.getElementById("v2-foundation-count"),
   ribbonTabs: document.getElementById("v2-ribbon-tabs"),
@@ -1251,6 +1258,8 @@ let profileHoverGhost = null;
 let profileModePref = null;
 let sizeDraft = null;
 let hover = null;
+/** "Colour walls by top": a way of looking, not part of the job, so it is not saved. */
+let wallTopsShown = false;
 let hoverPoint = null;
 let wallsCache = [];
 // Wall elevation: the face the strip under the plan is showing, and a drag in
@@ -4870,6 +4879,7 @@ function draw() {
   drawSavedDimensions();
   if (tool === "measure" && measureDraft?.a) drawMeasureDraft();
 
+  if (wallTopsShown) drawWallTops(levelWalls);
   drawSelectionHighlights(levelWalls);
   drawWallSplitJoints();
   const serviceRefs = refsToDraw().filter((r) => (r.kind === "serviceNode" || r.kind === "serviceEdge") && refShownOnPlan(r));
@@ -4880,6 +4890,7 @@ function draw() {
     if (hover.kind === "serviceNode" || hover.kind === "serviceEdge") drawServiceHover(ctx, { doc: store.doc, pack, ref: hover, worldToScreen, color: COLOUR.hover, scale: cam.scale });
     else drawHover(hover);
   }
+  if (hover?.kind === "segment" && tool === "select" && !drag && refShownOnPlan(hover)) drawWallTopTag(hover.id);
   const ghost = serviceGhost();
   if (ghost) drawServiceGhost(ctx, { x: ghost.x, y: ghost.y, worldToScreen, colour: COLOUR.selection, doc: store.doc, pack, edgeId: ghost.edgeId, scale: cam.scale });
   if (tool === "service-route" && serviceRoute && serviceSystemShown(serviceUi.system)) {
@@ -13474,6 +13485,14 @@ function ribbonCommandState(item) {
       ? { label: "Stop following walls", active: true, title: "Drop the link. Drag a corner or an edge to edit the boundary yourself." }
       : { title: "Tie the outline to the external walls so it follows them." };
   }
+  if (item.id === "wall-tops") {
+    return {
+      active: wallTopsShown,
+      title: wallTopsShown
+        ? "Back to the usual wall colours."
+        : "Colour each wall on this plan by the level its top runs to. Fixed heights show orange.",
+    };
+  }
   if (item.id === "add-floor") {
     const next = levelSuggestion();
     return { active: levelInsertOpen, title: `Add a level. Suggests ${next.name} at ${sectionMm(next.elevation, true)} mm; change the name or height to suit.` };
@@ -13976,6 +13995,7 @@ function runCommand(name) {
     case "calibrate": startCalibration(); return;
     case "underlay-toggle": toggleUnderlayVisibility(); return;
     case "trace-view": toggleTraceView(); return;
+    case "wall-tops": toggleWallTops(); return;
     case "add-floor": openLevelInsert(); return;
     case "remove-floor": removeFloor(); return;
     case "insert-level": openLevelInsert(); return;
@@ -18616,6 +18636,7 @@ function openCheck() {
   renderRulesReport();
   renderFoundationReport();
   renderAttachReport();
+  renderWallTopsReport();
 }
 
 function closeCheck() {
@@ -26029,6 +26050,162 @@ function baseTopOf(seg) {
   const drawn = wallsCache.find((w) => w.id === seg.id)?.height;
   return wallBaseTop(pack.levels, seg, effectiveLevel(seg, pack), drawn);
 }
+
+function wallTopLabelOf(seg) {
+  const drawn = wallsCache.find((w) => w.id === seg.id)?.height;
+  return wallTopLabel(pack.levels, seg, effectiveLevel(seg, pack), drawn);
+}
+
+/** Drawn walls on this plan whose top can be read - beams and strip footings have none. */
+function wallTopRows(levelWalls) {
+  const rows = [];
+  for (const w of levelWalls) {
+    if (!w.drawn) continue;
+    const seg = objByRef({ kind: "segment", id: w.id });
+    if (!baseTopEligible(seg)) continue;
+    rows.push({ seg, fields: baseTopOf(seg) });
+  }
+  return rows;
+}
+
+function toggleWallTops() {
+  wallTopsShown = !wallTopsShown;
+  setStatusMessage(wallTopsShown
+    ? "Walls coloured by the level their top runs to. Orange walls stop at a fixed height."
+    : "Walls back to their usual colours.", "ok");
+  drawRibbon();
+  render();
+}
+
+/** Each wall's centreline in the colour of its top, with a legend in the corner. */
+function drawWallTops(levelWalls) {
+  const rows = wallTopRows(levelWalls);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.globalAlpha = 0.85;
+  for (const { seg, fields } of rows) {
+    ctx.strokeStyle = wallTopColour(pack.levels, fields.topChoice === "fixed" ? null : fields.topLevel);
+    ctx.lineWidth = Math.max(4, segmentThickness(seg) * cam.scale * 0.6);
+    const arc = storedArc(seg);
+    if (arc) strokeScreenArc(arc);
+    else {
+      const [ax, ay] = worldToScreen(seg.x1, seg.y1);
+      const [bx, by] = worldToScreen(seg.x2, seg.y2);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  const legend = wallTopLegend(pack.levels, rows.map((r) => r.fields));
+  ctx.save();
+  ctx.font = "600 11px Source Sans 3, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const lines = legend.length
+    ? legend.map((row) => ({ ...row, text: `${row.label} · ${row.count}` }))
+    : [{ colour: null, text: "No walls drawn on this level" }];
+  const title = "Wall tops";
+  const width = Math.max(ctx.measureText(title).width, ...lines.map((l) => ctx.measureText(l.text).width)) + 34;
+  const rowH = 18;
+  const x = 12;
+  const y = 12;
+  ctx.fillStyle = "rgba(244, 237, 225, 0.94)";
+  ctx.fillRect(x, y, width, rowH * (lines.length + 1) + 8);
+  ctx.strokeStyle = "rgba(28, 26, 23, 0.25)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, width - 1, rowH * (lines.length + 1) + 7);
+  ctx.fillStyle = "#1c1a17";
+  ctx.fillText(title, x + 8, y + 4 + rowH / 2);
+  lines.forEach((line, i) => {
+    const cy = y + 4 + rowH * (i + 1) + rowH / 2;
+    if (line.colour) {
+      ctx.fillStyle = line.colour;
+      ctx.fillRect(x + 8, cy - 5, 14, 10);
+    }
+    ctx.fillStyle = "#1c1a17";
+    ctx.fillText(line.text, x + 28, cy);
+  });
+  ctx.restore();
+}
+
+/** "L0 → L1 · 3 000" beside the wall under the pointer. */
+function drawWallTopTag(id) {
+  const seg = objByRef({ kind: "segment", id });
+  if (!baseTopEligible(seg)) return;
+  const label = wallTopLabelOf(seg);
+  if (!label) return;
+  const [ax, ay] = worldToScreen(seg.x1, seg.y1);
+  const [bx, by] = worldToScreen(seg.x2, seg.y2);
+  ctx.save();
+  ctx.font = "600 11px Source Sans 3, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(label).width + 12;
+  const h = 18;
+  const x = Math.min(Math.max(4, (ax + bx) / 2 + 10), el.canvasWrap.clientWidth - w - 4);
+  const y = Math.min(Math.max(4, (ay + by) / 2 - h - 10), el.canvasWrap.clientHeight - h - 4);
+  ctx.fillStyle = "rgba(28, 26, 23, 0.88)";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#f4ede1";
+  ctx.fillText(label, x + 6, y + h / 2);
+  ctx.restore();
+}
+
+/** Check: walls that stop at a fixed height although a level above them could carry their top. */
+function renderWallTopsReport() {
+  if (!el.wallTopsReport) return;
+  const rows = [];
+  for (const seg of store.doc.segments || []) {
+    if (!baseTopEligible(seg) || skuById(seg.sku)?.category !== "wall") continue;
+    rows.push({ id: seg.id, levelId: effectiveLevel(seg, pack), seg, fields: baseTopOf(seg) });
+  }
+  const fixed = fixedHeightWalls(pack.levels, rows);
+  el.wallTopsCount.textContent = fixed.length ? `${fixed.length} on a fixed height` : (rows.length ? "All on levels" : "None");
+  if (!fixed.length) {
+    el.wallTopsReport.innerHTML = rows.length
+      ? '<p class="hint">Every wall runs up to a level, so moving a level moves its walls.</p>'
+      : '<p class="hint">No walls drawn yet.</p>';
+    return;
+  }
+  const list = fixed.map((row) => `
+    <button type="button" class="attach-row attach-broken wall-top-row" data-wall-id="${escapeHtml(row.id)}">
+      <span>${escapeHtml(skuById(row.seg.sku)?.name || "Wall")}</span>
+      <span>${escapeHtml(wallTopLabelOf(row.seg) || "")}</span>
+    </button>
+  `).join("");
+  el.wallTopsReport.innerHTML = `
+    <p class="hint">${escapeHtml(fixedHeightMessage(fixed.length))}</p>
+    ${list}
+    <button type="button" class="wall-top-all" data-select-all="1">Select ${fixed.length === 1 ? "it" : `all ${fixed.length}`}</button>
+  `;
+}
+
+el.wallTopsReport?.addEventListener("click", (e) => {
+  const one = e.target.closest("[data-wall-id]");
+  const all = e.target.closest("[data-select-all]");
+  if (!one && !all) return;
+  const ids = one
+    ? [one.dataset.wallId]
+    : Array.from(el.wallTopsReport.querySelectorAll("[data-wall-id]"), (node) => node.dataset.wallId);
+  const refs = ids.map((id) => ({ kind: "segment", id })).filter((ref) => objByRef(ref));
+  if (!refs.length) return;
+  store.setSelection(refs);
+  setStatusMessage(refs.length === 1
+    ? "Wall selected. Set its Top to a level in the Inspector."
+    : `${refs.length} walls selected. Set their Top to a level in the Inspector.`, "ok");
+  // One wall on another plan: go there, so the selection is visible.
+  const levelId = refs.length === 1 ? effectiveLevel(objByRef(refs[0]), pack) : null;
+  if (levelId && levelId !== activeLevel) {
+    const idx = houseStations.findIndex((s) => s.levelId === levelId && (s.kind === "floor" || s.kind === "foundation"));
+    if (idx >= 0) {
+      selectStationIndex(idx, { keepSelection: true });
+      return;
+    }
+  }
+  render();
+});
 
 let wallLevelsMessage = "";
 

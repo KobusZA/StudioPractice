@@ -7,6 +7,7 @@
 // follows a level inserted in between), a level id, or "fixed".
 
 import { isReferenceLevel, levelDisplayName, sectionMm, wallTopLevel, wallTopRise } from "./level-view.js";
+import { groundStorey } from "./floor-levels.js";
 
 /** A field the selected walls do not agree on. */
 export const VARIES = "varies";
@@ -84,6 +85,65 @@ export function summariseBaseTop(rows) {
 export function wallsOnLevel(segments, levelId, { levelOf = (s) => s.level, eligible = () => true } = {}) {
   if (!levelId) return [];
   return (segments || []).filter((seg) => seg && levelOf(seg) === levelId && eligible(seg)).map((seg) => seg.id);
+}
+
+// --- See where walls end ---------------------------------------------------
+
+/** Fixed-height walls stand out in orange; level tops take these in stack order. */
+export const WALL_TOP_FIXED_COLOUR = "#e07b00";
+const WALL_TOP_PALETTE = ["#2f6fd0", "#2e9a4f", "#8a4fc7", "#1f9aa8", "#c23b6b"];
+
+/** The colour for walls ending at `levelId`: L1 blue, L2 green, and so on up the stack. */
+export function wallTopColour(levels, levelId) {
+  if (!levelId) return WALL_TOP_FIXED_COLOUR;
+  const stack = wallBaseChoices(levels);
+  if (!stack.some((l) => l.id === levelId)) return WALL_TOP_FIXED_COLOUR;
+  const n = WALL_TOP_PALETTE.length;
+  // Counted up from the ground storey, so L1 is blue whatever lies below it;
+  // the ground storey and anything lower take the palette from its far end.
+  const ground = groundStorey(levels)?.elevation ?? 0;
+  const above = stack.filter((l) => l.elevation > ground + EPS);
+  const i = above.findIndex((l) => l.id === levelId);
+  if (i >= 0) return WALL_TOP_PALETTE[i % n];
+  const below = stack.filter((l) => l.elevation <= ground + EPS).reverse();
+  return WALL_TOP_PALETTE[n - 1 - (below.findIndex((l) => l.id === levelId) % n)];
+}
+
+/**
+ * The legend for "Colour walls by top": one row per top among `rows`
+ * (`{ topChoice, topLevel }` from `wallBaseTop`), levels bottom first and
+ * fixed heights last, each `{ key, label, colour, count }`.
+ */
+export function wallTopLegend(levels, rows) {
+  const counts = new Map();
+  for (const row of rows || []) {
+    const key = row?.topChoice === "fixed" || !row?.topLevel ? "fixed" : row.topLevel;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const out = [];
+  for (const level of wallBaseChoices(levels)) {
+    if (!counts.has(level.id)) continue;
+    out.push({ key: level.id, label: `Up to ${levelLabel(level)}`, colour: wallTopColour(levels, level.id), count: counts.get(level.id) });
+  }
+  if (counts.has("fixed")) out.push({ key: "fixed", label: "Fixed height", colour: WALL_TOP_FIXED_COLOUR, count: counts.get("fixed") });
+  return out;
+}
+
+/**
+ * Walls on a fixed height that have a level above them they could run to -
+ * usually a mistake once the levels are set. `rows` are `{ id, levelId,
+ * fields }` where `fields` is that wall's `wallBaseTop`.
+ */
+export function fixedHeightWalls(levels, rows) {
+  return (rows || []).filter((row) => row.fields?.topChoice === "fixed" && wallTopChoices(levels, row.levelId).length > 0);
+}
+
+/** The Check line for those walls, or null when there are none. */
+export function fixedHeightMessage(count) {
+  if (!count) return null;
+  return count === 1
+    ? "1 wall ends at a fixed height, not a level. If the level above moves, it will not follow."
+    : `${count} walls end at a fixed height, not a level. If the levels above move, they will not follow.`;
 }
 
 /** `L0 → L1 · 3 000`, or `L0 · 2 700 fixed` - the label a wall shows on hover. */

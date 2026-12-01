@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261201-multi-walls" />
+  <link rel="stylesheet" href="./v2.css?v=20261201-wall-ends" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -1072,6 +1072,13 @@
           </header>
           <div class="planner-fields" id="v2-attach-report"></div>
         </section>
+        <section class="panel" id="v2-wall-tops-panel">
+          <header>
+            <h2>Wall tops</h2>
+            <span id="v2-wall-tops-count">—</span>
+          </header>
+          <div class="planner-fields" id="v2-wall-tops-report"></div>
+        </section>
         <section class="panel" id="v2-compile-panel" hidden>
           <header>
             <h2>Take-off result</h2>
@@ -1641,6 +1648,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261201-multi-walls"></script>
+  <script type="module" src="./ui.js?v=20261201-wall-ends"></script>
 </body>
 </html>
