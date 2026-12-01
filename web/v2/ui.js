@@ -363,6 +363,7 @@ import {
   visualizePromptId,
 } from "./visualize-prompts.js?v=20261107-viz-refs";
 import { drawLookPlan, lookPlanCaption } from "./look-plan.js";
+import { hitSectionHead, renameSection, sectionHeadLabel, sectionMarkerGeometry, setSectionDepth, validateSectionDepth, validateSectionName } from "./section-marker.js?v=20261201-section-markers";
 import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261201-section-number";
 import { ELEVATION_DIRECTIONS, elevationDirectionLabel, createElevation, ensureElevations, elevationById } from "./elevation.js";
 import { calloutFromClicks, createCallout, ensureCallouts, calloutById, calloutExtent } from "./callout.js";
@@ -4569,6 +4570,7 @@ function draw() {
   if (tool === "region" && regionDraft?.length) drawPolyDraft(regionDraft, "#8a7d6c");
   if (tool === "sg-ref" && sgPick) drawSgPick();
   if (tool === "camera" && cameraDraft?.a) drawCameraDraft();
+  drawSectionMarkers();
   if (tool === "section" && sectionDraft?.a) drawSectionDraft();
   if (tool === "callout" && calloutDraft?.a) drawCalloutDraft();
   if (tool === "revision" && revisionCloudDraft?.a) drawRevisionCloudDraft();
@@ -4749,6 +4751,222 @@ function drawCameraDraft() {
     ctx.fill();
   }
   ctx.restore();
+}
+
+// --- saved sections on the plan ---------------------------------------------
+//
+// A section cuts the whole building, so every floor plan carries its marker: a
+// numbered head, the line, a tick at the far end and an arrow to the side it
+// looks toward. Click the head to edit it, double-click to open it.
+
+const SECTION_HEAD_PX = 11;
+/** The section whose head was clicked, or null. */
+let sectionMarkerSel = null;
+/** The small editor next to the selected head, or null. */
+let sectionMarkerPop = null;
+
+function drawSectionMarkers() {
+  const sections = store.doc?.sections || [];
+  if (sectionMarkerSel && !sections.some((s) => s.id === sectionMarkerSel)) closeSectionMarkerPop();
+  if (!sections.length) return;
+  const headR = SECTION_HEAD_PX / cam.scale;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "600 11px system-ui, sans-serif";
+  for (const section of sections) {
+    const g = sectionMarkerGeometry(section, headR);
+    if (!g) continue;
+    const selected = section.id === sectionMarkerSel;
+    const ink = selected ? "#b2451e" : "#3a3a3a";
+    const [ax, ay] = worldToScreen(g.a[0], g.a[1]);
+    const [bx, by] = worldToScreen(g.b[0], g.b[1]);
+    const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    if (selected) {
+      // How deep it looks: a dashed line parallel to the cut, with its sides.
+      const [f1x, f1y] = worldToScreen(g.far[0][0], g.far[0][1]);
+      const [f2x, f2y] = worldToScreen(g.far[1][0], g.far[1][1]);
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 5]);
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(f1x, f1y);
+      ctx.lineTo(f2x, f2y);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([14, 4, 2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Tick at the far end and the look arrow at the middle of the line.
+    const [lookX, lookY] = worldToScreen(g.a[0] + g.look[0], g.a[1] + g.look[1]);
+    const dirX = lookX - ax;
+    const dirY = lookY - ay;
+    const dl = Math.hypot(dirX, dirY) || 1;
+    const nx = dirX / dl;
+    const ny = dirY / dl;
+    ctx.beginPath();
+    ctx.moveTo(bx - nx * 6, by - ny * 6);
+    ctx.lineTo(bx + nx * 6, by + ny * 6);
+    ctx.stroke();
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(mx + nx * 20, my + ny * 20);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(mx + nx * 22, my + ny * 22);
+    ctx.lineTo(mx + nx * 14 - ny * 4, my + ny * 14 + nx * 4);
+    ctx.lineTo(mx + nx * 14 + ny * 4, my + ny * 14 - nx * 4);
+    ctx.closePath();
+    ctx.fill();
+    // The head: a numbered circle, off the start of the line.
+    ctx.beginPath();
+    ctx.arc(hx, hy, SECTION_HEAD_PX, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.lineWidth = selected ? 2.2 : 1.6;
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.fillText(sectionHeadLabel(section) ?? "–", hx, hy + 0.5);
+  }
+  ctx.restore();
+}
+
+/** Close the editor and drop the selection. */
+function closeSectionMarkerPop() {
+  sectionMarkerSel = null;
+  if (sectionMarkerPop) {
+    sectionMarkerPop.remove();
+    sectionMarkerPop = null;
+  }
+}
+
+/** Select a head and open its editor beside it: the name, and how deep it looks. */
+function selectSectionMarker(id) {
+  const section = sectionById(store.doc, id);
+  if (!section) return;
+  closeSectionMarkerPop();
+  store.clearSelection();
+  underlaySelected = false;
+  sectionMarkerSel = id;
+  const host = el.canvas.parentElement;
+  const g = sectionMarkerGeometry(section, SECTION_HEAD_PX / cam.scale);
+  if (host && g) {
+    const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
+    const pop = document.createElement("div");
+    pop.className = "section-marker-pop";
+    pop.style.left = `${Math.round(hx + SECTION_HEAD_PX + 8)}px`;
+    pop.style.top = `${Math.round(hy - SECTION_HEAD_PX)}px`;
+    pop.innerHTML = `
+      <label>Name <input type="text" class="smp-name" maxlength="40" /></label>
+      <label>Depth <input type="text" class="smp-depth" inputmode="decimal" /> <span>mm</span></label>
+      <p>Double-click the head to open it.</p>`;
+    const nameIn = pop.querySelector(".smp-name");
+    const depthIn = pop.querySelector(".smp-depth");
+    nameIn.value = section.name;
+    depthIn.value = String(Math.round(section.cut.far * 1000));
+    for (const input of [nameIn, depthIn]) {
+      input.addEventListener("pointerdown", (e) => e.stopPropagation());
+      input.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") input.blur();
+        else if (e.key === "Escape") { closeSectionMarkerPop(); render(); }
+      });
+    }
+    nameIn.addEventListener("change", () => commitSectionName(id, nameIn));
+    depthIn.addEventListener("change", () => commitSectionDepth(id, depthIn));
+    host.append(pop);
+    sectionMarkerPop = pop;
+  }
+  render();
+}
+
+/** What the open section window or panel should do after its section was edited. */
+function afterSectionEdited(id) {
+  const saved = sectionById(store.doc, id);
+  if (!saved) return;
+  if (sectionLive?.id === id) {
+    sectionLive = { ...sectionLive, cut: saved.cut, name: saved.name };
+    if (sectionScreenAlive()) paintSectionScreen({ reframe: false });
+    const onPanel = Boolean(el.massOverlay && !el.massOverlay.hidden && massView.mode() === "section");
+    if (onPanel) {
+      massView.setSection(saved.cut);
+      syncMassScene();
+      massView.setPayload(compile(store.doc, pack), { reframe: false });
+    }
+  }
+  syncSectionList(true);
+  render();
+}
+
+function commitSectionName(id, input) {
+  const saved = sectionById(store.doc, id);
+  if (!saved) return;
+  const checked = validateSectionName(store.doc, id, input.value);
+  if (!checked.ok) {
+    setStatusMessage(checked.message, "warn");
+    input.value = saved.name;
+    return;
+  }
+  if (checked.name === saved.name) {
+    input.value = saved.name;
+    return;
+  }
+  store.pushUndo(`Renamed ${saved.name} to ${checked.name}`);
+  renameSection(store.doc, id, checked.name);
+  store.persist();
+  input.value = checked.name;
+  setStatusMessage(`Renamed to ${checked.name}.`, "ok");
+  afterSectionEdited(id);
+}
+
+function commitSectionDepth(id, input) {
+  const saved = sectionById(store.doc, id);
+  if (!saved) return;
+  const shown = String(Math.round(saved.cut.far * 1000));
+  const checked = validateSectionDepth(input.value);
+  if (!checked.ok) {
+    setStatusMessage(checked.message, "warn");
+    input.value = shown;
+    return;
+  }
+  if (Math.abs(checked.far - saved.cut.far) < 1e-9) {
+    input.value = shown;
+    return;
+  }
+  store.pushUndo(`Set the depth of ${saved.name} to ${Math.round(checked.far * 1000)} mm`);
+  setSectionDepth(store.doc, id, input.value);
+  store.persist();
+  input.value = String(Math.round(checked.far * 1000));
+  setStatusMessage(`${saved.name} now looks ${Math.round(checked.far * 1000)} mm deep.`, "ok");
+  afterSectionEdited(id);
+}
+
+/** Double-click a head: open that section in the Sections window. */
+function openSectionFromPlan(id) {
+  const saved = sectionById(store.doc, id);
+  if (!saved) return;
+  closeSectionMarkerPop();
+  if (sectionScreenAlive()) {
+    openSavedSection(id);
+    try { sectionWin.focus(); } catch { /* the browser may refuse */ }
+  } else {
+    sectionLive = { cut: saved.cut, name: saved.name, id: saved.id };
+    openSectionsWindow();
+  }
+  render();
 }
 
 function drawSectionDraft() {
@@ -20480,6 +20698,19 @@ function onPointerDown(ev) {
     store.clearSelection();
     openNoteEditor({ id: null, x: wx, y: wy, level: activeLevel });
     return;
+  }
+
+  // A section's head: click to edit it, double-click to open it. Only the head
+  // answers; the line often runs over a wall that must keep its click.
+  if (tool === "select" && ev.button === 0 && !ev.shiftKey && !attachPick) {
+    const headId = hitSectionHead(store.doc.sections, wx, wy, SECTION_HEAD_PX / cam.scale);
+    if (headId) {
+      drag = null;
+      if (ev.detail >= 2) openSectionFromPlan(headId);
+      else selectSectionMarker(headId);
+      return;
+    }
+    if (sectionMarkerSel) closeSectionMarkerPop();
   }
 
   // Double-click a note to change its words, or a dimension to replace its number.
