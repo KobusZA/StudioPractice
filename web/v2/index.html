@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261201-section-markers" />
+  <link rel="stylesheet" href="./v2.css?v=20261201-levels-panel" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -381,38 +381,31 @@
     <section class="panel planner-stage">
       <div class="stage-row" id="v2-stage-row">
         <aside class="level-widget panel" id="v2-level-widget" hidden>
-          <h2>Active cut</h2>
-          <p class="level-cut-name" id="v2-cut-name">—</p>
-          <p class="level-cut-meta" id="v2-cut-meta">—</p>
-          <label class="level-isolate" title="The tracing sheet stays. Hide sheet is how it leaves the plan.">
-            <input type="checkbox" id="v2-level-isolate" />
-            Show only this level
-            <small id="v2-level-isolate-note">Off: the neighbouring level is ghosted.</small>
-          </label>
-          <fieldset class="level-show" id="v2-level-show" hidden>
-            <legend>Levels on the plan</legend>
-            <ul class="level-show-list" id="v2-level-show-list"></ul>
-            <p class="level-show-note" id="v2-level-show-note"></p>
-          </fieldset>
-          <div class="level-section-head">
-            <span>Section</span>
-            <span id="v2-section-datum">mm from ground floor FFL</span>
+          <div class="levels-head">
+            <h2>Levels</h2>
+            <button type="button" class="levels-size" id="v2-levels-size" title="Make it small" aria-label="Make it small">⇤</button>
           </div>
-          <div class="level-house-frame" id="v2-level-frame">
-            <svg class="level-house" id="v2-level-house" role="slider"
-                 aria-label="Building cut" aria-orientation="vertical"
-                 aria-valuemin="0" tabindex="0"></svg>
-            <ol class="level-rail-labels" id="v2-level-labels"></ol>
+          <div id="v2-levels-full">
+            <div class="levels-tabs" role="tablist">
+              <button type="button" role="tab" data-levels-tab="levels" aria-selected="true">Levels</button>
+              <button type="button" role="tab" data-levels-tab="sections" aria-selected="false">Sections <span class="levels-count" id="v2-sections-count">0</span></button>
+            </div>
+            <p class="levels-bar" id="v2-levels-bar"></p>
+            <div id="v2-levels-pane"></div>
           </div>
-          <div class="level-slab-block">
+          <div id="v2-levels-mini" hidden></div>
+          <div class="level-slab-block" id="v2-slab-block" hidden>
             <p class="level-eyebrow" id="v2-slab-name">Ground floor slab</p>
-            <label class="level-build-up">Floor build-up
+            <div id="v2-buildup-wrap">
+            <label class="level-build-up">Screed and finish
               <span class="plan-context-field">
                 <input id="v2-floor-build-up" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 75" aria-describedby="v2-floor-build-up-note" />
                 <span>mm</span>
               </span>
             </label>
             <p class="level-build-up-note" id="v2-floor-build-up-note"></p>
+            </div>
+            <div id="v2-foundation-wrap">
             <label class="level-isolate level-foundation-walls" title="A 220 mm foundation wall under every masonry wall on the ground floor, from the foundation level up to the slab. A wall's own Foundation wall box overrides this.">
               <input type="checkbox" id="v2-foundation-walls" />
               Draw foundation walls under ground floor walls
@@ -421,6 +414,7 @@
             <label class="level-build-up level-foundation-type" id="v2-foundation-type-wrap" hidden title="The type every foundation wall takes unless its wall states its own.">Foundation wall type
               <select id="v2-foundation-type"></select>
             </label>
+            </div>
           </div>
           <button type="button" class="panel-resize panel-resize-levels" id="v2-resize-levels"
                   aria-label="Resize levels panel" title="Drag to resize" tabindex="0"></button>
@@ -1601,6 +1595,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261201-section-markers"></script>
+  <script type="module" src="./ui.js?v=20261201-levels-panel"></script>
 </body>
 </html>

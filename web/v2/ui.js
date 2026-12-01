@@ -68,10 +68,11 @@ import {
   railLabelYs,
   sectionPartShown,
   planShowableLevels,
+  levelAllowsCeiling,
   fadedPlanLevels,
   togglePlanLevel,
   parseLevelMm,
-} from "./level-view.js?v=20261201-level-mm";
+} from "./level-view.js?v=20261201-levels-panel";
 import { floorOnCeilingStop, foundationStorey, foundationsOffStorey, isFoundationLevel as levelIsFoundation, placementHintOverride } from "./placement-warn.js?v=20261201-ceiling-floor";
 import {
   alignSelection,
@@ -260,7 +261,7 @@ import {
   hostedFinishRegionsOf,
   carryFinishRegionsToLevel,
   translateShape,
-} from "./model.js?v=20261201-slab-datum";
+} from "./model.js?v=20261201-levels-panel";
 import { historyAction, historyListHtml } from "./history-panel.js?v=20261103-history-icons";
 import { clearShapeLink, enclosedFace, exteriorOuterFaces, footprintFace, footprintOuterFace, spaceAt, syncRoomBounds } from "./room-bound.js?v=20261108-ridge";
 import { DEFAULT_REGION_CONVENTION, REGION_CONVENTIONS, hatchLines, regionConvention } from "./region.js?v=20261111-annot3";
@@ -3497,7 +3498,8 @@ function syncPackLevels() {
   // slab-top line once, here, because it needs the template to do it.
   if (store.doc && templatePack) migrateToSlabDatum(store.doc, templatePack);
   const own = store.doc?.levels || [];
-  const typedCeilings = Object.keys(store.doc?.sheetSet?.ceilingHeights || {}).length > 0;
+  const ceilingHeights = { ...(store.doc?.sheetSet?.ceilingHeights || {}), ...(store.doc?.ceilingHeights || {}) };
+  const typedCeilings = Object.keys(ceilingHeights).length > 0;
   const elevEdits = store.doc?.levelElevations || {};
   const editedElevations = Object.keys(elevEdits).length > 0;
   const nameEdits = store.doc?.levelNames || {};
@@ -3507,7 +3509,7 @@ function syncPackLevels() {
         ...templatePack,
         levels: applyLevelNames(
           applyLevelElevations(
-            applyCeilingHeights(mergedLevels(templatePack.levels, own), store.doc?.sheetSet),
+            applyCeilingHeights(mergedLevels(templatePack.levels, own), { ceilingHeights }),
             elevEdits
           ),
           nameEdits
@@ -3864,6 +3866,12 @@ let houseDrawnBuildUp = null;
  * the widget currently shows as cut. Kept separate from `activeLevel`
  * because a ceiling/roof cut still edits the level that owns it. */
 let activeStationId = null;
+/** The Levels panel: full or the narrow strip, which tab, and a field being typed. */
+let levelsSmall = false;
+let levelsTab = "levels";
+let levelsEditing = null;
+let sectionFind = "";
+try { levelsSmall = window.localStorage.getItem("v2-levels-size") === "small"; } catch { /* private mode */ }
 
 function svgEl(name, attrs) {
   const node = document.createElementNS(SVG_NS, name);
@@ -3913,17 +3921,212 @@ function drawLevelSwitcher() {
     if (home) activeLevel = home.id;
   }
   widgetLevels = levels;
-  const hasWidget = el.levelWidget && el.levelHouse;
   if (el.levelWidget) el.levelWidget.hidden = levels.length < 2;
-  if (!levels.length || !hasWidget) return;
+  if (!levels.length || !el.levelWidget) return;
 
   houseStations = buildHouseStations(levels);
-  // drawLevelSwitcher() is only ever called for changes external to this
-  // widget (pack load, demo house, "on level" edits) - the widget's own
-  // interactions go through selectStationIndex()/renderLevelCut() instead -
-  // so the cut always snaps back to the active level's floor here.
-  activeStationId = `${activeLevel}::floor`;
-  drawHouse();
+  // Keep a ceiling plan across a redraw. Only a cut that no longer exists
+  // (its level was removed) falls back to that level's floor.
+  if (!houseStations.some((s) => s.id === activeStationId)) activeStationId = `${activeLevel}::floor`;
+  renderLevelsPanel();
+}
+
+/** Levels top to bottom, with a reference level (NGL) in its place. */
+function panelLevelRows() {
+  const rows = planShowableLevels(widgetLevels);
+  for (const ref of widgetLevels.filter(isReferenceLevel)) {
+    const at = rows.findIndex((l) => l.elevation < ref.elevation);
+    rows.splice(at < 0 ? rows.length : at, 0, ref);
+  }
+  return rows;
+}
+
+function renderLevelsPanel() {
+  const widget = el.levelWidget;
+  // The screed and foundation fields are real inputs with listeners, so a
+  // redraw has to lift them out before the pane's HTML is replaced.
+  const block = document.getElementById("v2-slab-block");
+  if (block && widget && !widget.contains(block)) widget.append(block);
+  else if (block && block.parentElement?.id === "v2-level-slot") widget.append(block);
+  const pane = document.getElementById("v2-levels-pane");
+  const mini = document.getElementById("v2-levels-mini");
+  if (!widget || !pane) return;
+  widget.classList.toggle("is-small", levelsSmall);
+  const sizeBtn = document.getElementById("v2-levels-size");
+  if (sizeBtn) {
+    const title = levelsSmall ? "Full size" : "Make it small";
+    sizeBtn.textContent = levelsSmall ? "\u21e5" : "\u21e4";
+    sizeBtn.title = title;
+    sizeBtn.setAttribute("aria-label", title);
+  }
+  const sections = store.doc?.sections || [];
+  const count = document.getElementById("v2-sections-count");
+  if (count) count.textContent = String(sections.length);
+  widget.querySelectorAll("[data-levels-tab]").forEach((b) => {
+    b.setAttribute("aria-selected", String(b.dataset.levelsTab === levelsTab));
+  });
+  const full = document.getElementById("v2-levels-full");
+  if (full) full.hidden = levelsSmall;
+  if (mini) mini.hidden = !levelsSmall;
+
+  const station = houseStations[activeStationIndex()];
+  const level = widgetLevels.find((l) => l.id === activeLevel);
+  const bar = document.getElementById("v2-levels-bar");
+  if (bar && level) {
+    const d = levelDisplayName(level);
+    const elev = station?.kind === "ceiling" ? station.elevation : level.elevation;
+    bar.innerHTML = `${houseKindPhrase(station?.kind)} · <strong>${escapeHtml((d.code ? `${d.code} ` : "") + d.name)}</strong> · ${sectionMm(elev, true)} mm`;
+  }
+  if (levelsSmall) {
+    renderLevelsMini(mini);
+    return;
+  }
+  if (levelsTab === "sections") {
+    renderSectionsPane(pane, sections);
+    parkSlabBlock(false);
+    return;
+  }
+  renderLevelRows(pane);
+  const input = pane.querySelector("[data-level-input]");
+  if (input) { input.focus(); input.select(); }
+}
+
+function renderLevelsMini(mini) {
+  if (!mini) return;
+  const station = houseStations[activeStationIndex()];
+  const level = widgetLevels.find((l) => l.id === activeLevel);
+  const allows = level && levelAllowsCeiling(level, store.doc?.levelsWithoutCeiling) && houseStations.some((s) => s.levelId === activeLevel && s.kind === "ceiling");
+  const plan = (kind, label) => `<button type="button" data-plan="${kind}" aria-pressed="${station?.kind === kind}" ${kind === "ceiling" && !allows ? "disabled" : ""}>${label}</button>`;
+  const rows = panelLevelRows().filter((l) => !isReferenceLevel(l)).map((l) => {
+    const d = levelDisplayName(l);
+    return `<li><button type="button" data-pick="${escapeHtml(l.id)}" class="${l.id === activeLevel ? "is-editing" : ""}" title="${escapeHtml(d.name)}"><span>${escapeHtml(d.code || d.name.slice(0, 3))}</span><span class="mini-mm">${sectionMm(l.elevation, true)}</span></button></li>`;
+  }).join("");
+  mini.innerHTML = `<div class="levels-mini-seg">${plan("floor", "Floor")}${plan("ceiling", "Ceiling")}</div><ul class="levels-mini">${rows}</ul><button type="button" class="levels-mini-sec" data-levels-open="sections">Sections<br><span class="levels-count">${(store.doc?.sections || []).length}</span></button>`;
+}
+
+function renderLevelRows(pane) {
+  const faded = new Set(fadedPlanLevels(pack?.levels, activeLevel, { isolate: false, shown: planShownLevels }).map((f) => f.levelId));
+  const level = widgetLevels.find((l) => l.id === activeLevel);
+  const allows = level && levelAllowsCeiling(level, store.doc?.levelsWithoutCeiling);
+  const hasStation = houseStations.some((s) => s.levelId === activeLevel && s.kind === "ceiling");
+  const onCeiling = houseStations[activeStationIndex()]?.kind === "ceiling";
+  const rows = panelLevelRows().map((l) => {
+    if (isReferenceLevel(l)) {
+      return `<li class="is-ref"><div class="levels-row"><span></span><span class="levels-name">${escapeHtml(l.name || l.id)}</span><span class="levels-mm">${sectionMm(l.elevation, true)}</span><span></span></div></li>`;
+    }
+    const editing = l.id === activeLevel;
+    const d = levelDisplayName(l);
+    const name = editing && levelsEditing === "name"
+      ? `<input type="text" data-level-input="name" maxlength="40" value="${escapeHtml(d.name)}" aria-label="Level name" />`
+      : `<span class="levels-name" data-edit-field="name" title="${editing ? "Click to rename" : ""}">${escapeHtml(d.name)}</span>`;
+    const mm = editing && levelsEditing === "elev"
+      ? `<input type="text" class="levels-mm-in" data-level-input="elev" value="${Math.round(l.elevation * 1000)}" aria-label="Height from L0 in mm" />`
+      : `<span class="levels-mm" data-edit-field="elev" title="${editing ? "Click to change the height" : ""}">${sectionMm(l.elevation, true)}</span>`;
+    const show = `<label class="levels-show"><input type="checkbox" data-plan-level="${escapeHtml(l.id)}" ${editing || faded.has(l.id) ? "checked" : ""} ${editing ? "disabled" : ""} aria-label="Show ${escapeHtml(d.name)} faded" /></label>`;
+    const details = editing ? levelDetails(l, allows) : "";
+    return `<li class="${editing ? "is-editing" : ""}" data-level="${escapeHtml(l.id)}"><div class="levels-row"><span class="levels-code">${escapeHtml(d.code)}</span>${name}${mm}${show}</div>${details}</li>`;
+  }).join("");
+  const others = panelLevelRows().some((l) => !isReferenceLevel(l) && l.id !== activeLevel && faded.has(l.id));
+  pane.innerHTML = `
+    <div class="levels-seg" role="group" aria-label="Plan type">
+      <button type="button" data-plan="floor" aria-pressed="${!onCeiling}">Floor plan</button>
+      <button type="button" data-plan="ceiling" aria-pressed="${onCeiling}" ${allows && hasStation ? "" : "disabled"}>Ceiling plan</button>
+    </div>
+    <p class="levels-eyebrow"><span>Level · mm from L0</span><span>Show</span></p>
+    <ul class="levels-list">${rows}</ul>
+    <div class="levels-actions">
+      <button type="button" id="v2-add-level">Add level</button>
+      <button type="button" class="levels-link" id="v2-only-level">${others ? "Only this level" : "Show the level below"}</button>
+    </div>
+    <details class="levels-overview"><summary>Overview</summary>${levelsOverview()}</details>`;
+  parkSlabBlock(true);
+}
+
+/** Ceiling, screed or foundation settings, only for the level being edited. */
+function levelDetails(level, allows) {
+  if (levelIsFoundation(level)) return `<div class="levels-details" id="v2-level-slot"></div>`;
+  const ceil = Number.isFinite(level.floorToCeiling) ? sectionMm(level.floorToCeiling) : "";
+  const height = allows
+    ? `<label class="levels-field">Ceiling height<span class="levels-unit"><input type="text" data-ceiling value="${ceil}" /></span></label>`
+    : "";
+  const slot = groundStorey(widgetLevels)?.id === level.id ? `<div id="v2-level-slot"></div>` : "";
+  return `<div class="levels-details">
+    <label class="levels-check"><input type="checkbox" data-has-ceiling ${allows ? "checked" : ""} /> This level has a ceiling</label>
+    ${height}${slot}
+    ${allows && !Number.isFinite(level.floorToCeiling) ? `<p class="levels-note">Type a ceiling height to open the ceiling plan.</p>` : ""}
+  </div>`;
+}
+
+function parkSlabBlock(intoRow) {
+  const block = document.getElementById("v2-slab-block");
+  if (!block || !el.levelWidget) return;
+  const slot = document.getElementById("v2-level-slot");
+  if (intoRow && slot) {
+    slot.append(block);
+    block.hidden = false;
+    const ground = groundStorey(widgetLevels);
+    const build = document.getElementById("v2-buildup-wrap");
+    const found = document.getElementById("v2-foundation-wrap");
+    if (build) build.hidden = !(ground && ground.id === activeLevel);
+    if (found) found.hidden = !levelIsFoundation(widgetLevels.find((l) => l.id === activeLevel));
+    const eye = document.getElementById("v2-slab-name");
+    if (eye) eye.hidden = true;
+  } else {
+    el.levelWidget.append(block);
+    block.hidden = true;
+  }
+}
+
+function levelsOverview() {
+  const storeys = widgetLevels.filter((l) => !isReferenceLevel(l) && !l.parentId);
+  const lines = storeys.map((l) => {
+    const y = 130 - ((l.elevation - (storeys[0]?.elevation ?? 0)) / 3) * 26;
+    const d = levelDisplayName(l);
+    return `<text x="150" y="${Math.max(14, Math.min(140, y))}" class="levels-ov-text">${escapeHtml(d.code || d.name)} ${sectionMm(l.elevation, true)}</text>`;
+  }).join("");
+  return `<svg viewBox="0 0 250 150" class="levels-ov" role="img" aria-label="The levels, from the foundation up"><rect x="0" y="112" width="250" height="38" class="levels-ov-earth" /><line x1="30" y1="112" x2="140" y2="112" />${lines}</svg>`;
+}
+
+function renderSectionsPane(pane, sections) {
+  const q = sectionFind.trim().toLowerCase();
+  const list = [...sections].reverse().filter((s) => !q || s.name.toLowerCase().includes(q) || String(s.number ?? "") === q);
+  const rows = list.length
+    ? list.map((s) => `<li><span class="levels-head-no">${escapeHtml(sectionHeadLabel(s) || "–")}</span><span class="levels-sname">${escapeHtml(s.name)}</span><button type="button" data-open-section="${escapeHtml(s.id)}">Open</button></li>`).join("")
+    : `<li class="levels-empty">${q ? `No section matches “${escapeHtml(sectionFind)}”.` : "No sections yet. New section draws one on the plan."}</li>`;
+  pane.innerHTML = `
+    ${sections.length > 6 ? `<input type="search" class="levels-find" id="v2-section-find" placeholder="Find a section by name or number" value="${escapeHtml(sectionFind)}" />` : ""}
+    <ul class="levels-sections">${rows}</ul>
+    <div class="levels-actions"><button type="button" id="v2-new-section">New section</button><button type="button" id="v2-sections-window">Sections window</button></div>
+    <p class="levels-note">Newest first. Numbers are kept after a delete. Double-click a numbered head on the plan to open it.</p>`;
+}
+
+/** Switch the plan between the level's floor and its ceiling. */
+function selectPlanKind(kind) {
+  const wanted = kind === "ceiling" ? "ceiling" : (levelIsFoundation(widgetLevels.find((l) => l.id === activeLevel)) ? "foundation" : "floor");
+  const idx = houseStations.findIndex((s) => s.levelId === activeLevel && s.kind === wanted);
+  if (idx < 0) return;
+  selectStationIndex(idx);
+}
+
+function toggleLevelsSize() {
+  levelsSmall = !levelsSmall;
+  try { window.localStorage.setItem("v2-levels-size", levelsSmall ? "small" : "full"); } catch { /* private mode */ }
+  renderLevelsPanel();
+}
+
+function onlyThisLevel() {
+  const rows = panelLevelRows().filter((l) => !isReferenceLevel(l));
+  const others = fadedPlanLevels(pack?.levels, activeLevel, { isolate: false, shown: planShownLevels })
+    .some((f) => f.levelId !== activeLevel);
+  if (others) {
+    setPlanShownLevels([]);
+  } else {
+    const ordered = [...rows].sort((a, b) => a.elevation - b.elevation);
+    const i = ordered.findIndex((l) => l.id === activeLevel);
+    const under = ordered[i - 1] || ordered[i + 1];
+    setPlanShownLevels(under ? [under.id] : []);
+  }
+  renderLevelsPanel();
 }
 
 /** The build-up the section draws, mm: the one being typed, else the stated one, else 0. */
@@ -4117,6 +4320,8 @@ function drawHouse() {
  * the drag/click handlers, where the level set itself hasn't changed.
  */
 function renderLevelCut() {
+  renderLevelsPanel();
+  return;
   if (!houseStations.length || !houseCutGroup) return;
   const idx = activeStationIndex();
   const s = houseStations[idx];
@@ -4220,7 +4425,135 @@ function houseStoreyStep(dir) {
  * across rebuilds, only its children (and the cached cutGroup/ghostGroup
  * refs, refreshed by drawHouse()) are replaced.
  */
+function onLevelsClick(e) {
+  const t = e.target;
+  if (t.closest("#v2-levels-size")) { toggleLevelsSize(); return; }
+  const openTab = t.closest("[data-levels-open]");
+  if (openTab) {
+    levelsSmall = false;
+    levelsTab = "sections";
+    try { window.localStorage.setItem("v2-levels-size", "full"); } catch { /* private mode */ }
+    renderLevelsPanel();
+    return;
+  }
+  const tab = t.closest("[data-levels-tab]");
+  if (tab) { levelsTab = tab.dataset.levelsTab; renderLevelsPanel(); return; }
+  const plan = t.closest("[data-plan]");
+  if (plan && !plan.disabled) { selectPlanKind(plan.dataset.plan); return; }
+  if (t.closest("#v2-add-level")) { openLevelInsert(); return; }
+  if (t.closest("#v2-only-level")) { onlyThisLevel(); return; }
+  if (t.closest("#v2-new-section")) { startSectionCut(); return; }
+  if (t.closest("#v2-sections-window")) { openSectionsWindow(); return; }
+  const open = t.closest("[data-open-section]");
+  if (open) { openSectionFromPlan(open.dataset.openSection); return; }
+  const pick = t.closest("[data-pick]");
+  if (pick) {
+    const idx = houseStations.findIndex((s) => s.levelId === pick.dataset.pick && s.kind !== "ceiling");
+    if (idx >= 0) selectStationIndex(idx);
+    return;
+  }
+  if (t.closest("input, select, label, details, .levels-details")) return;
+  const field = t.closest("[data-edit-field]");
+  const row = t.closest("[data-level]");
+  if (!row) return;
+  if (row.dataset.level === activeLevel && field) {
+    levelsEditing = field.dataset.editField;
+    renderLevelsPanel();
+    return;
+  }
+  if (row.dataset.level !== activeLevel) {
+    levelsEditing = null;
+    const idx = houseStations.findIndex((s) => s.levelId === row.dataset.level && s.kind !== "ceiling");
+    if (idx >= 0) selectStationIndex(idx);
+  }
+}
+
+function onLevelsChange(e) {
+  const box = e.target.closest?.("[data-plan-level]");
+  if (box && activeLevel) {
+    setPlanShownLevels(togglePlanLevel(pack.levels, activeLevel, planShownLevels, box.dataset.planLevel, box.checked));
+    renderLevelsPanel();
+    return;
+  }
+  if (e.target.hasAttribute?.("data-has-ceiling")) {
+    const next = new Set(store.doc.levelsWithoutCeiling || []);
+    if (e.target.checked) next.delete(activeLevel);
+    else next.add(activeLevel);
+    store.pushUndo(e.target.checked ? "Gave the level a ceiling" : "Marked the level as open, with no ceiling");
+    store.doc.levelsWithoutCeiling = [...next];
+    store.persist();
+    if (!e.target.checked && houseStations[activeStationIndex()]?.kind === "ceiling") {
+      const floor = houseStations.findIndex((s) => s.levelId === activeLevel && s.kind !== "ceiling");
+      if (floor >= 0) activeStationId = houseStations[floor].id;
+    }
+    drawLevelSwitcher();
+    render();
+    return;
+  }
+  if (e.target.hasAttribute?.("data-ceiling")) commitCeilingHeight(e.target.value);
+}
+
+function onLevelsInput(e) {
+  if (e.target.id !== "v2-section-find") return;
+  sectionFind = e.target.value;
+  const pos = e.target.selectionStart;
+  renderLevelsPanel();
+  const again = document.getElementById("v2-section-find");
+  if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+}
+
+function onLevelsKey(e) {
+  const input = e.target.closest?.("[data-level-input]");
+  if (!input) return;
+  if (e.key === "Enter") {
+    const station = houseStations.find((s) => s.levelId === activeLevel && s.kind !== "ceiling") || houseStations[activeStationIndex()];
+    levelsEditing = null;
+    if (input.dataset.levelInput === "name") commitStationName(station, input.value);
+    else commitStationEdit(station, input.value);
+  } else if (e.key === "Escape") {
+    levelsEditing = null;
+    renderLevelsPanel();
+  }
+}
+
+function commitCeilingHeight(text) {
+  const mm = parseLevelMm(text);
+  if (mm === null) {
+    setStatusMessage("Enter the ceiling height in millimetres, e.g. 2902.", "warn");
+  } else if (!(mm > 0) || mm >= 20000) {
+    setStatusMessage("A ceiling height has to be more than 0 and under 20 000 mm.", "warn");
+  } else {
+    const level = widgetLevels.find((l) => l.id === activeLevel);
+    if (level && Math.abs((level.floorToCeiling || 0) * 1000 - mm) < 0.5) return;
+    store.pushUndo(`Set the ceiling height to ${Math.round(mm)} mm`);
+    store.doc.ceilingHeights = { ...(store.doc.ceilingHeights || {}), [activeLevel]: mm / 1000 };
+    store.persist();
+    setStatusMessage(`Ceiling height ${Math.round(mm)} mm.`, "ok");
+  }
+  syncPackLevels();
+  drawLevelSwitcher();
+  render();
+}
+
 function wireLevelWidget() {
+  const widget = el.levelWidget;
+  if (!widget || widget.dataset.bound === "1") return;
+  widget.dataset.bound = "1";
+  widget.addEventListener("click", onLevelsClick);
+  widget.addEventListener("change", onLevelsChange);
+  widget.addEventListener("input", onLevelsInput);
+  widget.addEventListener("keydown", onLevelsKey);
+  widget.addEventListener("focusout", (e) => {
+    if (e.target.closest?.("[data-level-input]") && levelsEditing) {
+      window.setTimeout(() => {
+        if (!widget.contains(document.activeElement)) {
+          levelsEditing = null;
+          renderLevelsPanel();
+        }
+      }, 0);
+    }
+  });
+  return;
   if (!el.levelHouse) return;
 
   el.levelHouse.addEventListener("pointerdown", (e) => {
@@ -33479,7 +33812,7 @@ function foundationOwnCount(jobOn) {
 }
 
 function syncFloorBuildUp() {
-  if (houseBuildUpMm() !== houseDrawnBuildUp) drawHouse();
+  if (houseBuildUpMm() !== houseDrawnBuildUp) houseDrawnBuildUp = houseBuildUpMm();
   if (!el.floorBuildUp || activeEl() === el.floorBuildUp) return;
   el.floorBuildUp.value = floorBuildUpStated(store.doc) ? String(Math.round(store.doc.floorBuildUp)) : "";
   renderBuildUpNote();
@@ -33522,7 +33855,6 @@ el.floorBuildUp?.addEventListener("input", (e) => {
   }
   buildUpPreviewMm = mm == null ? null : Math.round(mm);
   renderBuildUpNote();
-  drawHouse();
 });
 
 el.floorBuildUp?.addEventListener("change", (e) => {

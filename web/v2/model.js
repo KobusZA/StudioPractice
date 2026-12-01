@@ -225,6 +225,11 @@ export function emptyDoc() {
     // slab top (the level line). Null is not stated: the finished floor is then
     // taken at the slab top, and Check says so.
     floorBuildUp: null,
+    // Level ids the job has marked as open, with no ceiling plan.
+    levelsWithoutCeiling: [],
+    // Ceiling height typed in the Levels panel, metres, per level id. Laid
+    // over the template the same way a sheet's ceiling heights are.
+    ceilingHeights: {},
     // "slab" once the level line is the top of the structural slab. A file
     // without it was saved when the line was the finished floor; slab-datum.js
     // moves it over once on load.
@@ -1504,6 +1509,15 @@ export function normalizeDoc(raw) {
   doc.floorsRevealed = Number.isInteger(raw.floorsRevealed) && raw.floorsRevealed >= 0 ? raw.floorsRevealed : 0;
   // Millimetres of finish above the slab top on the ground storey. Null is not stated.
   doc.floorBuildUp = Number.isFinite(raw.floorBuildUp) && raw.floorBuildUp >= 0 ? raw.floorBuildUp : null;
+  doc.levelsWithoutCeiling = Array.isArray(raw.levelsWithoutCeiling)
+    ? raw.levelsWithoutCeiling.filter((id) => typeof id === "string" && id)
+    : [];
+  doc.ceilingHeights = {};
+  if (raw.ceilingHeights && typeof raw.ceilingHeights === "object") {
+    for (const [k, v] of Object.entries(raw.ceilingHeights)) {
+      if (typeof v === "number" && v > 0 && v < 20) doc.ceilingHeights[k] = v;
+    }
+  }
   // Kept as read: absent means an old file, which slab-datum.js converts.
   doc.levelDatum = raw.levelDatum === "slab" ? "slab" : null;
   doc.foundationWalls = raw.foundationWalls !== false;

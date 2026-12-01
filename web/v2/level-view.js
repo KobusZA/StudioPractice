@@ -696,18 +696,21 @@ export function buildHouseStations(levels) {
       });
     }
   });
-  const top = list[list.length - 1];
-  if (top) {
-    out.push({
-      id: "roof",
-      levelId: top.id,
-      levelIndex: list.length - 1,
-      kind: "roof",
-      elevation: roofEavesElevation(top),
-      label: "Roof · eaves",
-    });
-  }
+  // No "Roof · eaves" stop. A roof belongs to a level, or shows in a section;
+  // it is not a plan to stand in. `roofEavesElevation` still places a floor
+  // that was drawn on that cut before it went.
   return out;
+}
+
+/**
+ * Whether the Ceiling plan switch is offered for `level`. A foundation and a
+ * reference level have no ceiling. A storey does, unless the job has said it
+ * does not (`optedOut`, the level ids).
+ */
+export function levelAllowsCeiling(level, optedOut) {
+  if (!level || isReferenceLevel(level)) return false;
+  if (Number.isFinite(level.elevation) && level.elevation < 0 && !level.parentId) return false;
+  return !(optedOut || []).includes(level.id);
 }
 
 /** How far the roof-eaves cut sits above the top of the top storey, so the

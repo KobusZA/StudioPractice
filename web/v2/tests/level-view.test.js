@@ -22,6 +22,7 @@ import {
   parseLevelMm,
   insertLevel,
   buildHouseStations,
+  levelAllowsCeiling,
   roofEavesElevation,
   inspectorStations,
   selectedInspectorStationId,
@@ -389,23 +390,30 @@ const namedLevels = [
   { id: "03 L2", name: "03 L2", elevation: 6, floorToFloor: 2.8, floorToCeiling: 2.902 },
 ];
 
-test("a fresh document's cuts are foundation, ground floor, its ceiling and the roof — not every template storey", () => {
+test("a fresh document's cuts are foundation, ground floor and its ceiling — not every template storey, and not a roof stop", () => {
   const stations = buildHouseStations(visibleLevels(namedLevels, 0));
   assert.deepEqual(stations.map((s) => s.label), [
     "00 FOUNDATION",
     "01 GFL · floor",
     "01 GFL · ceiling",
-    "Roof · eaves",
   ]);
-  assert.equal(stations.find((s) => s.kind === "roof").levelId, "01 GFL");
-  assert.equal(stations.find((s) => s.kind === "roof").elevation, roofEavesElevation(namedLevels[1]));
-  assert.equal(stations.find((s) => s.kind === "roof").elevation, 3.12);
+  assert.equal(stations.some((s) => s.kind === "roof"), false);
+  assert.equal(roofEavesElevation(namedLevels[1]), 3.12);
 });
 
-test("a storey with no floor-to-floor still has a roof eaves cut", () => {
+test("a ceiling plan is offered for a storey, and not for a foundation, a reference, or a level marked open", () => {
+  const gfl = namedLevels[1];
+  const fdn = namedLevels[0];
+  assert.equal(levelAllowsCeiling(gfl, []), true);
+  assert.equal(levelAllowsCeiling(fdn, []), false);
+  assert.equal(levelAllowsCeiling({ id: "NGL", kind: "reference", elevation: -0.3 }, []), false);
+  assert.equal(levelAllowsCeiling(gfl, ["01 GFL"]), false);
+});
+
+test("a storey with no floor-to-floor still has an eaves height for a floor drawn there earlier", () => {
   const lone = [{ id: "04 L3", name: "04 L3", elevation: 9, floorToFloor: null }];
   assert.equal(roofEavesElevation(lone[0]), 9.12);
-  assert.equal(buildHouseStations(lone).find((s) => s.kind === "roof").elevation, 9.12);
+  assert.equal(buildHouseStations(lone).some((s) => s.kind === "roof"), false);
 });
 
 test("the inspector lists those cuts, not the four template storey names", () => {
@@ -414,7 +422,6 @@ test("the inspector lists those cuts, not the four template storey names", () =>
     "00 FOUNDATION",
     "01 GFL · floor",
     "01 GFL · ceiling",
-    "Roof · eaves",
   ]);
 });
 
@@ -422,13 +429,13 @@ test("an object on a storey that is not yet revealed still has a matching inspec
   const stations = inspectorStations(buildHouseStations(visibleLevels(namedLevels, 0)), namedLevels, "02 L1");
   assert.ok(stations.some((s) => s.levelId === "02 L1" && s.kind === "floor"));
   assert.ok(stations.some((s) => s.label === "02 L1 · ceiling"));
-  assert.equal(stations.filter((s) => s.kind === "roof").length, 1, "do not add a second roof for the hidden storey");
+  assert.equal(stations.filter((s) => s.kind === "roof").length, 0);
 });
 
 test("the inspector stays on the active cut when that cut belongs to the object's storey", () => {
   const stations = buildHouseStations(visibleLevels(namedLevels, 0));
   assert.equal(selectedInspectorStationId(stations, "01 GFL", "01 GFL::ceiling"), "01 GFL::ceiling");
-  assert.equal(selectedInspectorStationId(stations, "01 GFL", "roof"), "roof");
+  assert.equal(selectedInspectorStationId(stations, "01 GFL", "roof"), "01 GFL::floor");
   assert.equal(selectedInspectorStationId(stations, "00 FOUNDATION", "01 GFL::floor"), "00 FOUNDATION::floor");
 });
 
@@ -443,7 +450,6 @@ test("the Active cut panel spells out level names and keeps the number as a code
     { code: "00", name: "Foundation" },
     { code: "01", name: "Ground floor · floor" },
     { code: "01", name: "Ground floor · ceiling" },
-    { code: "", name: "Roof · eaves" },
   ]);
 });
 
