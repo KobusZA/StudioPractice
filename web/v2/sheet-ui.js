@@ -128,7 +128,10 @@ export function createSheetUi(ctx) {
       setListVisible(false);
     },
   });
-  const sheetsHead = h("div", { class: "sheet-set-list-bar" }, sheetsToggle, snapLabel, sheetsClose);
+  // Snapping is a drawing setting, so it sits on the plan strip. Without that slot it stays in the list header.
+  const snapSlot = document.getElementById("v2-sheet-snap-slot");
+  if (snapSlot) snapSlot.append(snapLabel);
+  const sheetsHead = h("div", { class: "sheet-set-list-bar" }, sheetsToggle, snapSlot ? null : snapLabel, sheetsClose);
   let listTab = "drawn";
   const tabDrawn = h("button", { type: "button", class: "sheet-set-tab is-on", role: "tab", "aria-selected": "true", text: "Drawn" });
   const tabOther = h("button", { type: "button", class: "sheet-set-tab", role: "tab", "aria-selected": "false", text: "Not drawn" });
@@ -497,6 +500,7 @@ export function createSheetUi(ctx) {
           `${result.name} added${placed.length ? `: ${plans} placed at the printed scale. Where a floor already had a sheet, the new ones wait behind it in the Sheets list` : ""}. Scale is unverified until you check it.`,
           "ok"
         );
+        setListVisible(true);
         ctx.changed();
         ctx.revealSheet?.();
         trackUpload((onProgress) => ctx.rememberPdf?.(source.id, onProgress));
@@ -540,6 +544,7 @@ export function createSheetUi(ctx) {
         `${plans} placed at the printed scale. Scale is unverified - use Set scale on a known dimension to check it.`,
         "ok"
       );
+      setListVisible(true);
       ctx.changed();
       ctx.fitSheet?.();
       ctx.revealSheet?.();
@@ -916,7 +921,8 @@ export function createSheetUi(ctx) {
 
   /** Every page of the PDF as a list grouped by floor, with the showing one marked. Rebuilt only when something it shows changed. */
   let listSignature = "";
-  let listShown = true;
+  // Closed until a PDF is imported or the Sheet list button opens it: day-to-day work is on Modify | Sheet.
+  let listShown = false;
   /** Show or hide the sheets list (a ribbon command); with no value, toggle. */
   function setListVisible(visible = !listShown) {
     listShown = Boolean(visible);
@@ -973,6 +979,127 @@ export function createSheetUi(ctx) {
     return select;
   }
 
+  // The selected sheet's own settings. They open from Modify | Sheet as a small menu under the button.
+  let sheetMenuEl = null;
+  let sheetMenuKind = "";
+
+  function closeSheetMenu() {
+    if (!sheetMenuEl) return;
+    sheetMenuEl.remove();
+    sheetMenuEl = null;
+    sheetMenuKind = "";
+    document.removeEventListener("pointerdown", onSheetMenuOutside, true);
+    document.removeEventListener("keydown", onSheetMenuKey, true);
+  }
+
+  function onSheetMenuOutside(e) {
+    if (sheetMenuEl && !sheetMenuEl.contains(e.target) && !e.target.closest?.(`[data-function="${sheetMenuKind}"]`)) closeSheetMenu();
+  }
+
+  function onSheetMenuKey(e) {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    closeSheetMenu();
+  }
+
+  function openSheetMenu(kind, anchor, label, ...content) {
+    closeSheetMenu();
+    const el = h("div", { class: "sheet-menu", role: "menu", "aria-label": label }, ...content);
+    document.body.append(el);
+    sheetMenuEl = el;
+    sheetMenuKind = kind;
+    const box = anchor.getBoundingClientRect();
+    el.style.left = `${Math.max(4, Math.min(box.left, window.innerWidth - el.offsetWidth - 4))}px`;
+    el.style.top = `${Math.min(box.bottom + 2, window.innerHeight - el.offsetHeight - 4)}px`;
+    document.addEventListener("pointerdown", onSheetMenuOutside, true);
+    document.addEventListener("keydown", onSheetMenuKey, true);
+    el.querySelector("button, input")?.focus();
+  }
+
+  function menuButton(text, onPick, { current = false } = {}) {
+    const b = h("button", { type: "button", role: "menuitem", class: `sheet-menu-item${current ? " is-current" : ""}`, text });
+    if (current) b.setAttribute("aria-current", "true");
+    b.addEventListener("click", () => {
+      closeSheetMenu();
+      onPick();
+    });
+    return b;
+  }
+
+  /** The plan sheet being edited: the one this floor is showing. */
+  function editedPage() {
+    const doc = ctx.doc();
+    const set = doc.sheetSet;
+    const index = doc.underlay?.sheetPage;
+    const page = set && Number.isInteger(index) ? set.pages.find((q) => q.index === index) : null;
+    return page && isPlanPage(page) ? page : null;
+  }
+
+  function sheetAction(kind, anchorEl) {
+    if (kind === "sheet-replace" || kind === "sheet-revision") {
+      const set = ctx.doc().sheetSet;
+      const source = (set?.sources || []).find((s) => s.id === editedPage()?.sourceId) || set?.sources?.[0];
+      if (!source) {
+        ctx.setStatus("Import a PDF first.", "warn");
+        return;
+      }
+      pickPdfFile((file) => openImport(file, { mode: kind === "sheet-replace" ? "replace" : "revision", sourceId: source.id }));
+      return;
+    }
+    const page = editedPage();
+    if (!page) {
+      ctx.setStatus("Select a sheet on this floor first.", "warn");
+      return;
+    }
+    if (sheetMenuEl && sheetMenuKind === kind) {
+      closeSheetMenu();
+      return;
+    }
+    closeSheetMenu();
+    const anchor = document.querySelector(`[data-function="${kind}"]`) || anchorEl || document.body;
+    const set = ctx.doc().sheetSet;
+    if (kind === "sheet-zoom") {
+      goToPage(page, { fit: true });
+    } else if (kind === "sheet-untrace") {
+      unplaceSheet(page);
+    } else if (kind === "sheet-opacity") {
+      const shown = () => `${Math.round((page.placement?.opacity ?? 0.55) * 100)}%`;
+      const readout = h("span", { class: "sheet-menu-value", text: shown() });
+      const slider = h("input", {
+        type: "range", min: "5", max: "100", step: "5",
+        class: "sheet-menu-slider",
+        "aria-label": "Sheet opacity",
+        value: String(Math.round((page.placement?.opacity ?? 0.55) * 100)),
+      });
+      let undone = false;
+      slider.addEventListener("input", () => {
+        if (!undone) {
+          ctx.pushUndo?.("Set sheet opacity");
+          undone = true;
+        }
+        if (page.placement) page.placement.opacity = Math.min(1, Math.max(0.05, Number(slider.value) / 100));
+        readout.textContent = shown();
+        ctx.changed();
+      });
+      slider.addEventListener("change", () => {
+        undone = false;
+      });
+      openSheetMenu(kind, anchor, "Sheet opacity", h("div", { class: "sheet-menu-row" }, slider, readout));
+    } else if (kind === "sheet-floor") {
+      openSheetMenu(kind, anchor, "Move this sheet to", h("div", { class: "sheet-menu-title", text: "Move this sheet to" }),
+        ...ctx.levels().map((l) => menuButton(l.name || l.id, () => moveSheet(page, l.id), { current: l.id === page.levelId })));
+    } else if (kind === "sheet-move-all") {
+      const many = (set.sources || []).length > 1;
+      openSheetMenu(kind, anchor, "Move every sheet on this floor to", h("div", { class: "sheet-menu-title", text: `Move all of ${floorName(page.levelId)} to` }),
+        ...ctx.levels().filter((l) => l.id !== page.levelId).map((l) => menuButton(l.name || l.id, () => moveFloor(page.levelId, l.id, many ? page.sourceId : null))));
+    } else if (kind === "sheet-use-as") {
+      openSheetMenu(kind, anchor, "Use this page as", h("div", { class: "sheet-menu-title", text: "Show beside the plan as" }),
+        menuButton("Elevation", () => assignRole(page, "elevation")),
+        menuButton("Section", () => assignRole(page, "section")),
+        menuButton("Other", () => assignRole(page, "other")));
+    }
+  }
+
   function syncList() {
     const doc = ctx.doc();
     const set = doc.sheetSet;
@@ -996,13 +1123,6 @@ export function createSheetUi(ctx) {
       (set.sources || []).map((s) => [s.id, s.name]),
     ]);
     if (sig === listSignature) {
-      // Opacity is left out of the signature so dragging a slider does not rebuild it; follow outside changes here.
-      for (const slider of sheetsList.querySelectorAll("input[data-opacity-page]")) {
-        if (document.activeElement === slider) continue;
-        const page = set.pages.find((q) => q.index === Number(slider.dataset.opacityPage));
-        const value = String(Math.round((page?.placement?.opacity ?? 0.55) * 100));
-        if (slider.value !== value) slider.value = value;
-      }
       for (const eye of sheetsList.querySelectorAll("button[data-eye-page]")) {
         const page = set.pages.find((q) => q.index === Number(eye.dataset.eyePage));
         paintEye(eye, eyeWaiting(set, page, showing));
@@ -1032,34 +1152,13 @@ export function createSheetUi(ctx) {
         listSignature = "";
         ctx.changed();
       });
-      const floor = levelSelect("Floor", p.levelId, (id) => moveSheet(p, id));
-      const fit = h("button", { type: "button", class: "sheet-set-list-fit", title: "Zoom to this sheet", "aria-label": "Zoom to this sheet", text: "⌖" });
-      fit.addEventListener("click", (e) => {
-        e.stopPropagation();
-        goToPage(p, { fit: true });
-      });
-      const off = h("button", { type: "button", class: "sheet-set-list-off", title: "Take this sheet off the plan but keep it in the list", text: "Don't trace" });
-      off.addEventListener("click", (e) => {
-        e.stopPropagation();
-        unplaceSheet(p);
-      });
+      // Floor, Use as, Zoom to, Don't trace and Opacity are on Modify | Sheet, not on the row.
       const view = h("button", { type: "button", class: "sheet-set-list-fit", title: "Look at this page in the panel beside the plan", text: "View" });
       view.addEventListener("click", (e) => {
         e.stopPropagation();
         openReference(p.index);
       });
       view.addEventListener("dblclick", (e) => e.stopPropagation());
-      const beside = h("select", { "aria-label": "Add to elevations and sections", class: "sheet-set-list-select" },
-        h("option", { value: "", text: "Add to…" }),
-        h("option", { value: "elevation", text: "Elevations" }),
-        h("option", { value: "section", text: "Sections" }),
-        h("option", { value: "other", text: "Other" }));
-      beside.addEventListener("change", () => {
-        const role = beside.value;
-        beside.value = "";
-        if (role) assignRole(p, role);
-      });
-      for (const type of ["click", "dblclick", "keydown"]) beside.addEventListener(type, (e) => e.stopPropagation());
       const visible = pageDrawn(set, p, showing);
       const waiting = eyeWaiting(set, p, showing);
       const eye = h("button", {
@@ -1083,27 +1182,6 @@ export function createSheetUi(ctx) {
         ctx.changed();
       });
       eye.addEventListener("dblclick", (e) => e.stopPropagation());
-      const opacity = h("input", {
-        type: "range", min: "5", max: "100", step: "5",
-        class: "sheet-set-list-opacity",
-        "aria-label": "Sheet opacity",
-        title: "Opacity of this sheet",
-        value: String(Math.round((p.placement?.opacity ?? 0.55) * 100)),
-        "data-opacity-page": String(p.index),
-      });
-      let opacityUndone = false;
-      opacity.addEventListener("input", () => {
-        if (!opacityUndone) {
-          ctx.pushUndo?.("Set sheet opacity");
-          opacityUndone = true;
-        }
-        p.placement.opacity = Math.min(1, Math.max(0.05, Number(opacity.value) / 100));
-        ctx.changed();
-      });
-      opacity.addEventListener("change", () => {
-        opacityUndone = false;
-      });
-      for (const type of ["click", "dblclick", "keydown", "pointerdown"]) opacity.addEventListener(type, (e) => e.stopPropagation());
       const grip = h("span", { class: "sheet-set-list-grip", draggable: "true", title: "Drag onto another sheet on this floor to change the draw order", "aria-label": "Reorder", text: "⠿" });
       grip.addEventListener("dragstart", (e) => {
         e.stopPropagation();
@@ -1114,7 +1192,7 @@ export function createSheetUi(ctx) {
         class: `sheet-set-list-row${isShowing ? " is-showing" : ""}`,
         tabindex: "0",
         draggable: "true",
-        title: "Show this sheet. Double-click to zoom to it. Press m to change its floor.",
+        title: "Show this sheet. Double-click to zoom to it. Press m to change its floor. Its other settings are on Modify | Sheet.",
         "data-page": String(p.index),
       },
       h("div", { class: "sheet-set-list-line" },
@@ -1129,10 +1207,6 @@ export function createSheetUi(ctx) {
         }),
         view,
         eye));
-      // On the showing row, under its name, so the slider and buttons are that
-      // sheet's. Exactly one row carries them, so switching sheets does not
-      // change the height of the list.
-      if (isShowing) row.append(h("div", { class: "sheet-set-list-actions" }, opacity, floor, beside, fit, off));
       row.addEventListener("dragover", (e) => {
         if (!e.dataTransfer?.types?.includes("application/x-sheet-reorder")) return;
         e.preventDefault();
@@ -1162,7 +1236,8 @@ export function createSheetUi(ctx) {
         if (e.target !== row) return;
         if (e.key === "m" || e.key === "M") {
           e.preventDefault();
-          openSelect(floor);
+          goToPage(p);
+          sheetAction("sheet-floor", row);
         } else if (e.key === "Enter") {
           e.preventDefault();
           goToPage(p);
@@ -1242,10 +1317,7 @@ export function createSheetUi(ctx) {
         const ordered = many ? [...levels.map((l) => l.id), ...floorIds].filter((id, i, a) => a.indexOf(id) === i && floorIds.includes(id)) : floorIds;
         for (const id of ordered) {
           const here = pages.filter((p) => isPlanPage(p) && p.levelId === id);
-          const moveAll = here.length
-            ? levelSelect(`Move all from ${floorName(id)} to`, "", (to) => moveFloor(id, to, many ? sourceId : null), "Move all…")
-            : null;
-          out.push(heading(floorName(id), here.length, moveAll, id), ...here.map(planRow));
+          out.push(heading(floorName(id), here.length, null, id), ...here.map(planRow));
         }
         return out;
       }
@@ -1274,8 +1346,7 @@ export function createSheetUi(ctx) {
             h("strong", { class: "sheet-set-list-source-name", title: source.name, text: source.name }),
             h("span", { class: "sheet-set-list-count", text: `${pageCount} page${pageCount === 1 ? "" : "s"}` })),
           h("div", { class: "sheet-set-list-source-actions" },
-            sourceButton("Replace…", `Swap ${source.name} for another file. Other files stay.`, () => pickPdfFile((file) => openImport(file, { mode: "replace", sourceId: source.id }))),
-            sourceButton("New revision…", `Match a newer ${source.name} to these sheets and keep their placement`, () => pickPdfFile((file) => openImport(file, { mode: "revision", sourceId: source.id }))),
+            // Replace… and New revision… are on Modify | Sheet; they act on the file of the selected sheet.
             many ? sourceButton("Remove", `Take ${source.name} and its sheets off the drawing`, () => removeSourceFile(source)) : null));
         nodes.push(head, ...rows);
       }
@@ -1894,5 +1965,6 @@ export function createSheetUi(ctx) {
       const page = ctx.doc().sheetSet?.pages.find((p) => p.index === index);
       if (page) goToPage(page, options);
     },
+    sheetAction, closeSheetMenu,
     setListVisible, listVisible: () => listShown, openPicker, importFile: openImport, openReference: () => openReference(), syncPanel, afterCalibration, sync, closeDialog, closeReference };
 }

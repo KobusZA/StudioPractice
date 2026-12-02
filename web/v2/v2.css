@@ -3608,51 +3608,96 @@ button.fin-kind {
 
 .level-widget.is-small { width: 84px; padding: 10px 6px; }
 .level-widget.is-small .panel-resize-levels { display: none; }
+
+/* One scale for the whole panel: 13px text, 28px controls, 6px corners.
+   :where() keeps these at the element-level specificity, after the global button rule, so the class rules below can refine them. */
+.level-widget { --levels-h: 28px; }
+:where(.level-widget) button, :where(.level-widget) input, :where(.level-widget) select {
+  font: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+:where(.level-widget) button {
+  min-height: var(--levels-h);
+  padding: 0 10px;
+  line-height: 1;
+}
+#v2-levels-full, #v2-levels-mini { font-size: 13px; line-height: 1.4; }
+
 .levels-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .levels-head h2 { margin: 0; }
-.levels-size { padding: 0 7px; line-height: 22px; }
+.levels-head .levels-size { width: var(--levels-h); min-height: var(--levels-h); padding: 0; line-height: 1; }
 .levels-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); margin: 8px 0; }
-.levels-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink-soft); padding: 6px 4px; }
+.levels-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink-soft); padding: 0 4px; min-height: 32px; }
 .levels-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--copper); font-weight: 600; }
-.levels-count { display: inline-block; min-width: 16px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--paper-2, #efe3d1); font-size: 11px; }
+.levels-count { display: inline-block; min-width: 16px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--paper-2, #efe3d1); font-size: 11px; line-height: 1.5; }
 .levels-bar { margin: 0 0 8px; font-size: 12px; color: var(--ink-soft); }
 .levels-bar strong { color: var(--ink); }
 .levels-seg, .levels-mini-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.levels-seg button { border-radius: 0; padding: 0 6px; }
+.levels-seg button:first-child { border-radius: 6px 0 0 6px; }
+.levels-seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
 .levels-mini-seg { grid-template-columns: 1fr; gap: 4px; }
+.levels-mini-seg button { padding: 0; font-size: 12px; }
 .levels-seg button[aria-pressed="true"], .levels-mini-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.levels-eyebrow { display: flex; justify-content: space-between; margin: 8px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
-.levels-list, .levels-mini, .levels-sections { list-style: none; margin: 0; padding: 0; }
+.levels-eyebrow { display: flex; justify-content: space-between; margin: 10px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.levels-list, .levels-mini, .levels-sections, .levels-ceilings { list-style: none; margin: 0; padding: 0; }
 .levels-list > li { border-radius: 6px; }
 .levels-list > li.is-editing { background: #efe3d1; }
-.levels-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 64px 22px; gap: 4px; align-items: center; padding: 4px 4px 4px 6px; cursor: pointer; }
+.levels-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 64px 22px; gap: 4px; align-items: center; min-height: var(--levels-h); padding: 0 4px 0 6px; cursor: pointer; }
 .levels-code, .levels-mm { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .levels-mm { text-align: right; }
+.levels-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-editing .levels-name { font-weight: 600; }
 .is-ref .levels-name { font-style: italic; color: var(--ink-soft); }
-.levels-row input { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--copper); border-radius: 4px; padding: 1px 3px; }
-.levels-details { display: grid; gap: 6px; padding: 2px 8px 8px 32px; }
-.levels-field { display: grid; grid-template-columns: minmax(0, 1fr) 84px; align-items: center; gap: 6px; }
+.levels-row { user-select: none; }
+.levels-show { display: grid; place-items: center; }
+
+/* The selected level's settings: a card under the list, so the rows never move. */
+.levels-details { display: grid; gap: 8px; margin-top: 10px; padding: 10px; background: #efe3d1; border-radius: 6px; }
+.levels-details > .levels-eyebrow { margin: 0; }
+.levels-details > .levels-eyebrow.levels-sub { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.levels-field { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 6px; }
+.levels-field.levels-wide { grid-template-columns: minmax(0, 1fr) 168px; }
 .levels-unit { position: relative; }
-.levels-unit input { width: 100%; box-sizing: border-box; font: inherit; text-align: right; padding: 2px 26px 2px 6px; border: 1px solid var(--line); border-radius: 6px; }
-.levels-unit::after { content: "mm"; position: absolute; right: 6px; top: 3px; color: var(--ink-soft); font-size: 12px; }
+.levels-unit input, .levels-text { width: 100%; height: var(--levels-h); border: 1px solid var(--line); background: var(--paper); padding: 0 8px; }
+.levels-unit input { text-align: right; padding: 0 28px 0 6px; font-variant-numeric: tabular-nums; }
+.levels-unit input:disabled { background: transparent; color: var(--ink-soft); border-color: transparent; }
+.levels-unit::after { content: "mm"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); color: var(--ink-soft); font-size: 12px; pointer-events: none; }
 .levels-check { display: flex; gap: 6px; align-items: center; }
-.levels-note { margin: 4px 0 0; font-size: 12px; color: var(--ink-soft); }
-.levels-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-.levels-link { border: 0; background: transparent; color: var(--copper); text-decoration: underline; text-underline-offset: 2px; padding: 4px 2px; }
+.levels-note { margin: 0; font-size: 12px; color: var(--ink-soft); }
+.levels-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.levels-link { border: 0; background: transparent; color: var(--copper); text-decoration: underline; text-underline-offset: 2px; padding: 0 4px; }
+.levels-start { justify-self: start; }
+.levels-quiet { border-color: transparent; background: transparent; color: var(--ink-soft); }
+.levels-quiet:hover { color: var(--ink); border-color: var(--line); }
+
+.levels-ceilings { display: grid; gap: 2px; }
+.levels-ceiling { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; border-color: transparent; background: transparent; padding: 0 6px; }
+.levels-ceiling:hover { border-color: var(--line); }
+.levels-ceiling.is-sel { background: var(--paper); border-color: var(--line); }
+.levels-sw { width: 10px; height: 10px; box-sizing: border-box; border: 1px solid var(--copper); border-radius: 2px; }
+.levels-sw.own { background: var(--copper); opacity: 0.55; }
+.levels-ch { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+
 .levels-sections { max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
-.levels-sections li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.levels-sections li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 2px 4px 2px 8px; border-bottom: 1px solid var(--line); }
+.levels-sections li:last-child { border-bottom: 0; }
 .levels-head-no { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 11px; font-weight: 600; }
 .levels-sname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.levels-find { width: 100%; box-sizing: border-box; font: inherit; margin-bottom: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.levels-sections button { padding: 0 8px; }
+.levels-find { width: 100%; height: var(--levels-h); margin-bottom: 6px; padding: 0 8px; border: 1px solid var(--line); }
 .levels-empty { display: block; padding: 10px; color: var(--ink-soft); text-align: center; }
+.levels-sections + .levels-actions + .levels-note { margin-top: 8px; }
 .levels-overview summary { cursor: pointer; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); margin-top: 10px; }
 .levels-ov { width: 100%; height: 140px; }
 .levels-ov-earth { fill: #e2d8c8; }
 .levels-ov-text { fill: var(--ink-soft); font-size: 10px; }
-.levels-mini li button { width: 100%; display: grid; border: 0; background: transparent; padding: 3px 0; text-align: center; }
+.levels-mini li button { width: 100%; display: grid; border: 0; background: transparent; padding: 3px 0; text-align: center; min-height: 0; }
 .levels-mini li button.is-editing { background: #efe3d1; font-weight: 600; border-radius: 6px; }
 .levels-mini .mini-mm { font-size: 10px; color: var(--ink-soft); }
-.levels-mini-sec { margin-top: 8px; font-size: 11px; padding: 4px 2px; }
+.levels-mini-sec { margin-top: 8px; font-size: 12px; line-height: 1.2; padding: 6px 2px; }
 .level-widget {
   position: relative;
   width: var(--levels, 300px);
@@ -5832,6 +5877,61 @@ input.level-station-elev:focus {
   min-width: 0;
   width: 100%;
   padding: 4px 6px;
+}
+.insp-group-head,
+.insp-group-note,
+.type-size-choice {
+  grid-column: 1 / -1;
+}
+.insp-group-head {
+  margin: 8px 0 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #5c5348);
+}
+.insp-metrics > .insp-group-head:first-child,
+.fin-line-fields > .insp-group-head:first-child {
+  margin-top: 0;
+}
+.insp-group-note {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--ink-soft, #5c5348);
+}
+.type-size-choice {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid rgba(178, 69, 30, 0.35);
+  border-radius: 4px;
+  background: rgba(178, 69, 30, 0.06);
+}
+.type-size-choice[hidden] { display: none; }
+.type-size-choice p {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink, #1a1612);
+}
+.type-size-choice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.type-size-choice button {
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  border: 1px solid var(--ink, #1a1612);
+  border-radius: 3px;
+  background: #fff;
+  cursor: pointer;
+}
+.type-size-choice button:first-child {
+  background: var(--ink, #1a1612);
+  color: #fffdf8;
 }
 
 .check-overlay {
@@ -8511,6 +8611,16 @@ input.sheet-set-list-name:hover, input.sheet-set-list-name:focus { border-color:
 .sheet-set-list-opacity { width: auto; flex: 1; min-width: 3rem; height: 1.15rem; margin: 0; accent-color: #b2451e; }
 .sheet-set-list-grip { cursor: grab; color: #5c5348; user-select: none; flex: none; }
 .sheet-set-list-actions { display: flex; align-items: center; gap: 6px; padding: 1px 0 2px; font-weight: 400; min-width: 0; }
+.sheet-snap-slot { display: inline-flex; align-items: center; }
+.sheet-snap-slot .sheet-set-snap { white-space: nowrap; font-size: 0.8rem; }
+.sheet-menu { position: fixed; z-index: 60; min-width: 10rem; padding: 4px; display: flex; flex-direction: column; gap: 1px; background: #fbf7f1; border: 1px solid rgba(0, 0, 0, 0.3); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); font-size: 0.8rem; }
+.sheet-menu-title { padding: 3px 8px; color: #5c5348; font-size: 0.72rem; }
+.sheet-menu-item { font: inherit; text-align: left; padding: 4px 8px; border: 0; background: transparent; border-radius: 4px; cursor: pointer; }
+.sheet-menu-item:hover, .sheet-menu-item:focus-visible { background: rgba(178, 69, 30, 0.14); outline: none; }
+.sheet-menu-item.is-current { font-weight: 600; color: #b2451e; }
+.sheet-menu-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.sheet-menu-slider { width: 9rem; margin: 0; accent-color: #b2451e; }
+.sheet-menu-value { min-width: 2.4rem; text-align: right; color: #5c5348; font-variant-numeric: tabular-nums; }
 .sheet-set-list-row.is-drop-target { outline: 2px dashed #b2451e; outline-offset: -2px; }
 .sheet-set-list-group { display: flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(0, 0, 0, 0.06); border-top: 1px solid rgba(0, 0, 0, 0.1); }
 .sheet-set-list-group strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
@@ -8934,7 +9044,10 @@ button.fin-bare[aria-pressed="true"] { color: #8a4b12; font-weight: 650; }
 .fin-line-fields:not(:has(> :not([hidden]))) { display: none; }
 .fin-line-fields label { gap: 2px; font-size: 0.68rem; }
 .fin-line-fields input { min-width: 0; width: 100%; padding: 4px 6px; }
-.fin-line-fields .planner-read-field { grid-column: 1 / -1; }
+.fin-line-fields .planner-read-field,
+.fin-line-fields .insp-group-head,
+.fin-line-fields .insp-group-note,
+.fin-line-fields .type-size-choice { grid-column: 1 / -1; }
 .fin-identity { display: grid; gap: 8px; }
 .fin-id-name { margin: 0; font-family: Fraunces, Georgia, serif; font-size: 1.05rem; font-weight: 560; color: var(--ink, #1a1612); }
 .fin-pills { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -9397,3 +9510,13 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 .section-marker-pop .smp-depth { width: 6rem; text-align: right; }
 .section-marker-pop p { margin: 0; color: var(--ink-soft); font-size: 0.72rem; }
 
+
+/* The ground-floor slab and foundation settings sit inside the level card, on the same scale. */
+.levels-details .level-slab-block { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.levels-details .level-build-up { font-size: 13px; }
+.levels-details .level-build-up .plan-context-field input { width: 96px; height: var(--levels-h); font-size: 13px; }
+.levels-details .level-build-up-note { margin: 0; font-size: 12px; }
+.levels-details .level-isolate { margin: 0; font-size: 13px; }
+.levels-details .level-isolate small { font-size: 12px; }
+.levels-details .level-foundation-type { margin: 0; }
+.levels-details .level-foundation-type select { max-width: none; width: 168px; height: var(--levels-h); font-size: 13px; }

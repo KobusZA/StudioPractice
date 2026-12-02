@@ -38,6 +38,15 @@ export const RIBBON = [
           { id: "sheet-list", label: "Sheet list", command: "sheet-list", contextOnly: true },
           { id: "underlay-toggle", label: "Hide", command: "underlay-toggle", contextOnly: true },
           { id: "underlay-off", label: "Remove…", command: "underlay-off", contextOnly: true },
+          // The selected sheet's own settings. They used to sit on its row in the sheet list.
+          { id: "sheet-opacity", label: "Opacity", command: "sheet-opacity", contextOnly: true },
+          { id: "sheet-floor", label: "Floor…", command: "sheet-floor", contextOnly: true },
+          { id: "sheet-use-as", label: "Use as…", command: "sheet-use-as", contextOnly: true },
+          { id: "sheet-zoom", label: "Zoom to", command: "sheet-zoom", contextOnly: true },
+          { id: "sheet-untrace", label: "Don't trace", command: "sheet-untrace", contextOnly: true },
+          { id: "sheet-move-all", label: "Move floor…", command: "sheet-move-all", contextOnly: true },
+          { id: "sheet-replace", label: "Replace file…", command: "sheet-replace", contextOnly: true },
+          { id: "sheet-revision", label: "New revision…", command: "sheet-revision", contextOnly: true },
         ],
       },
       {
@@ -327,6 +336,14 @@ export const HINTS = {
   "underlay-adjust": "Edit this sheet. Its scale, alignment and removal are on Modify | Sheet.",
   "underlay-toggle": "Hide the sheet without removing it.",
   "trace-view": "Switch between the sheet and the modelled walls. The sheet view keeps PDF openings visible.",
+  "sheet-opacity": "How strongly this sheet shows under the plan.",
+  "sheet-floor": "Move this sheet to another floor.",
+  "sheet-use-as": "Show this page beside the plan as an elevation, section or other page. It comes off the floor.",
+  "sheet-zoom": "Zoom the plan to this sheet.",
+  "sheet-untrace": "Take this sheet off the plan but keep it in the list under Not drawn.",
+  "sheet-replace": "Swap this sheet's PDF file for another. Other files stay.",
+  "sheet-revision": "Match a newer version of this sheet's PDF to its sheets and keep their placement.",
+  "sheet-move-all": "Move every sheet on this sheet's floor to another floor.",
   "underlay-off": "Remove the sheet, or the whole imported plan set, from the plan. Asks first, and can be undone for a few seconds.",
   walls: "Click to start a wall, click again to end. Chain continues from the last end; untick it to start each wall fresh. Offset shifts the wall off the line you click. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
   boundary: "Click to start a boundary wall or a fence, click again to end. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
@@ -504,8 +521,8 @@ export const CONTEXT_TABS = {
 export const SHEET_TAB = {
   label: "Sheet",
   groups: [
-    { label: "This sheet", items: ["calibrate", "underlay-off"] },
-    { label: "Plan set", items: ["sheet-list", "align-floors", "reference"] },
+    { label: "This sheet", items: ["calibrate", "sheet-opacity", "sheet-floor", "sheet-use-as", "sheet-zoom", "sheet-untrace", "underlay-off"] },
+    { label: "Plan set", items: ["sheet-list", "align-floors", "reference", "sheet-move-all", "sheet-replace", "sheet-revision"] },
   ],
 };
 

@@ -72,7 +72,7 @@ test("Modify | Sheet holds the sheet's commands, defined once in RIBBON", () => 
   assert.equal(tab.key, "sheet");
   assert.equal(tab.label, "Sheet");
   const ids = tab.groups.flatMap((g) => g.items.map((item) => item.id));
-  assert.deepEqual(ids, ["calibrate", "underlay-off", "sheet-list", "align-floors", "reference"]);
+  assert.deepEqual(ids, ["calibrate", "sheet-opacity", "sheet-floor", "sheet-use-as", "sheet-zoom", "sheet-untrace", "underlay-off", "sheet-list", "align-floors", "reference", "sheet-move-all", "sheet-replace", "sheet-revision"]);
   // Hide and Model / Sheet are view toggles on the plan strip, not here.
   assert.equal(ids.includes("underlay-toggle"), false);
   assert.equal(ids.includes("trace-view"), false);

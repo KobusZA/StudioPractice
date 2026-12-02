@@ -32,7 +32,7 @@
 import { complianceGaps, normalizePackUnits, GEOMETRY_LENGTH_KEYS } from "./schema.js";
 import { RULE_PACK, evaluateCompliance, groupFindingsByPart, summarizeFindings } from "./rules.js";
 import { deriveBuildingLine, hitPropertyLine, setBuildingLine, setPropertyLine, setSgReference } from "./site.js?v=20261015-property";
-import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261201-wall-ends";
+import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261202-sheet-tab2";
 import { closeOverflowMenus, decorateRibbon, fitRibbon } from "./ribbon-fit.js?v=20261201-wall-ends";
 import {
   visibleLevels as visibleLevelsFor,
@@ -173,7 +173,7 @@ import {
   snapReferencePixel,
 } from "./underlay.js?v=20261111-notes";
 import { alignablePages, applyCeilingHeights, setCeilingHeight, isPlanPage, mirrorLegacySource, pagesOfSource, sameSheetGeometry, setPageShown, shownPagesBeside } from "./sheet-set.js";
-import { createSheetUi } from "./sheet-ui.js?v=20261201-add-level";
+import { createSheetUi } from "./sheet-ui.js?v=20261202-sheet-tab2";
 import { SATELLITE_ATTRIBUTION, locateSuggestion, suggestAddresses } from "./satellite.js?v=20261015-geocode";
 import { pickedDimension, planDimensionLines } from "./dimensions.js?v=20260917-measure";
 import {
@@ -288,7 +288,7 @@ import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceF
 import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261116-align-dots";
 import { FLOOR_TYPE_GROUPS, alignFloorPoint, faceToPlan, floorBox, floorFaceOf, floorFrameFromHold, floorHoldCentered, floorPictureSvg, planToFace, resolveFloorFinishOpen, trackFloorHold } from "./floor-picture.js?v=20261108-floor-scale";
 import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationSku, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261201-wall-top";
-import { floorBuildUpStated, groundStorey, onGroundStorey, spotLevelLabel } from "./floor-levels.js?v=20261201-slab-datum";
+import { ceilingElevation, floorBuildUpStated, groundStorey, isCeilingSlab, onGroundStorey, spotLevelLabel, storeyOf } from "./floor-levels.js?v=20261201-slab-datum";
 import { migrateToSlabDatum } from "./slab-datum.js?v=20261201-slab-datum";
 import { findJoinTarget, resolveJoin, sideTowardTarget } from "./wall-join.js?v=20261022-corner-b";
 import {
@@ -357,7 +357,7 @@ import {
 import { exportDxf } from "./dxf.js?v=20261111-annot3";
 import { exportIfc } from "./ifc.js";
 import { boqRows, bomRows, familyHeadingAt, scheduleCode, scheduleLineKey, scheduleTotal, untypedFittingLines } from "./schedule.js?v=20261116-foundation-takeoff";
-import { captionBesideName, ensureOpeningMarks, markForNewOpening, markKind, markSide, remarkRetypedWindows, renameMark, shareWindowSize, sizedTypeName, splitWindowType, windowsOfMark } from "./marks.js";
+import { captionBesideName, ensureOpeningMarks, markForNewOpening, markKind, markSide, nextMark, remarkRetypedWindows, renameMark, shareWindowSize, sizedTypeName, splitWindowType, windowsNeedingSize, windowsOfMark } from "./marks.js";
 import { boqDownloadName, boqWorkbook } from "./boq-xlsx.js?v=20261111-boq-style";
 import { createMassingView, cycleStackedHits, lookFromClicks, EYE_HEIGHT_M, facesFromPayload, faceStyle, massingLayer, hatchPolygon, paintSpotLevels, rayPlanePoint, strokeFaceEdges, massViewStyle } from "./massing.js?v=20261201-section-levels";
 import {
@@ -789,6 +789,13 @@ const el = {
   ctxOMarkWrap: document.getElementById("v2-ctx-omark-wrap"),
   ctxOTypeNote: document.getElementById("v2-ctx-otype-note"),
   ctxOTypeSplit: document.getElementById("v2-ctx-otype-split"),
+  ctxOInstanceHead: document.getElementById("v2-ctx-oinstance-head"),
+  ctxODoorNote: document.getElementById("v2-ctx-odoor-note"),
+  ctxOTypeHead: document.getElementById("v2-ctx-otype-head"),
+  ctxOTypeChoice: document.getElementById("v2-ctx-otype-choice"),
+  ctxOTypeChoiceText: document.getElementById("v2-ctx-otype-choice-text"),
+  ctxOTypeChoiceAll: document.getElementById("v2-ctx-otype-choice-all"),
+  ctxOTypeChoiceOne: document.getElementById("v2-ctx-otype-choice-one"),
   ctxConvert: document.getElementById("v2-ctx-convert"),
   ctxRemove: document.getElementById("v2-ctx-remove"),
   ctxFloor: document.getElementById("v2-ctx-floor"),
@@ -3935,6 +3942,9 @@ let activeStationId = null;
 let levelsSmall = false;
 let levelsTab = "levels";
 let levelsEditing = null;
+/** The card field to put the cursor in after the next redraw ("name", ...). */
+let levelsFocus = null;
+let levelsCardKey = "";
 let sectionFind = "";
 try { levelsSmall = window.localStorage.getItem("v2-levels-size") === "small"; } catch { /* private mode */ }
 
@@ -4052,8 +4062,6 @@ function renderLevelsPanel() {
     return;
   }
   renderLevelRows(pane);
-  const input = pane.querySelector("[data-level-input]");
-  if (input) { input.focus(); input.select(); }
 }
 
 function renderLevelsMini(mini) {
@@ -4075,21 +4083,17 @@ function renderLevelRows(pane) {
   const allows = level && levelAllowsCeiling(level, store.doc?.levelsWithoutCeiling);
   const hasStation = houseStations.some((s) => s.levelId === activeLevel && s.kind === "ceiling");
   const onCeiling = houseStations[activeStationIndex()]?.kind === "ceiling";
+  // Rows are pickers and never change height: the selected level's settings
+  // are in the card under the list, so clicking through levels does not move
+  // the rows you are about to click.
   const rows = panelLevelRows().map((l) => {
     if (isReferenceLevel(l)) {
       return `<li class="is-ref"><div class="levels-row"><span></span><span class="levels-name">${escapeHtml(l.name || l.id)}</span><span class="levels-mm">${sectionMm(l.elevation, true)}</span><span></span></div></li>`;
     }
-    const editing = l.id === activeLevel;
+    const on = l.id === activeLevel;
     const d = levelDisplayName(l);
-    const name = editing && levelsEditing === "name"
-      ? `<input type="text" data-level-input="name" maxlength="40" value="${escapeHtml(d.name)}" aria-label="Level name" />`
-      : `<span class="levels-name" data-edit-field="name" title="${editing ? "Click to rename" : ""}">${escapeHtml(d.name)}</span>`;
-    const mm = editing && levelsEditing === "elev"
-      ? `<input type="text" class="levels-mm-in" data-level-input="elev" value="${Math.round(l.elevation * 1000)}" aria-label="Height from L0 in mm" />`
-      : `<span class="levels-mm" data-edit-field="elev" title="${editing ? "Click to change the height" : ""}">${sectionMm(l.elevation, true)}</span>`;
-    const show = `<label class="levels-show"><input type="checkbox" data-plan-level="${escapeHtml(l.id)}" ${editing || faded.has(l.id) ? "checked" : ""} ${editing ? "disabled" : ""} aria-label="Show ${escapeHtml(d.name)} faded" /></label>`;
-    const details = editing ? levelDetails(l, allows) : "";
-    return `<li class="${editing ? "is-editing" : ""}" data-level="${escapeHtml(l.id)}"><div class="levels-row"><span class="levels-code">${escapeHtml(d.code)}</span>${name}${mm}${show}</div>${details}</li>`;
+    const show = `<label class="levels-show"><input type="checkbox" data-plan-level="${escapeHtml(l.id)}" ${on || faded.has(l.id) ? "checked" : ""} ${on ? "disabled" : ""} aria-label="Show ${escapeHtml(d.name)} faded" /></label>`;
+    return `<li class="${on ? "is-editing" : ""}" data-level="${escapeHtml(l.id)}"><div class="levels-row" title="Double-click to rename"><span class="levels-code">${escapeHtml(d.code)}</span><span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${sectionMm(l.elevation, true)}</span>${show}</div></li>`;
   }).join("");
   const others = panelLevelRows().some((l) => !isReferenceLevel(l) && l.id !== activeLevel && faded.has(l.id));
   pane.innerHTML = `
@@ -4103,23 +4107,84 @@ function renderLevelRows(pane) {
       <button type="button" id="v2-add-level">Add level</button>
       <button type="button" class="levels-link" id="v2-only-level">${others ? "Only this level" : "Show the level below"}</button>
     </div>
+    ${level ? levelCard(level, allows, onCeiling) : ""}
     <details class="levels-overview"><summary>Overview</summary>${levelsOverview()}</details>`;
   parkSlabBlock(true);
+  if (levelsFocus) {
+    const field = pane.querySelector(`[data-level-field="${levelsFocus}"]`);
+    if (field && !field.disabled) { field.focus(); field.select(); }
+    levelsFocus = null;
+  }
 }
 
-/** Ceiling, screed or foundation settings, only for the level being edited. */
-function levelDetails(level, allows) {
-  if (levelIsFoundation(level)) return `<div class="levels-details" id="v2-level-slot"></div>`;
+function levelsField(label, key, value, { ph = "", disabled = false, extra = "" } = {}) {
+  return `<label class="levels-field">${label}<span class="levels-unit"><input type="text" inputmode="decimal" autocomplete="off" data-level-field="${key}" data-orig="${escapeHtml(value)}" value="${escapeHtml(value)}"${ph ? ` placeholder="${escapeHtml(ph)}"` : ""}${disabled ? ' disabled title="L0 is the datum"' : ""}${extra} /></span></label>`;
+}
+
+/** Ceiling slabs drawn on `levelId`'s storey. Each is a ceiling region with its own height. */
+function levelCeilings(levelId) {
+  if (!pack) return [];
+  const storey = storeyOf(pack.levels, levelId);
+  return (store.doc?.slabs || []).filter((slab) => isCeilingSlab(pack, slab) && storeyOf(pack.levels, effectiveLevel(slab, pack)) === storey);
+}
+
+function selectedCeilingId(slabs) {
+  const ref = store.selected.find((r) => r.kind === "slab" && slabs.some((s) => s.id === r.id));
+  return ref ? ref.id : null;
+}
+
+/** A ceiling slab's height above its storey's floor, mm. */
+function ceilingHeightMm(slab, level) {
+  return Math.round((ceilingElevation(pack, slab, effectiveLevel(slab, pack), store.doc) - level.elevation) * 1000);
+}
+
+/** The selected level's settings, under the list. Foundation, floor and ceiling plan each show their own. */
+function levelCard(level, allows, onCeiling) {
+  const d = levelDisplayName(level);
+  const head = `<p class="levels-eyebrow levels-card-head"><span>${escapeHtml(d.name)}${onCeiling ? " · ceiling" : ""}</span></p>`;
+  const nameF = `<label class="levels-field levels-wide">Name<input type="text" class="levels-text" maxlength="40" autocomplete="off" data-level-field="name" data-orig="${escapeHtml(d.name)}" value="${escapeHtml(d.name)}" /></label>`;
+  const datum = Math.abs(level.elevation) < 0.0005 && groundStorey(widgetLevels)?.id === level.id;
+  const elevF = levelsField("Height from L0", "elev", sectionMm(level.elevation), { disabled: datum });
+  if (levelIsFoundation(level)) {
+    return `<div class="levels-details">${head}${nameF}${elevF}<div id="v2-level-slot"></div></div>`;
+  }
   const ceil = Number.isFinite(level.floorToCeiling) ? sectionMm(level.floorToCeiling) : "";
-  const height = allows
-    ? `<label class="levels-field">Ceiling height<span class="levels-unit"><input type="text" data-ceiling value="${ceil}" /></span></label>`
-    : "";
+  const ceilF = allows ? levelsField("Default ceiling height", "ceil", ceil) : "";
+  if (onCeiling) {
+    const slabs = levelCeilings(level.id);
+    const selId = selectedCeilingId(slabs);
+    const items = slabs.map((slab, i) => {
+      const own = floorOffsetMm(slab) !== 0;
+      return `<li><button type="button" class="levels-ceiling${slab.id === selId ? " is-sel" : ""}" data-ceiling-slab="${escapeHtml(slab.id)}"><span class="levels-sw${own ? " own" : ""}"></span><span class="levels-cname">Ceiling ${i + 1}</span><span class="levels-ch">${sectionMm(ceilingHeightMm(slab, level) / 1000)}${own ? "" : " · default"}</span></button></li>`;
+    }).join("");
+    const sel = slabs.find((s) => s.id === selId);
+    const own = sel && floorOffsetMm(sel) !== 0;
+    return `<div class="levels-details">${head}${ceilF}
+      <p class="levels-eyebrow levels-sub"><span>Ceilings on this level</span></p>
+      ${slabs.length ? `<ul class="levels-ceilings">${items}</ul>` : `<p class="levels-note">No ceilings drawn on this level yet.</p>`}
+      ${sel ? levelsField("Height above level", "cheight", sectionMm(ceilingHeightMm(sel, level) / 1000), { extra: ` data-slab="${escapeHtml(sel.id)}"` }) : ""}
+      ${own ? `<button type="button" class="levels-link levels-start" data-ceiling-default="${escapeHtml(sel.id)}">Use level default</button>` : ""}
+    </div>`;
+  }
   const slot = groundStorey(widgetLevels)?.id === level.id ? `<div id="v2-level-slot"></div>` : "";
-  return `<div class="levels-details">
+  return `<div class="levels-details">${head}${nameF}${elevF}
     <label class="levels-check"><input type="checkbox" data-has-ceiling ${allows ? "checked" : ""} /> This level has a ceiling</label>
-    ${height}${slot}
+    ${ceilF}${slot}
     ${allows && !Number.isFinite(level.floorToCeiling) ? `<p class="levels-note">Type a ceiling height to open the ceiling plan.</p>` : ""}
   </div>`;
+}
+
+/** Redraw the card when the ceilings on the plan, or which one is selected, change. */
+function syncLevelsCard() {
+  const widget = el.levelWidget;
+  if (!widget || widget.hidden || levelsSmall || levelsTab !== "levels" || !pack) return;
+  const onCeiling = houseStations[activeStationIndex()]?.kind === "ceiling";
+  const slabs = onCeiling ? levelCeilings(activeLevel) : [];
+  const key = onCeiling ? `${activeLevel}|${selectedCeilingId(slabs)}|${slabs.map((s) => `${s.id}:${floorOffsetMm(s)}`).join(",")}` : "";
+  if (key === levelsCardKey) return;
+  if (widget.contains(document.activeElement) && document.activeElement.matches?.("input, select")) return;
+  levelsCardKey = key;
+  renderLevelsPanel();
 }
 
 function parkSlabBlock(intoRow) {
@@ -4156,12 +4221,12 @@ function renderSectionsPane(pane, sections) {
   const q = sectionFind.trim().toLowerCase();
   const list = [...sections].reverse().filter((s) => !q || s.name.toLowerCase().includes(q) || String(s.number ?? "") === q);
   const rows = list.length
-    ? list.map((s) => `<li><span class="levels-head-no">${escapeHtml(sectionHeadLabel(s) || "–")}</span><span class="levels-sname">${escapeHtml(s.name)}</span><button type="button" data-open-section="${escapeHtml(s.id)}">Open</button></li>`).join("")
+    ? list.map((s) => `<li><span class="levels-head-no">${escapeHtml(sectionHeadLabel(s) || "–")}</span><span class="levels-sname">${escapeHtml(s.name)}</span><button type="button" class="levels-quiet" data-open-section="${escapeHtml(s.id)}">Open</button></li>`).join("")
     : `<li class="levels-empty">${q ? `No section matches “${escapeHtml(sectionFind)}”.` : "No sections yet. New section draws one on the plan."}</li>`;
   pane.innerHTML = `
     ${sections.length > 6 ? `<input type="search" class="levels-find" id="v2-section-find" placeholder="Find a section by name or number" value="${escapeHtml(sectionFind)}" />` : ""}
     <ul class="levels-sections">${rows}</ul>
-    <div class="levels-actions"><button type="button" id="v2-new-section">New section</button><button type="button" id="v2-sections-window">Sections window</button></div>
+    <div class="levels-actions"><button type="button" id="v2-new-section">New section</button><button type="button" class="levels-link" id="v2-sections-window">Sections window</button></div>
     <p class="levels-note">Newest first. Numbers are kept after a delete. Double-click a numbered head on the plan to open it.</p>`;
 }
 
@@ -4517,15 +4582,18 @@ function onLevelsClick(e) {
     if (idx >= 0) selectStationIndex(idx);
     return;
   }
-  if (t.closest("input, select, label, details, .levels-details")) return;
-  const field = t.closest("[data-edit-field]");
-  const row = t.closest("[data-level]");
-  if (!row) return;
-  if (row.dataset.level === activeLevel && field) {
-    levelsEditing = field.dataset.editField;
+  const ceilingBtn = t.closest("[data-ceiling-slab]");
+  if (ceilingBtn) {
+    store.setSelection([{ kind: "slab", id: ceilingBtn.dataset.ceilingSlab }], { kind: "slab", id: ceilingBtn.dataset.ceilingSlab });
+    render();
     renderLevelsPanel();
     return;
   }
+  const useDefault = t.closest("[data-ceiling-default]");
+  if (useDefault) { clearCeilingOffset(useDefault.dataset.ceilingDefault); return; }
+  if (t.closest("input, select, label, details, .levels-details")) return;
+  const row = t.closest("[data-level]");
+  if (!row) return;
   if (row.dataset.level !== activeLevel) {
     levelsEditing = null;
     const idx = houseStations.findIndex((s) => s.levelId === row.dataset.level && s.kind !== "ceiling");
@@ -4555,7 +4623,6 @@ function onLevelsChange(e) {
     render();
     return;
   }
-  if (e.target.hasAttribute?.("data-ceiling")) commitCeilingHeight(e.target.value);
 }
 
 function onLevelsInput(e) {
@@ -4568,30 +4635,71 @@ function onLevelsInput(e) {
 }
 
 function onLevelsKey(e) {
-  const input = e.target.closest?.("[data-level-input]");
+  const input = e.target.closest?.("[data-level-field]");
   if (!input) return;
+  e.stopPropagation();
   if (e.key === "Enter") {
-    const station = houseStations.find((s) => s.levelId === activeLevel && s.kind !== "ceiling") || houseStations[activeStationIndex()];
-    levelsEditing = null;
-    if (input.dataset.levelInput === "name") commitStationName(station, input.value);
-    else commitStationEdit(station, input.value);
+    input.blur();
   } else if (e.key === "Escape") {
-    levelsEditing = null;
-    renderLevelsPanel();
+    input.value = input.dataset.orig;
+    input.blur();
   }
 }
 
-function commitCeilingHeight(text) {
+/** Save one card field. Takes the level and slab by id, because it can run after the selection has moved on. */
+function commitLevelField(key, text, levelId, slabId) {
+  const station = houseStations.find((s) => s.levelId === levelId && s.kind !== "ceiling");
+  if (key === "name" && station) commitStationName(station, text);
+  else if (key === "elev" && station) commitStationEdit(station, text);
+  else if (key === "ceil") commitCeilingHeight(text, levelId);
+  else if (key === "cheight") commitCeilingSlabHeight(text, slabId, levelId);
+}
+
+function commitCeilingSlabHeight(text, slabId, levelId) {
+  const slab = (store.doc?.slabs || []).find((x) => x.id === slabId);
+  const level = widgetLevels.find((l) => l.id === levelId);
+  if (!slab || !level) return;
+  const mm = parseLevelMm(text);
+  if (mm === null) {
+    setStatusMessage("Enter the ceiling height in millimetres, e.g. 3200.", "warn");
+  } else if (!(mm > 0) || mm >= 20000) {
+    setStatusMessage("A ceiling height has to be more than 0 and under 20 000 mm.", "warn");
+  } else {
+    const base = ceilingHeightMm(slab, level) - floorOffsetMm(slab);
+    const offset = Math.round(mm - base);
+    if (offset !== floorOffsetMm(slab)) {
+      store.pushUndo(`Set the ceiling height to ${Math.round(mm)} mm`);
+      if (offset === 0) delete slab.offset;
+      else slab.offset = offset;
+      store.persist();
+      setStatusMessage(`Ceiling height ${Math.round(mm)} mm.`, "ok");
+    }
+  }
+  render();
+  renderLevelsPanel();
+}
+
+function clearCeilingOffset(slabId) {
+  const slab = (store.doc?.slabs || []).find((x) => x.id === slabId);
+  if (!slab || floorOffsetMm(slab) === 0) return;
+  store.pushUndo("Put the ceiling back on the level's ceiling height");
+  delete slab.offset;
+  store.persist();
+  render();
+  renderLevelsPanel();
+}
+
+function commitCeilingHeight(text, levelId = activeLevel) {
   const mm = parseLevelMm(text);
   if (mm === null) {
     setStatusMessage("Enter the ceiling height in millimetres, e.g. 2902.", "warn");
   } else if (!(mm > 0) || mm >= 20000) {
     setStatusMessage("A ceiling height has to be more than 0 and under 20 000 mm.", "warn");
   } else {
-    const level = widgetLevels.find((l) => l.id === activeLevel);
+    const level = widgetLevels.find((l) => l.id === levelId);
     if (level && Math.abs((level.floorToCeiling || 0) * 1000 - mm) < 0.5) return;
     store.pushUndo(`Set the ceiling height to ${Math.round(mm)} mm`);
-    store.doc.ceilingHeights = { ...(store.doc.ceilingHeights || {}), [activeLevel]: mm / 1000 };
+    store.doc.ceilingHeights = { ...(store.doc.ceilingHeights || {}), [levelId]: mm / 1000 };
     store.persist();
     setStatusMessage(`Ceiling height ${Math.round(mm)} mm.`, "ok");
   }
@@ -4609,14 +4717,33 @@ function wireLevelWidget() {
   widget.addEventListener("input", onLevelsInput);
   widget.addEventListener("keydown", onLevelsKey);
   widget.addEventListener("focusout", (e) => {
-    if (e.target.closest?.("[data-level-input]") && levelsEditing) {
-      window.setTimeout(() => {
-        if (!widget.contains(document.activeElement)) {
-          levelsEditing = null;
-          renderLevelsPanel();
-        }
-      }, 0);
+    const input = e.target.closest?.("[data-level-field]");
+    // A redraw that removes the focused field is not the user leaving it.
+    if (!input || input.disabled || !input.isConnected) return;
+    if (input.value === input.dataset.orig) return;
+    const key = input.dataset.levelField;
+    const text = input.value;
+    const levelId = activeLevel;
+    const slabId = input.dataset.slab || null;
+    const next = e.relatedTarget?.dataset?.levelField || null;
+    if (next) {
+      levelsFocus = next;
+      commitLevelField(key, text, levelId, slabId);
+    } else {
+      // Wait a moment, so a click on a row or a button that took the focus is
+      // not lost to the redraw a save causes.
+      window.setTimeout(() => commitLevelField(key, text, levelId, slabId), 150);
     }
+  });
+  widget.addEventListener("dblclick", (e) => {
+    if (e.target.closest("input, select, button, label")) return;
+    const row = e.target.closest("[data-level]");
+    if (!row) return;
+    const idx = houseStations.findIndex((s) => s.levelId === row.dataset.level && s.kind !== "ceiling");
+    if (idx < 0) return;
+    levelsFocus = "name";
+    if (houseStations[activeStationIndex()]?.id === houseStations[idx].id) renderLevelsPanel();
+    else selectStationIndex(idx);
   });
   return;
   if (!el.levelHouse) return;
@@ -5664,6 +5791,7 @@ function sharedSelectionStatus() {
 }
 
 function render() {
+  noteUnansweredWindowSize();
   if (floorHold?.armed && (floorHold.pending || floorHold.fitCam)) applyFloorFrame();
   releaseFinishEditForOpening();
   if (tool !== "select" || !propertyRing()) propertySelected = false;
@@ -5683,6 +5811,7 @@ function render() {
   syncFloorBuildUp();
   syncFoundationWallsSwitch();
   syncFoundationTypeSwitch();
+  syncLevelsCard();
   restoreSatelliteBitmap();
   restoreStoredUnderlay();
   syncAttachPanel();
@@ -14000,6 +14129,9 @@ function runCommand(name) {
     case "remove-floor": removeFloor(); return;
     case "insert-level": openLevelInsert(); return;
     case "underlay-off": removeUnderlay(); return;
+    case "sheet-opacity": case "sheet-floor": case "sheet-use-as": case "sheet-zoom": case "sheet-untrace": case "sheet-move-all": case "sheet-replace": case "sheet-revision":
+      sheetUi.sheetAction(name);
+      return;
     case "property-line": startPropertyLineDraw(); return;
     case "sg-coords": startSgPick(); return;
     case "building-line": runAutoBuildingLine(); return;
@@ -24877,6 +25009,7 @@ function wireKeyboard() {
     // face, blurring the field is the whole press.
     if (typing && ev.key === "Escape") {
       activeEl().blur();
+      if (cancelPendingWindowSize()) return;
       if ((elevationOpen && selectedElevationFace()) || floorHostNow()) return;
     } else if (typing) return;
 
@@ -24896,6 +25029,7 @@ function wireKeyboard() {
     if (floorGapKey(ev)) return;
 
     if (ev.key === "Escape") {
+      if (cancelPendingWindowSize()) return;
       if (accountIsOpen()) {
         setAccountOpen(false);
         return;
@@ -26717,9 +26851,13 @@ function setOpeningSize(field, raw, { allowZero = false } = {}) {
   const arch = isArchHead(sku);
   if (field === "rise" && !arch) { render(); return; }
   const clearedRise = field === "rise" && (value === null || value >= (openingSize(pack, opening).width / 2) - 0.0005);
-  store.pushUndo(clearedRise
-    ? `Set the rise of ${historyThing(store.primary)} to a semicircle`
-    : `Set the ${field} of ${historyThing(store.primary)} to ${String(raw).trim()} mm`);
+  const sameOffer = pendingWindowSize?.id === opening.id
+    && store.undoStack.at(-1)?.windowSizeOffer === opening.id;
+  if (!sameOffer) {
+    store.pushUndo(clearedRise
+      ? `Set the rise of ${historyThing(store.primary)} to a semicircle`
+      : `Set the ${field} of ${historyThing(store.primary)} to ${String(raw).trim()} mm`);
+  }
   if (field === "rise") {
     opening.rise = clearedRise ? null : value;
   } else {
@@ -26735,30 +26873,146 @@ function setOpeningSize(field, raw, { allowZero = false } = {}) {
       opening.height = Number.isFinite(typeH) && Math.abs(typeH - fitted.height) < 0.0005 ? null : fitted.height;
     }
   }
-  if (field === "width" || field === "height") {
-    const others = shareWindowSize(store.doc, pack, opening.id);
-    if (others) setStatusMessage(`Resized type ${opening.mark}: ${others + 1} windows now ${field === "width" ? "this width" : "this height"}.`, "ok");
+  if (offerSharedWindowSize(opening)) {
+    store.persist();
+    setStatusMessage(`Size changed on this ${opening.mark} window. Choose whether the other windows follow.`, "ok");
+    render();
+    return;
   }
   store.persist();
   render();
 }
 
-/** Mark field, and for a window the type it belongs to. */
+// A window size edit that has not yet been copied to its type, or split off.
+// The undo entry it belongs to is tagged windowSizeOffer. Leaving the window
+// without answering keeps the edit on this window and gives it a new mark.
+let pendingWindowSize = null;
+let settlingWindowSize = false;
+
+const pushUndoDirect = store.pushUndo.bind(store);
+store.pushUndo = (label, opts) => {
+  if (pendingWindowSize && !settlingWindowSize) settlePendingWindowSize("split", { rerender: false });
+  return pushUndoDirect(label, opts);
+};
+
+/** Show the type-or-this-window choice when a window's size has left its type. */
+function offerSharedWindowSize(opening) {
+  if (!opening) return false;
+  const peers = windowsNeedingSize(store.doc, pack, opening.id);
+  if (!peers.length) {
+    if (pendingWindowSize?.id === opening.id) pendingWindowSize = null;
+    return false;
+  }
+  const entry = store.undoStack.at(-1);
+  if (entry && !entry.pending) entry.windowSizeOffer = opening.id;
+  pendingWindowSize = {
+    id: opening.id,
+    mark: opening.mark,
+    count: peers.length + 1,
+    next: nextMark(store.doc, pack, "window"),
+  };
+  return true;
+}
+
+function retitleWindowSizeOffer(pending, label) {
+  const entry = store.undoStack.at(-1);
+  if (entry?.windowSizeOffer === pending.id) entry.label = label;
+}
+
+/**
+ * Finish an unanswered window size. "all" copies it onto the type.
+ * "split" keeps it on this window under the next mark.
+ */
+function settlePendingWindowSize(mode, { rerender = true } = {}) {
+  if (!pendingWindowSize || settlingWindowSize) return false;
+  settlingWindowSize = true;
+  const pending = pendingWindowSize;
+  pendingWindowSize = null;
+  try {
+    const opening = (store.doc.openings || []).find((o) => o.id === pending.id);
+    if (opening && mode === "all") {
+      const changed = shareWindowSize(store.doc, pack, opening.id);
+      retitleWindowSizeOffer(pending, `Resized type ${opening.mark}: ${changed + 1} windows`);
+      store.persist();
+      setStatusMessage(`Resized type ${opening.mark}: ${changed + 1} windows now this size.`, "ok");
+    } else if (opening) {
+      const before = opening.mark;
+      const mark = splitWindowType(store.doc, pack, opening);
+      retitleWindowSizeOffer(pending, `Made this window type ${mark}`);
+      store.persist();
+      setStatusMessage(`This window is now type ${mark}. ${before} is unchanged.`, "ok");
+    }
+  } finally {
+    settlingWindowSize = false;
+  }
+  if (rerender) render();
+  return true;
+}
+
+/** Escape, or a blur that should drop the size edit. True when an offer was open. */
+function cancelPendingWindowSize() {
+  if (!pendingWindowSize) return false;
+  const pending = pendingWindowSize;
+  const entry = store.undoStack.at(-1);
+  if (entry?.windowSizeOffer === pending.id) {
+    pendingWindowSize = null;
+    store.dropUndo({ restore: true });
+    store.persist();
+    setStatusMessage("Size left as it was.", "ok");
+    render();
+    return true;
+  }
+  return settlePendingWindowSize("split");
+}
+
+/** Clicking away from the window keeps its new size and gives it a new mark. */
+function noteUnansweredWindowSize() {
+  if (!pendingWindowSize || settlingWindowSize) return;
+  const opening = soleOf("opening");
+  if (opening && opening.id === pendingWindowSize.id) return;
+  settlePendingWindowSize("split", { rerender: false });
+}
+
+/** Mark field, and for a window the type its width and height belong to. */
 function syncOpeningMarkFields(opening) {
   const kind = opening ? markKind(pack, opening) : null;
   setHidden(el.ctxOMarkWrap, !kind);
+  setHidden(el.ctxOInstanceHead, !kind);
+  setHidden(el.ctxODoorNote, kind !== "door");
+  if (el.ctxOInstanceHead && kind) el.ctxOInstanceHead.textContent = kind === "door" ? "This door" : "This window";
   setHidden(el.ctxOTypeNote, kind !== "window");
-  if (!kind) return;
+  const choosing = Boolean(pendingWindowSize && opening && pendingWindowSize.id === opening.id);
+  setHidden(el.ctxOTypeChoice, !choosing);
+  if (!kind) {
+    setHidden(el.ctxOTypeHead, true);
+    return;
+  }
   if (el.ctxOMark && activeEl() !== el.ctxOMark) el.ctxOMark.value = opening.mark || "";
-  if (kind !== "window") return;
+  if (kind !== "window") {
+    setHidden(el.ctxOTypeHead, true);
+    return;
+  }
   const count = windowsOfMark(store.doc, pack, opening.mark).length;
+  setHidden(el.ctxOTypeHead, false);
+  if (el.ctxOTypeHead) {
+    el.ctxOTypeHead.textContent = count > 1
+      ? `Type ${opening.mark} · ${count} windows`
+      : `Type ${opening.mark}`;
+  }
   const text = el.ctxOTypeNote?.querySelector("span");
   if (text) {
     text.textContent = count > 1
-      ? `Size changes apply to all ${count} ${opening.mark} windows.`
+      ? "Width and height belong to this type. Sill belongs to this window."
       : `Only window of type ${opening.mark}.`;
   }
-  setHidden(el.ctxOTypeSplit, count < 2);
+  setHidden(el.ctxOTypeSplit, count < 2 || choosing);
+  if (choosing) {
+    if (el.ctxOTypeChoiceText) {
+      el.ctxOTypeChoiceText.textContent = `Width and height belong to type ${pendingWindowSize.mark}, used by ${pendingWindowSize.count} windows.`;
+    }
+    if (el.ctxOTypeChoiceAll) el.ctxOTypeChoiceAll.textContent = `Resize all ${pendingWindowSize.count} ${pendingWindowSize.mark}`;
+    if (el.ctxOTypeChoiceOne) el.ctxOTypeChoiceOne.textContent = `Make this window ${pendingWindowSize.next}`;
+  }
 }
 
 el.ctxOMark?.addEventListener("change", (e) => {
@@ -26788,9 +27042,21 @@ el.ctxOMark?.addEventListener("keydown", (ev) => {
   el.ctxOMark.blur();
 });
 
+el.ctxOTypeChoiceAll?.addEventListener("click", () => {
+  if (pendingWindowSize) settlePendingWindowSize("all");
+});
+
+el.ctxOTypeChoiceOne?.addEventListener("click", () => {
+  if (pendingWindowSize) settlePendingWindowSize("split");
+});
+
 el.ctxOTypeSplit?.addEventListener("click", () => {
   const opening = soleOf("opening");
   if (!opening || markKind(pack, opening) !== "window") return;
+  if (pendingWindowSize?.id === opening.id) {
+    settlePendingWindowSize("split");
+    return;
+  }
   const before = opening.mark;
   store.pushUndo(`Split ${historyThing(store.primary)} off type ${before}`);
   const mark = splitWindowType(store.doc, pack, opening);
@@ -27718,7 +27984,7 @@ function applyElevationDrag(doc, face, d) {
   if (d.part === "wall-top") return applyWallTopEdit(doc, pack, face, edit.height, wallsCache);
   if (d.band) applyBandEdit(doc, pack, face, d.id, edit, wallsCache);
   else if (d.joinery) applyJoineryFaceEdit(doc, pack, face, d.id, edit, wallsCache);
-  else if (applyOpeningEdit(doc, pack, face, d.id, edit, wallsCache)) shareWindowSize(doc, pack, d.id);
+  else applyOpeningEdit(doc, pack, face, d.id, edit, wallsCache);
   return null;
 }
 
@@ -29771,7 +30037,9 @@ function commitTypedGap() {
   elevationDrag = null;
   elevHeld = holdFromDrag(d);
   if (elevHeld && next.points) elevHeld.points = next.points.map((p) => ({ s: p.s, z: p.z }));
-  finishCommit(() => {
+  const sameOffer = pendingWindowSize?.id === d.id
+    && store.undoStack.at(-1)?.windowSizeOffer === d.id;
+  const applyGap = () => {
     if (next.points) {
       const rect = !d.originOutline && !d.inserted && axisAlignedOutline(next.points);
       const bandId = d.bandId || d.id;
@@ -29796,12 +30064,25 @@ function commitTypedGap() {
     if (Math.abs(next.sill - target.sill) > 1e-9) edit.sill = next.sill;
     if (Math.abs(next.height - target.height) > 1e-9) edit.height = next.height;
     if (edit.left != null || edit.width != null || edit.sill != null || edit.height != null) {
-      if (applyOpeningEdit(store.doc, pack, face, d.id, edit, wallsCache)) shareWindowSize(store.doc, pack, d.id);
+      const sized = applyOpeningEdit(store.doc, pack, face, d.id, edit, wallsCache)
+        ? (store.doc.openings || []).find((o) => o.id === d.id)
+        : null;
+      if (sized) offerSharedWindowSize(sized);
     }
-  });
+  };
+  if (sameOffer) {
+    applyGap();
+    store.persist();
+    finishKey = "";
+    render();
+  } else {
+    finishCommit(applyGap);
+  }
   const model = elevationModel(store.doc, pack, face, wallsCache);
   if (model && elevHeld) noteGapAxis(elevHeld, model);
-  setStatusMessage(`Gap set to ${Math.round(mm)} mm.`, "ok");
+  setStatusMessage(pendingWindowSize
+    ? `Size changed on this ${pendingWindowSize.mark} window. Choose whether the other windows follow.`
+    : `Gap set to ${Math.round(mm)} mm.`, "ok");
 }
 
 /** Digits, Backspace, Enter, Escape and the arrows, while a corner or edge is held or dragged. */
@@ -30611,9 +30892,16 @@ function endElevationDrag(commit) {
     return;
   }
   if (commit && d.moved) {
-    // One drag is one undo step.
-    store.pushUndo(historyDid("Set the height of"));
+    // One drag is one undo step. A second drag of the same window, while the
+    // type choice is still open, keeps that step and just updates the size.
+    const sameOffer = pendingWindowSize?.id === d.id
+      && store.undoStack.at(-1)?.windowSizeOffer === d.id;
+    if (!sameOffer) store.pushUndo(historyDid("Set the height of"));
     const applied = applyElevationDrag(store.doc, d.face, d);
+    const sized = (store.doc.openings || []).find((o) => o.id === d.id);
+    if (sized && offerSharedWindowSize(sized)) {
+      setStatusMessage(`Size changed on this ${sized.mark} window. Choose whether the other windows follow.`, "ok");
+    }
     if (d.part === "wall-top" && applied?.wallId && applied.wallId !== d.face.wallId) {
       elevationFace = { ...d.face, wallId: applied.wallId };
       if (store.primary?.kind === "segment") store.selectOne({ kind: "segment", id: applied.wallId });
@@ -33268,7 +33556,10 @@ function restoreFold(node) {
 }
 
 function faceOpeningFieldNodes() {
-  return [el.ctxOMarkWrap, el.ctxSillWrap, el.ctxOWidthWrap, el.ctxOHeightWrap, el.ctxORiseWrap, el.ctxOSizeNote, el.ctxOTypeNote].filter(Boolean);
+  return [
+    el.ctxOInstanceHead, el.ctxODoorNote, el.ctxOMarkWrap, el.ctxSillWrap, el.ctxORiseWrap,
+    el.ctxOTypeHead, el.ctxOWidthWrap, el.ctxOHeightWrap, el.ctxOSizeNote, el.ctxOTypeNote, el.ctxOTypeChoice,
+  ].filter(Boolean);
 }
 
 function faceWallFieldNodes() {
@@ -33671,6 +33962,10 @@ function syncPlanContext() {
     setHidden(el.ctxOSizeNote, true);
     setHidden(el.ctxOMarkWrap, true);
     setHidden(el.ctxOTypeNote, true);
+    setHidden(el.ctxOInstanceHead, true);
+    setHidden(el.ctxODoorNote, true);
+    setHidden(el.ctxOTypeHead, true);
+    setHidden(el.ctxOTypeChoice, true);
     setHidden(el.ctxConvert, true);
     setHidden(el.ctxRemove, true);
     setHidden(el.ctxAttachWrap, true);

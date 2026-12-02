@@ -14,6 +14,8 @@
       --pick: #efe3d1;
       --accent: #b2451e;
       --ghost: #c9bcaa;
+      /* One scale for the whole panel: 13px text, 28px controls, 6px corners. */
+      --h: 28px;
     }
     body { margin: 0; padding: 24px; background: #efe8dc; font: 14px/1.5 "Source Sans 3", "Segoe UI", system-ui, sans-serif; color: var(--ink); }
     .page { max-width: 1060px; margin: 0 auto; }
@@ -38,24 +40,26 @@
     .panel { background: var(--paper); border-right: 1px solid var(--line); padding: 12px 12px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .app.is-small .panel { padding: 10px 6px; gap: 10px; }
 
-    button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+    button { font: inherit; line-height: 1; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; min-height: var(--h); padding: 0 10px; cursor: pointer; }
+    .quiet { border-color: transparent; background: transparent; color: var(--soft); }
+    .quiet:hover { color: var(--ink); border-color: var(--line); }
     button:hover { border-color: var(--soft); }
     button:disabled { opacity: 0.4; cursor: default; }
-    .link { border: 0; background: transparent; color: var(--accent); padding: 4px 2px; text-decoration: underline; text-underline-offset: 2px; }
+    .link { border: 0; background: transparent; color: var(--accent); padding: 0 4px; text-decoration: underline; text-underline-offset: 2px; }
 
     .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .head h2 { margin: 0; font: 500 18px/1.2 Fraunces, Georgia, serif; }
-    .size { padding: 0 7px; line-height: 22px; font-size: 13px; }
+    .size { width: var(--h); padding: 0; }
     .app.is-small .head { flex-direction: column; }
     .app.is-small .head h2 { font-size: 13px; }
 
     .tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
-    .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 6px 4px; color: var(--soft); }
+    .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 0 4px; min-height: 32px; color: var(--soft); }
     .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
     .count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--pick); font-size: 11px; font-weight: 600; color: var(--ink); }
 
     .seg { display: grid; grid-template-columns: 1fr 1fr; }
-    .seg button { border-radius: 0; padding: 4px 6px; }
+    .seg button { border-radius: 0; padding: 0 6px; }
     .seg button:first-child { border-radius: 6px 0 0 6px; }
     .seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
     .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -65,39 +69,58 @@
 
     .levels > li { border-radius: 6px; }
     .levels > li.is-editing { background: var(--pick); }
-    .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 64px 24px; gap: 4px; align-items: center; padding: 4px 4px 4px 6px; cursor: pointer; }
+    .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 64px 24px; gap: 4px; align-items: center; min-height: var(--h); padding: 0 4px 0 6px; cursor: pointer; }
     .code { color: var(--soft); font-variant-numeric: tabular-nums; }
-    .name, .mm { border: 1px solid transparent; border-radius: 4px; padding: 1px 3px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .name, .mm { border: 1px solid transparent; border-radius: 4px; padding: 0 3px; line-height: 22px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mm { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
     .is-editing .name { font-weight: 600; }
-    .is-editing .name:hover, .is-editing .mm:hover { border-color: var(--line); background: var(--paper); cursor: text; }
-    .row input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; padding: 1px 3px; border: 1px solid var(--accent); border-radius: 4px; background: #fff; }
+    .row input[type="text"] { width: 100%; height: 24px; box-sizing: border-box; font: inherit; padding: 0 3px; border: 1px solid var(--accent); border-radius: 4px; background: #fff; }
     .row input.mm-in { text-align: right; }
     .show { display: grid; place-items: center; }
     .show input { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); }
     .ref .row { cursor: default; }
     .ref .name { font-style: italic; color: var(--soft); }
 
-    .details { display: grid; gap: 6px; padding: 2px 8px 8px 32px; }
-    .field { display: grid; grid-template-columns: minmax(0, 1fr) 84px; align-items: center; gap: 6px; }
+    .details { display: grid; gap: 8px; padding: 10px; background: var(--pick); border-radius: 6px; }
+    .details .eyebrow { margin: 0; }
+    .details .eyebrow.sub { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .details .msg { margin: 0; }
+    .field.wide { grid-template-columns: minmax(0, 1fr) 168px; }
+    .txt { width: 100%; box-sizing: border-box; height: var(--h); font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: var(--paper); }
+    .unit input:disabled { background: transparent; color: var(--soft); border-color: transparent; }
+    .regions { display: grid; gap: 2px; }
+    .reg { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; border-color: transparent; background: transparent; padding: 0 6px; }
+    .reg:hover { border-color: var(--line); }
+    .reg.is-sel { background: var(--paper); border-color: var(--line); }
+    .reg .sw { width: 10px; height: 10px; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 2px; }
+    .reg .sw.custom { background: var(--accent); opacity: 0.55; }
+    .reg .rname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .reg .rh { color: var(--soft); font-variant-numeric: tabular-nums; font-size: 12px; }
+    .region { fill: var(--accent); fill-opacity: 0.07; stroke: var(--accent); stroke-opacity: 0; stroke-width: 2; cursor: pointer; }
+    .region.is-custom { fill-opacity: 0.2; }
+    .region:hover { stroke-opacity: 0.4; }
+    .region.is-sel { stroke-opacity: 1; }
+    .region-lbl { fill: var(--ink); font-size: 9px; text-anchor: middle; pointer-events: none; }
+    .region-lbl.h { fill: var(--accent); font-weight: 600; }
+    .field { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 6px; }
     .unit { position: relative; }
-    .unit input { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 2px 28px 2px 6px; text-align: right; background: var(--paper); font-variant-numeric: tabular-nums; }
-    .unit::after { content: "mm"; position: absolute; right: 7px; top: 3px; color: var(--soft); font-size: 12px; }
+    .unit input { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--line); border-radius: 6px; height: var(--h); padding: 0 28px 0 6px; text-align: right; background: var(--paper); font-variant-numeric: tabular-nums; }
+    .unit::after { content: "mm"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); color: var(--soft); font-size: 12px; }
     .check { display: flex; gap: 6px; align-items: center; }
     .check input { margin: 0; accent-color: var(--ink); }
     .note { margin: 0; font-size: 12px; color: var(--soft); }
-    .field select { font: inherit; width: 100%; }
+    .field select { font: inherit; width: 100%; height: var(--h); border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
     .msg { margin: 4px 0 0; font-size: 12px; color: var(--accent); min-height: 1em; }
 
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-    .find { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: #fff; }
+    .find { width: 100%; box-sizing: border-box; height: var(--h); font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: #fff; }
     .sections { max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
-    .sections li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+    .sections li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 2px 4px 2px 8px; border-bottom: 1px solid var(--line); }
     .sections li:last-child { border-bottom: 0; }
     .head-no { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 11px; font-weight: 600; }
     .sections .sname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sections .open { padding: 1px 8px; }
+    .sections .open { padding: 0 8px; }
     .empty { padding: 10px; color: var(--soft); text-align: center; }
 
     details.overview summary { cursor: pointer; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
@@ -108,13 +131,13 @@
     .house-text { fill: var(--soft); font-size: 9px; }
 
     /* Small: a quarter of the width. Level codes, the plan switch, and a way to sections. */
-    .mini-levels li button { width: 100%; display: grid; gap: 0; padding: 4px 2px; border: 0; background: transparent; border-radius: 6px; text-align: center; }
+    .mini-levels li button { width: 100%; display: grid; gap: 0; padding: 4px 2px; border: 0; background: transparent; border-radius: 6px; text-align: center; min-height: 0; }
     .mini-levels li button.is-editing { background: var(--pick); font-weight: 600; }
     .mini-levels .mini-mm { font-size: 10px; color: var(--soft); font-variant-numeric: tabular-nums; }
     .mini-seg { display: grid; gap: 4px; }
-    .mini-seg button { padding: 2px 0; font-size: 11px; }
+    .mini-seg button { padding: 0; font-size: 12px; }
     .mini-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-    .mini-sec { padding: 4px 2px; font-size: 11px; }
+    .mini-sec { padding: 6px 2px; font-size: 12px; line-height: 1.2; }
 
     .stage { position: relative; display: flex; flex-direction: column; min-width: 0; }
     .stage-bar { padding: 10px 14px; font-size: 12px; color: var(--soft); }
@@ -136,7 +159,7 @@
 <body>
 <div class="page">
   <h1>Levels panel</h1>
-  <p>Mock-up for review. Nothing in the app has changed yet. Click a level to edit it, then click its name or height to change them. Try the size button and the Sections tab.</p>
+  <p>Mock-up for review. Nothing in the app has changed yet. Click a level to select it; its settings are in the card under the list. Double-click a level to rename it. Switch to Ceiling plan to see ceiling regions. Try the size button and the Sections tab.</p>
 
   <div class="app" id="app">
     <aside class="panel" id="panel" aria-label="Levels"></aside>
@@ -183,9 +206,11 @@
   <ul class="notes">
     <li><strong>Two sizes.</strong> The ⇤ button shrinks the panel to a quarter of its width: just the level codes, Floor / Ceiling, and the number of sections. ⇥ brings it back.</li>
     <li><strong>Levels and Sections are separate tabs,</strong> so the panel stops where the levels stop. The Sections tab shows how many there are.</li>
-    <li><strong>One row per level.</strong> Floor plan and Ceiling plan are two views of the same level, so the ceiling rows and the "Roof · eaves" stop are gone.</li>
-    <li><strong>Rename and change height in the row.</strong> Click a level, then click its name or its height. Enter saves, Esc cancels. A height cannot pass the level above or below it.</li>
-    <li><strong>The rest only opens for the level you are editing:</strong> ceiling height and "This level has a ceiling" on storeys, screed and finish on the ground floor, foundation walls on the foundation.</li>
+    <li><strong>One row per level, and rows never move.</strong> The settings for the selected level sit in a card under the list, so clicking through levels does not push the others up and down.</li>
+    <li><strong>Floor plan and Ceiling plan are two views of every storey,</strong> as in Revit. The ceiling plan is always there to draw in; there is no "has a ceiling" switch. The foundation has no ceiling plan. Ceiling height is only the starting height for new ceilings.</li>
+    <li><strong>One size for everything:</strong> 13px text, 28px buttons and fields. "Open" and "Sections window" are quiet; only the main action of each tab keeps an outline.</li>
+    <li><strong>Name and height live in the card,</strong> not in the row. Double-click a level to jump straight to its name. Enter or leaving a field saves, Esc cancels. A height cannot pass the level above or below it. L0 is the datum, so its height is fixed.</li>
+    <li><strong>Ceiling plan shows ceiling regions.</strong> Each region has its own height above the level; "default" means it follows the level's default ceiling height. Click a region on the plan or in the list. On the ground floor, the Lounge and Study are regions with their own heights.</li>
     <li><strong>Many sections:</strong> the list scrolls, newest first, with a search box once there are more than six. Sections keep their numbers after a delete. Each also has a numbered head on the plan; double-click it to open.</li>
     <li><strong>Overview</strong> keeps the schematic house, closed by default.</li>
   </ul>
@@ -194,9 +219,15 @@
 <script>
 (function () {
   var levels = [
-    { id: "L2", code: "L2", name: "Second floor", elev: 6000, ceil: 2902, hasCeil: true },
-    { id: "L1", code: "L1", name: "First floor", elev: 3000, ceil: 2902, hasCeil: true },
-    { id: "L0", code: "L0", name: "Ground floor", elev: 0, ceil: 2902, hasCeil: true, finish: 75 },
+    { id: "L2", code: "L2", name: "Second floor", elev: 6000, ceil: 2902, regions: [{ id: "L2-all", name: "Whole level", rh: null }] },
+    { id: "L1", code: "L1", name: "First floor", elev: 3000, ceil: 2902, regions: [{ id: "L1-all", name: "Whole level", rh: null }] },
+    { id: "L0", code: "L0", name: "Ground floor", elev: 0, ceil: 2902, finish: 75, regions: [
+      { id: "r1", name: "Lounge", x: 52, y: 52, w: 148, h: 118, rh: 3200 },
+      { id: "r2", name: "Kitchen", x: 52, y: 170, w: 148, h: 108, rh: null },
+      { id: "r3", name: "Study", x: 200, y: 52, w: 80, h: 118, rh: 2400 },
+      { id: "r4", name: "Bath", x: 280, y: 52, w: 88, h: 118, rh: null },
+      { id: "r5", name: "Bedroom", x: 200, y: 170, w: 168, h: 108, rh: null }
+    ] },
     { id: "NGL", code: "", name: "NGL · reference", elev: -300, ref: true },
     { id: "F", code: "F", name: "Foundation", elev: -600, fdn: true }
   ];
@@ -207,7 +238,8 @@
     if (skip[n]) continue;
     sections.push({ no: n, name: n <= 2 ? "Section " + n : names[(n - 3) % names.length] });
   }
-  var state = { active: "L0", plan: "floor", shown: { F: true }, small: false, tab: "levels", editing: null, find: "", msg: "" };
+  var state = { active: "L0", plan: "floor", shown: { F: true }, small: false, tab: "levels", find: "", msg: "", fmsg: "", region: null, focus: null };
+  var busy = false;
 
   var panel = document.getElementById("panel");
   var app = document.getElementById("app");
@@ -228,28 +260,31 @@
   }
   function storeys() { return levels.filter(function (l) { return !l.ref; }); }
 
+  function plain(n) { return mm(n).replace("+", ""); }
+  function regionsOf(l) { return l.regions || []; }
+  function findRegion(id) {
+    for (var k = 0; k < levels.length; k += 1) {
+      var r = regionsOf(levels[k]).filter(function (x) { return x.id === id; })[0];
+      if (r) return r;
+    }
+    return null;
+  }
+
   function levelsTab() {
     var active = byId(state.active);
     var rows = levels.map(function (l) {
       if (l.ref) {
         return '<li class="ref"><div class="row"><span class="code"></span><span class="name">' + esc(l.name) + '</span><span class="mm">' + mm(l.elev) + '</span><span></span></div></li>';
       }
-      var editing = l.id === state.active;
-      var nameCell = state.editing === l.id + ":name"
-        ? '<input type="text" data-in="name" maxlength="40" value="' + esc(l.name) + '" aria-label="Level name" />'
-        : '<span class="name" data-click="name" title="' + (editing ? "Click to rename" : "") + '">' + esc(l.name) + "</span>";
-      var mmCell = state.editing === l.id + ":elev"
-        ? '<input type="text" class="mm-in" data-in="elev" value="' + String(l.elev) + '" aria-label="Height from L0 in mm" />'
-        : '<span class="mm" data-click="elev" title="' + (editing ? "Click to change the height" : "") + '">' + mm(l.elev) + "</span>";
-      var show = '<label class="show"><input type="checkbox" data-show="' + l.id + '"' + (editing || state.shown[l.id] ? " checked" : "") + (editing ? " disabled" : "") + ' aria-label="Show ' + esc(l.name) + ' faded" /></label>';
-      var details = editing ? detailsFor(l) : "";
-      return '<li class="' + (editing ? "is-editing" : "") + '" data-level="' + l.id + '"><div class="row"><span class="code">' + esc(l.code === "F" ? "" : l.code) + "</span>" + nameCell + mmCell + show + "</div>" + details + "</li>";
+      var on = l.id === state.active;
+      var show = '<label class="show"><input type="checkbox" data-show="' + l.id + '"' + (on || state.shown[l.id] ? " checked" : "") + (on ? " disabled" : "") + ' aria-label="Show ' + esc(l.name) + ' faded" /></label>';
+      return '<li class="' + (on ? "is-editing" : "") + '" data-level="' + l.id + '"><div class="row" title="Double-click to rename"><span class="code">' + esc(l.code === "F" ? "" : l.code) + '</span><span class="name">' + esc(l.name) + '</span><span class="mm">' + mm(l.elev) + "</span>" + show + "</div></li>";
     }).join("");
     var others = storeys().some(function (l) { return l.id !== state.active && state.shown[l.id]; });
     return '' +
       '<div class="seg" role="group" aria-label="Plan type">' +
         '<button type="button" data-plan="floor" aria-pressed="' + (state.plan === "floor") + '">Floor plan</button>' +
-        '<button type="button" data-plan="ceiling" aria-pressed="' + (state.plan === "ceiling") + '"' + (active.hasCeil ? "" : " disabled") + '>Ceiling plan</button>' +
+        '<button type="button" data-plan="ceiling" aria-pressed="' + (state.plan === "ceiling") + '"' + (active.fdn ? " disabled" : "") + '>Ceiling plan</button>' +
       "</div>" +
       "<div>" +
         '<p class="eyebrow"><span>Level · mm from L0</span><span>Show</span></p>' +
@@ -257,24 +292,45 @@
         '<p class="msg" role="status">' + esc(state.msg) + "</p>" +
         '<div class="actions"><button type="button" data-act="add">Add level</button><button type="button" class="link" data-act="only">' + (others ? "Only this level" : "Show the level below") + "</button></div>" +
       "</div>" +
+      detailsFor(active) +
       '<details class="overview"><summary>Overview</summary>' + houseSvg() + "</details>";
   }
 
+  function numField(label, key, val, opts) {
+    opts = opts || {};
+    return '<label class="field">' + label + '<span class="unit"><input type="text" data-f="' + key + '" data-orig="' + esc(val) + '" value="' + esc(val) + '"' +
+      (opts.ph ? ' placeholder="' + opts.ph + '"' : "") + (opts.disabled ? ' disabled title="L0 is the datum"' : "") + " /></span></label>";
+  }
+
   function detailsFor(l) {
+    var head = '<p class="eyebrow"><span>' + esc(label(l)) + (state.plan === "ceiling" && !l.fdn ? " · ceiling" : "") + "</span></p>";
+    var msg = '<p class="msg" role="status">' + esc(state.fmsg) + "</p>";
+    var nameF = '<label class="field wide">Name<input class="txt" type="text" maxlength="40" data-f="name" data-orig="' + esc(l.name) + '" value="' + esc(l.name) + '" /></label>';
+    var elevF = numField("Height from L0", "elev", plain(l.elev), { disabled: l.id === "L0" });
     if (l.fdn) {
-      return '<div class="details">' +
+      return '<div class="details">' + head + nameF + elevF +
         '<label class="check"><input type="checkbox" checked /> Draw foundation walls under ground floor walls</label>' +
         '<label class="field">Wall type<select><option>220 mm foundation</option><option>220 mm foundation perimeter</option></select></label>' +
-        "</div>";
+        msg + "</div>";
     }
-    var out = '<div class="details">';
-    out += '<label class="check"><input type="checkbox" data-hasceil' + (l.hasCeil ? " checked" : "") + " /> This level has a ceiling</label>";
-    if (l.hasCeil) out += '<label class="field">Ceiling height<span class="unit"><input type="text" value="' + mm(l.ceil).replace("+", "") + '" /></span></label>';
-    if (l.id === "L0") {
-      out += '<label class="field">Screed and finish<span class="unit"><input type="text" value="' + (l.finish == null ? "" : l.finish) + '" placeholder="?" /></span></label>';
-      out += '<p class="note">' + (l.finish == null ? "Finished floor not known yet." : "Finished floor " + mm(l.elev + l.finish) + ".") + " Walls and slab are measured bare.</p>";
+    var ceilF = numField("Default ceiling height", "ceil", plain(l.ceil));
+    if (state.plan === "ceiling") {
+      var sel = findRegion(state.region);
+      var items = regionsOf(l).map(function (r) {
+        return '<li><button type="button" class="reg' + (r.id === state.region ? " is-sel" : "") + '" data-region="' + r.id + '"><span class="sw' + (r.rh != null ? " custom" : "") + '"></span><span class="rname">' + esc(r.name) + '</span><span class="rh">' + plain(r.rh != null ? r.rh : l.ceil) + (r.rh == null ? " · default" : "") + "</span></button></li>";
+      }).join("");
+      return '<div class="details">' + head + ceilF +
+        '<p class="eyebrow sub"><span>Ceilings on this level</span></p>' +
+        '<ul class="regions">' + items + "</ul>" +
+        (sel ? numField("Height above level", "rheight", sel.rh != null ? plain(sel.rh) : "", { ph: plain(l.ceil) }) +
+          (sel.rh != null ? '<button type="button" class="link" data-act="rdefault" style="justify-self:start">Use level default</button>' : "") : "") +
+        '<div class="actions"><button type="button" data-act="draw">Draw ceiling</button><button type="button" class="link" data-act="fill">Fill from rooms</button></div>' +
+        msg + "</div>";
     }
-    return out + "</div>";
+    var out = '<div class="details">' + head + nameF + elevF + ceilF;
+    if (l.id === "L0") out += numField("Screed and finish", "finish", l.finish == null ? "" : String(l.finish), { ph: "?" });
+    out += '<p class="note">' + (l.id === "L0" ? (l.finish == null ? "Finished floor not known yet. " : "Finished floor " + mm(l.elev + l.finish) + ". ") + "Walls and slab are measured bare. " : "") + "Default ceiling height is where new ceilings start.</p>";
+    return out + msg + "</div>";
   }
 
   function sectionsTab() {
@@ -284,13 +340,13 @@
     });
     var rows = list.length
       ? list.map(function (s) {
-          return '<li><span class="head-no">' + s.no + '</span><span class="sname" title="' + esc(s.name) + '">' + esc(s.name) + '</span><button type="button" class="open">Open</button></li>';
+          return '<li><span class="head-no">' + s.no + '</span><span class="sname" title="' + esc(s.name) + '">' + esc(s.name) + '</span><button type="button" class="open quiet">Open</button></li>';
         }).join("")
       : '<li class="empty">No section matches "' + esc(state.find) + '".</li>';
     return '' +
       (sections.length > 6 ? '<input type="search" class="find" id="find" placeholder="Find a section by name or number" value="' + esc(state.find) + '" />' : "") +
       '<ul class="sections">' + rows + "</ul>" +
-      '<div class="actions"><button type="button">New section</button><button type="button">Sections window</button></div>' +
+      '<div class="actions"><button type="button">New section</button><button type="button" class="link">Sections window</button></div>' +
       '<p class="note">Newest first. Numbers are kept after a delete. Double-click a numbered head on the plan to open it.</p>';
   }
 
@@ -303,7 +359,7 @@
     return '' +
       '<div class="mini-seg" role="group" aria-label="Plan type">' +
         '<button type="button" data-plan="floor" aria-pressed="' + (state.plan === "floor") + '" title="Floor plan">Floor</button>' +
-        '<button type="button" data-plan="ceiling" aria-pressed="' + (state.plan === "ceiling") + '"' + (active.hasCeil ? "" : " disabled") + ' title="Ceiling plan">Ceiling</button>' +
+        '<button type="button" data-plan="ceiling" aria-pressed="' + (state.plan === "ceiling") + '"' + (active.fdn ? " disabled" : "") + ' title="Ceiling plan">Ceiling</button>' +
       "</div>" +
       '<ul class="mini-levels">' + rows + "</ul>" +
       '<button type="button" class="mini-sec" data-act="to-sections" title="Sections">Sections<br><span class="count">' + sections.length + "</span></button>";
@@ -323,8 +379,10 @@
   }
 
   function render() {
+    busy = true;
     var active = byId(state.active);
-    if (!active.hasCeil && state.plan === "ceiling") state.plan = "floor";
+    if (state.region && regionsOf(active).indexOf(findRegion(state.region)) < 0) state.region = null;
+    if (active.fdn && state.plan === "ceiling") state.plan = "floor";
     app.classList.toggle("is-small", state.small);
     var head = '<div class="head"><h2>Levels</h2><button type="button" class="size" data-act="size" title="' +
       (state.small ? "Full size" : "Make it small") + '" aria-label="' + (state.small ? "Full size" : "Make it small") + '">' + (state.small ? "\u21e5" : "\u21e4") + "</button></div>";
@@ -336,8 +394,12 @@
         '<button type="button" role="tab" data-tab="sections" aria-selected="' + (state.tab === "sections") + '">Sections<span class="count">' + sections.length + "</span></button></div>";
       panel.innerHTML = head + tabs + (state.tab === "levels" ? levelsTab() : sectionsTab());
     }
-    var input = panel.querySelector("[data-in]");
-    if (input) { input.focus(); input.select(); }
+    if (state.focus) {
+      var fi = panel.querySelector('[data-f="' + state.focus + '"]');
+      if (fi && !fi.disabled) { fi.focus(); fi.select(); }
+      state.focus = null;
+    }
+    busy = false;
 
     storeys().forEach(function (l) {
       var g = document.querySelector('#plan [data-lvl="' + l.id + '"]');
@@ -347,39 +409,69 @@
       g.classList.toggle("lvl-active", on);
       g.classList.toggle("lvl-faded", Boolean(faded));
       var ceil = g.querySelector("[data-ceiling]");
-      if (ceil) ceil.style.display = on && state.plan === "ceiling" ? "" : "none";
+      var old = g.querySelector(".regions-g");
+      if (old) old.remove();
+      var drawn = on && state.plan === "ceiling" && regionsOf(l)[0] && regionsOf(l)[0].w;
+      if (ceil) ceil.style.display = on && state.plan === "ceiling" && !drawn ? "" : "none";
+      if (drawn) {
+        var regs = regionsOf(l);
+        g.insertAdjacentHTML("afterbegin", '<g class="regions-g">' +
+          regs.map(function (r) {
+            return '<rect class="region' + (r.rh != null ? " is-custom" : "") + (r.id === state.region ? " is-sel" : "") + '" data-rid="' + r.id + '" x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '" />';
+          }).join("") +
+          regs.map(function (r) {
+            var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+            return '<text class="region-lbl" x="' + cx + '" y="' + (cy - 3) + '">' + esc(r.name) + '</text><text class="region-lbl h" x="' + cx + '" y="' + (cy + 9) + '">' + plain(r.rh != null ? r.rh : l.ceil) + "</text>";
+          }).join("") + "</g>");
+      }
     });
     var plan = document.getElementById("plan");
     plan.appendChild(document.querySelector('#plan [data-lvl="' + state.active + '"]'));
     plan.appendChild(document.querySelector("#plan .sec-mark"));
 
     var bar = document.getElementById("bar");
-    var height = state.plan === "ceiling" ? active.elev + active.ceil : active.elev;
+    var selR = findRegion(state.region);
+    var height = state.plan === "ceiling" ? active.elev + (selR && selR.rh != null ? selR.rh : active.ceil) : active.elev;
     bar.innerHTML = (state.plan === "ceiling" ? "Ceiling plan" : "Floor plan") + " \u00b7 <strong>" + esc(label(active)) + "</strong> \u00b7 " + mm(height) + " mm";
   }
 
   function commit(input) {
     var l = byId(state.active);
-    if (input.dataset.in === "name") {
-      var name = input.value.trim();
-      if (!name) { state.msg = "A level needs a name."; return false; }
-      var clash = levels.filter(function (o) { return o !== l && o.name.toLowerCase() === name.toLowerCase(); })[0];
-      if (clash) { state.msg = 'Another level is already called "' + clash.name + '".'; return false; }
-      l.name = name;
-      state.msg = "";
-      return true;
+    var key = input.dataset.f;
+    var raw = input.value.trim();
+    state.fmsg = "";
+    if (key === "name") {
+      if (!raw) { state.fmsg = "A level needs a name."; return; }
+      var clash = levels.filter(function (o) { return o !== l && o.name.toLowerCase() === raw.toLowerCase(); })[0];
+      if (clash) { state.fmsg = 'Another level is already called "' + clash.name + '".'; return; }
+      l.name = raw;
+      return;
     }
-    var n = parseMm(input.value);
-    if (n === null) { state.msg = "Enter the height in millimetres, e.g. 3000."; return false; }
+    if (key === "finish") {
+      if (raw === "") { l.finish = null; return; }
+      var f = parseMm(raw);
+      if (f === null || f < 0) { state.fmsg = "Enter the screed and finish in millimetres, e.g. 75."; return; }
+      l.finish = Math.round(f);
+      return;
+    }
+    var n = raw === "" && key === "rheight" ? "default" : parseMm(raw);
+    if (n === null) { state.fmsg = "Enter millimetres, e.g. 3000."; return; }
     var ordered = storeys().slice().sort(function (a, b) { return a.elev - b.elev; });
-    var i = ordered.indexOf(l);
-    var below = ordered[i - 1];
-    var above = ordered[i + 1];
-    if (below && n <= below.elev) { state.msg = mm(n) + " is not above " + label(below) + " (" + mm(below.elev) + ")."; return false; }
-    if (above && n >= above.elev) { state.msg = mm(n) + " is not below " + label(above) + " (" + mm(above.elev) + ")."; return false; }
-    l.elev = Math.round(n);
-    state.msg = "";
-    return true;
+    var idx = ordered.indexOf(l);
+    var below = ordered[idx - 1];
+    var above = ordered[idx + 1];
+    if (key === "elev") {
+      if (below && n <= below.elev) { state.fmsg = mm(n) + " is not above " + label(below) + " (" + mm(below.elev) + ")."; return; }
+      if (above && n >= above.elev) { state.fmsg = mm(n) + " is not below " + label(above) + " (" + mm(above.elev) + ")."; return; }
+      l.elev = Math.round(n);
+      return;
+    }
+    if (n === "default") { findRegion(state.region).rh = null; return; }
+    var room = above ? above.elev - l.elev : Infinity;
+    if (n < 1800) { state.fmsg = "A ceiling lower than 1 800 mm is not usable."; return; }
+    if (n >= room) { state.fmsg = "The ceiling would reach " + label(above) + " (" + mm(room) + " above this level)."; return; }
+    if (key === "ceil") l.ceil = Math.round(n);
+    else findRegion(state.region).rh = Math.round(n);
   }
 
   panel.addEventListener("click", function (e) {
@@ -399,54 +491,74 @@
           if (under) state.shown[under.id] = true;
         }
       } else if (a === "add") state.msg = "Add level asks for a name and a height, then adds the row.";
+      else if (a === "rdefault") { findRegion(state.region).rh = null; state.fmsg = ""; }
+      else if (a === "draw") state.fmsg = "On the plan, click the corners of the outline. Double-click to finish.";
+      else if (a === "fill") state.fmsg = "Adds a ceiling in every room that has none, at the default height.";
       render();
       return;
     }
     var tab = t.closest("[data-tab]");
     if (tab) { state.tab = tab.dataset.tab; render(); return; }
     var plan = t.closest("[data-plan]");
-    if (plan && !plan.disabled) { state.plan = plan.dataset.plan; render(); return; }
+    if (plan && !plan.disabled) { state.plan = plan.dataset.plan; state.fmsg = ""; render(); return; }
     var pick = t.closest("[data-pick]");
-    if (pick) { state.active = pick.dataset.pick; render(); return; }
+    if (pick) { state.active = pick.dataset.pick; state.fmsg = ""; render(); return; }
+    var reg = t.closest("[data-region]");
+    if (reg) { state.region = reg.dataset.region; state.fmsg = ""; render(); return; }
     if (t.closest("input, select, label.show, details, .details")) return;
     var li = t.closest("li[data-level]");
     if (!li) return;
-    var cell = t.closest("[data-click]");
-    if (li.dataset.level === state.active && cell) {
-      state.editing = state.active + ":" + cell.dataset.click;
-    } else if (li.dataset.level !== state.active) {
+    if (li.dataset.level !== state.active) {
       state.active = li.dataset.level;
-      state.editing = null;
       state.msg = "";
+      state.fmsg = "";
+      state.region = null;
     }
     render();
   });
 
+  panel.addEventListener("dblclick", function (e) {
+    var li = e.target.closest("li[data-level]");
+    if (!li) return;
+    state.active = li.dataset.level;
+    state.plan = "floor";
+    state.focus = "name";
+    state.fmsg = "";
+    render();
+  });
+
+  document.getElementById("plan").addEventListener("click", function (e) {
+    var r = e.target.closest(".region");
+    if (r) { state.region = r.dataset.rid; state.fmsg = ""; render(); }
+  });
+
   panel.addEventListener("keydown", function (e) {
-    var input = e.target.closest("[data-in]");
+    var input = e.target.closest("[data-f]");
     if (!input) return;
     if (e.key === "Enter") {
-      if (commit(input)) state.editing = null;
-      render();
+      input.blur();
     } else if (e.key === "Escape") {
-      state.editing = null;
-      state.msg = "";
-      render();
+      input.value = input.dataset.orig;
+      state.fmsg = "";
+      input.blur();
     }
   });
   panel.addEventListener("focusout", function (e) {
-    if (e.target.closest("[data-in]") && state.editing) {
-      setTimeout(function () {
-        if (!panel.contains(document.activeElement) || !document.activeElement.closest("[data-in]")) {
-          state.editing = null;
-          render();
-        }
-      }, 0);
+    if (busy) return;
+    var input = e.target.closest && e.target.closest("[data-f]");
+    if (!input || input.disabled) return;
+    var next = e.relatedTarget && e.relatedTarget.dataset ? e.relatedTarget.dataset.f : null;
+    if (input.value !== input.dataset.orig) commit(input);
+    if (next) {
+      state.focus = next;
+      render();
+    } else {
+      /* wait a moment so a click on a button or row is not lost to the redraw */
+      setTimeout(render, 150);
     }
   });
   panel.addEventListener("change", function (e) {
     if (e.target.dataset.show) { state.shown[e.target.dataset.show] = e.target.checked; render(); }
-    else if (e.target.hasAttribute("data-hasceil")) { byId(state.active).hasCeil = e.target.checked; render(); }
   });
   panel.addEventListener("input", function (e) {
     if (e.target.id === "find") {

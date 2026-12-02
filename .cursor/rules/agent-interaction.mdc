@@ -1,0 +1,27 @@
+---
+description: Agent interaction commands — DTC, TEST, pushG, pullG, and two-PC git sync
+alwaysApply: true
+---
+
+# Agent interaction
+
+**DTC** — don't touch code. Discuss only; make no file or repo changes until asked.
+
+**TEST** — do not test in the browser unless explicitly asked with TEST. Then do own browser-based testing (e.g. via Puppeteer/Playwright) only when useful to verify a change.
+
+**pushG** — sync this PC to GitHub for the other PC. On the current branch:
+
+1. Update the date and time in **About StudioPractice** (`web/v2/index.html` Release value).
+2. Commit ALL current project work on this branch (modified and new files that belong in the repo). Do not leave related changes uncommitted.
+3. Push the current branch to origin.
+4. Confirm the push: branch is not "ahead", and report branch name + commit hash.
+
+If commit or push fails, stop and say so. Do not claim a push that did not reach origin.
+
+**pullG** — sync this PC from GitHub. On the current branch:
+
+1. Fetch origin, then pull that same branch.
+2. List the commits that arrived (hash + subject).
+3. Warn if: wrong branch vs last push, local uncommitted files remain, pull was blocked, or the branch is still behind origin.
+
+Two PCs: never assume the other machine's branch. Always state the branch. If the user expected work from another branch, say that and do not silently switch.

@@ -716,8 +716,9 @@ Catalogue type names carry the catalogue size (`TSP_WIN_600_X_900MM`,
 size it no longer had. Each opening row now carries `mark` ([marks.js](marks.js)):
 
 - **Windows carry a type mark** (`W1`, `W2`). Every window with the same mark is
-  the same product at the same width and height. A size change applies to the
-  whole type; "Make new type" splits one window off first. Sill is per window.
+  the same product at the same width and height. Width and height belong to the
+  type. Changing them on one window asks whether the rest of the type follows,
+  or whether this window becomes a new type. Sill is per window.
 - **Doors carry their own number** (`D1`, `D2`), unique on the job.
 - Marks are assigned on placement and, for documents saved before this, on
   open. They never change when an opening is moved or resized. A window type

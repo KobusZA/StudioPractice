@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261201-wall-ends" />
+  <link rel="stylesheet" href="./v2.css?v=20261202-levels-card" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -443,6 +443,8 @@
                while a sheet is loaded; synced by syncSheetToggles() in ui.js. -->
           <button type="button" id="v2-sheet-hide" hidden></button>
           <button type="button" id="v2-sheet-view" hidden></button>
+          <!-- sheet-ui.js puts "Snap to PDF lines" here once a PDF is loaded. -->
+          <span id="v2-sheet-snap-slot" class="sheet-snap-slot"></span>
           <button type="button" id="v2-room-sizes" aria-pressed="false" title="Show each room's width and depth, and the overall size, on the plan. A view setting: nothing is placed or printed.">Room sizes</button>
           <div class="seg" role="group" aria-label="Show on plan">
             <button type="button" data-plan-status="both" class="active">Both</button>
@@ -891,6 +893,8 @@
             <select id="v2-ctx-olevel"></select>
           </label>
           <div class="insp-metrics">
+            <p class="insp-group-head" id="v2-ctx-oinstance-head" hidden>This window</p>
+            <p class="insp-group-note" id="v2-ctx-odoor-note" hidden>This door only.</p>
             <label id="v2-ctx-omark-wrap" hidden title="How this opening is called up on the drawings and in the schedules: W1, W2 for window types, D1, D2 for each door.">Mark
               <span class="plan-context-field">
                 <input id="v2-ctx-omark" type="text" autocomplete="off" maxlength="12" spellcheck="false" aria-label="Window or door mark" />
@@ -902,6 +906,13 @@
                 <span>mm</span>
               </span>
             </label>
+            <label id="v2-ctx-orise-wrap" hidden title="How far the crown rises above where the curve leaves the jambs. Clear the field for a semicircle.">Rise
+              <span class="plan-context-field">
+                <input id="v2-ctx-orise" type="text" inputmode="decimal" autocomplete="off" aria-label="Arch rise, mm" />
+                <span>mm</span>
+              </span>
+            </label>
+            <p class="insp-group-head" id="v2-ctx-otype-head" hidden>Type</p>
             <label id="v2-ctx-owidth-wrap" hidden>Width
               <span class="plan-context-field">
                 <input id="v2-ctx-owidth" type="text" inputmode="decimal" autocomplete="off" />
@@ -914,12 +925,6 @@
                 <span>mm</span>
               </span>
             </label>
-            <label id="v2-ctx-orise-wrap" hidden title="How far the crown rises above where the curve leaves the jambs. Clear the field for a semicircle.">Rise
-              <span class="plan-context-field">
-                <input id="v2-ctx-orise" type="text" inputmode="decimal" autocomplete="off" aria-label="Arch rise, mm" />
-                <span>mm</span>
-              </span>
-            </label>
           </div>
           <div class="planner-read-field" id="v2-ctx-osize-note" hidden>
             <strong></strong>
@@ -927,6 +932,13 @@
           <div class="planner-read-field" id="v2-ctx-otype-note" hidden>
             <span></span>
             <button type="button" id="v2-ctx-otype-split" hidden title="Give this window a mark of its own, so it can be sized without changing the others">Make new type</button>
+          </div>
+          <div class="type-size-choice" id="v2-ctx-otype-choice" hidden>
+            <p id="v2-ctx-otype-choice-text"></p>
+            <div class="type-size-choice-actions">
+              <button type="button" id="v2-ctx-otype-choice-all"></button>
+              <button type="button" id="v2-ctx-otype-choice-one"></button>
+            </div>
           </div>
           <div class="elev-preview-wrap" id="v2-ctx-elev-wrap" hidden>
             <div class="elev-card-label">
@@ -1519,7 +1531,7 @@
             </div>
             <div class="about-info-content">
               <span class="about-info-label">Release</span>
-              <span class="about-info-value">17 September 2026</span>
+              <span class="about-info-value">2 December 2026, 23:32</span>
             </div>
           </div>
           <div class="about-info-item">
@@ -1648,6 +1660,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261201-wall-ends"></script>
+  <script type="module" src="./ui.js?v=20261202-levels-card"></script>
 </body>
 </html>

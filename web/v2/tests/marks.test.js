@@ -15,6 +15,7 @@ import {
   remarkRetypedWindows,
   renameMark,
   shareWindowSize,
+  windowsNeedingSize,
   captionBesideName,
   sizedTypeName,
   splitWindowType,
@@ -49,6 +50,16 @@ test("windows of the same product and size share a type mark; every door gets it
   assert.equal(ensureOpeningMarks(doc, pack), true);
   assert.deepEqual(doc.openings.map((o) => o.mark), ["W1", "W1", "W2", "D1", "D2"]);
   assert.equal(ensureOpeningMarks(doc, pack), false, "a second pass changes nothing");
+});
+
+test("windowsNeedingSize is the other windows of the type whose stored size differs", () => {
+  const doc = jobDoc([{ id: "a", sku: WIN }, { id: "b", sku: WIN }, { id: "c", sku: WIN_WIDE }, { id: "d", sku: DOOR }]);
+  ensureOpeningMarks(doc, pack);
+  assert.equal(windowsNeedingSize(doc, pack, "a").length, 0);
+  byId(doc, "a").width = 1.5;
+  assert.deepEqual(windowsNeedingSize(doc, pack, "a").map((o) => o.id), ["b"]);
+  assert.equal(windowsNeedingSize(doc, pack, "d").length, 0);
+  assert.equal(windowsNeedingSize(doc, pack, "missing").length, 0);
 });
 
 test("a window resized off its catalogue size keeps its mark, and the type is the same size everywhere", () => {

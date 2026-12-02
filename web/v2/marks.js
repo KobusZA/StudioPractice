@@ -2,9 +2,10 @@
 // the schedules. Never by its size.
 //
 // A window carries a type mark (W1, W2, ...). Every window with the same mark
-// is the same product at the same width and height, so a size change applies
-// to the whole type; to change one window on its own it is first split off as
-// a new type. Sill height is per window, not part of the type.
+// is the same product at the same width and height. Width and height belong to
+// the type; sill height belongs to the one window. The editor asks before a
+// size change is copied onto the other windows, and can split the edited
+// window off as a new type instead.
 //
 // A door carries its own number (D1, D2, ...), unique on the job, because each
 // door is scheduled on its own (hand, ironmongery, fire rating).
@@ -138,21 +139,29 @@ export function ensureOpeningMarks(doc, pack) {
 }
 
 /**
+ * The other windows of this type whose stored width or height differs.
+ * Empty for a door, for a window with no mark, and when the type already matches.
+ */
+export function windowsNeedingSize(doc, pack, openingId) {
+  const opening = (doc.openings || []).find((o) => o.id === openingId);
+  if (!opening || markKind(pack, opening) !== "window" || !opening.mark) return [];
+  return windowsOfMark(doc, pack, opening.mark).filter((other) => other !== opening
+    && (other.width !== opening.width || other.height !== opening.height));
+}
+
+/**
  * Carry one window's width and height to every other window of its type.
  * Returns how many other windows changed.
  */
 export function shareWindowSize(doc, pack, openingId) {
   const opening = (doc.openings || []).find((o) => o.id === openingId);
-  if (!opening || markKind(pack, opening) !== "window" || !opening.mark) return 0;
-  let count = 0;
-  for (const other of windowsOfMark(doc, pack, opening.mark)) {
-    if (other === opening) continue;
-    if (other.width === opening.width && other.height === opening.height) continue;
+  const peers = windowsNeedingSize(doc, pack, openingId);
+  if (!opening) return 0;
+  for (const other of peers) {
     other.width = opening.width;
     other.height = opening.height;
-    count += 1;
   }
-  return count;
+  return peers.length;
 }
 
 /** Split one window off its type as a new type of its own. Returns the new mark. */
