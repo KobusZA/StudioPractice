@@ -287,7 +287,7 @@ import { FINISH_CATEGORIES, finishId, finishSwatch, normalizeFinishProducts, nor
 import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, productsHtml, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261201-bare-walls";
 import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261116-align-dots";
 import { FLOOR_TYPE_GROUPS, alignFloorPoint, faceToPlan, floorBox, floorFaceOf, floorFrameFromHold, floorHoldCentered, floorPictureSvg, planToFace, resolveFloorFinishOpen, trackFloorHold } from "./floor-picture.js?v=20261108-floor-scale";
-import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationSku, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261201-wall-top";
+import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationOffsetFor, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationOffset, setWallFoundationSku, tidyFoundationOffsets, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261203-foundation-overlay";
 import { ceilingElevation, floorBuildUpStated, groundStorey, isCeilingSlab, onGroundStorey, spotLevelLabel, storeyOf } from "./floor-levels.js?v=20261201-slab-datum";
 import { migrateToSlabDatum } from "./slab-datum.js?v=20261201-slab-datum";
 import { findJoinTarget, resolveJoin, sideTowardTarget } from "./wall-join.js?v=20261022-corner-b";
@@ -380,8 +380,8 @@ import {
 } from "./visualize-prompts.js?v=20261107-viz-refs";
 import { drawLookPlan, lookPlanCaption } from "./look-plan.js";
 import { sectionLevelLines, suggestLevelName } from "./section-levels.js?v=20261201-section-levels";
-import { hitSectionHead, renameSection, sectionHeadLabel, sectionMarkerGeometry, setSectionDepth, validateSectionDepth, validateSectionName } from "./section-marker.js?v=20261201-section-markers";
-import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261201-section-number";
+import { hitSectionHead, renameSection, sectionDepthAt, sectionDepthHit, sectionHeadLabel, sectionMarkerGeometry, setSectionCutOnly, setSectionDepth, validateSectionDepth, validateSectionName } from "./section-marker.js?v=20261203-section-marker";
+import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261203-section-marker";
 import { ELEVATION_DIRECTIONS, elevationDirectionLabel, createElevation, ensureElevations, elevationById } from "./elevation.js";
 import { calloutFromClicks, createCallout, ensureCallouts, calloutById, calloutExtent } from "./callout.js";
 import {
@@ -751,11 +751,15 @@ const el = {
   ctxFootingNote: document.getElementById("v2-ctx-footing-note"),
   ctxFoundationType: document.getElementById("v2-ctx-foundation-type"),
   ctxFoundationTypeWrap: document.getElementById("v2-ctx-foundation-type-wrap"),
+  ctxFoundationOffset: document.getElementById("v2-ctx-foundation-offset"),
+  ctxFoundationOffsetWrap: document.getElementById("v2-ctx-foundation-offset-wrap"),
   floorBuildUp: document.getElementById("v2-floor-build-up"),
   foundationWalls: document.getElementById("v2-foundation-walls"),
   foundationWallsNote: document.getElementById("v2-foundation-walls-note"),
   foundationType: document.getElementById("v2-foundation-type"),
   foundationTypeWrap: document.getElementById("v2-foundation-type-wrap"),
+  foundationOffset: document.getElementById("v2-foundation-offset"),
+  foundationOffsetWrap: document.getElementById("v2-foundation-offset-wrap"),
   ctxType: document.getElementById("v2-ctx-type"),
   ctxTypeWrap: document.getElementById("v2-ctx-type-wrap"),
   ctxStatusWrap: document.getElementById("v2-ctx-status-wrap"),
@@ -4943,6 +4947,7 @@ const COLOUR = {
   // that get a schedule row.
   propertyLine: "#5b7553",
   buildingLine: "#8d6f3a",
+  foundation: "#2e9a4f",
 };
 
 function statusStroke(status) {
@@ -4995,6 +5000,7 @@ function draw() {
     allow: (role) => !isolateCurrentLevel || isolateShows(activeStationKind(), role),
   });
   ctx.restore();
+  drawFoundationOverlay(walls);
   if (underlayIsVisible() && traceView === "sheet") {
     drawUnderlay(ctx, store.doc, worldToScreen, cam.scale);
   } else if (underlayIsVisible()) {
@@ -5285,7 +5291,8 @@ function drawCameraDraft() {
 //
 // A section cuts the whole building, so every floor plan carries its marker: a
 // numbered head, the line, a tick at the far end and an arrow to the side it
-// looks toward. Click the head to edit it, double-click to open it.
+// looks toward. Click the head to edit it. The box stays beside the head as
+// the plan moves, and Open section shows the view.
 
 const SECTION_HEAD_PX = 11;
 /** The section whose head was clicked, or null. */
@@ -5313,8 +5320,9 @@ function drawSectionMarkers() {
     const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
-    if (selected) {
+    if (selected && !section.cut.cutOnly) {
       // How deep it looks: a dashed line parallel to the cut, with its sides.
+      // Cut only has no depth to draw.
       const [f1x, f1y] = worldToScreen(g.far[0][0], g.far[0][1]);
       const [f2x, f2y] = worldToScreen(g.far[1][0], g.far[1][1]);
       ctx.save();
@@ -5381,7 +5389,7 @@ function closeSectionMarkerPop() {
   }
 }
 
-/** Select a head and open its editor beside it: the name, and how deep it looks. */
+/** Select a head and open its editor beside it: the name, how deep it looks, and a way to open the view. */
 function selectSectionMarker(id) {
   const section = sectionById(store.doc, id);
   if (!section) return;
@@ -5389,24 +5397,26 @@ function selectSectionMarker(id) {
   store.clearSelection();
   underlaySelected = false;
   sectionMarkerSel = id;
-  const host = el.canvas.parentElement;
+  const host = el.canvasWrap || el.canvas.parentElement;
   const g = sectionMarkerGeometry(section, SECTION_HEAD_PX / cam.scale);
   if (host && g) {
-    const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
     const pop = document.createElement("div");
     pop.className = "section-marker-pop";
-    pop.style.left = `${Math.round(hx + SECTION_HEAD_PX + 8)}px`;
-    pop.style.top = `${Math.round(hy - SECTION_HEAD_PX)}px`;
     pop.innerHTML = `
       <label>Name <input type="text" class="smp-name" maxlength="40" /></label>
-      <label>Depth <input type="text" class="smp-depth" inputmode="decimal" /> <span>mm</span></label>
-      <p>Double-click the head to open it.</p>`;
+      <label>Depth <input type="text" class="smp-depth" inputmode="decimal" title="How far past the line this section shows, in millimetres. You can also drag the dashed line." /> <span>mm</span></label>
+      <label class="smp-cut"><input type="checkbox" class="smp-cut-only" /> Cut only</label>
+      <button type="button" class="smp-open">Open section</button>`;
     const nameIn = pop.querySelector(".smp-name");
     const depthIn = pop.querySelector(".smp-depth");
+    const cutOnlyIn = pop.querySelector(".smp-cut-only");
     nameIn.value = section.name;
     depthIn.value = String(Math.round(section.cut.far * 1000));
+    cutOnlyIn.checked = Boolean(section.cut.cutOnly);
+    depthIn.disabled = Boolean(section.cut.cutOnly);
+    cutOnlyIn.title = "Show the slice only. Nothing behind the line.";
+    pop.addEventListener("pointerdown", (e) => e.stopPropagation());
     for (const input of [nameIn, depthIn]) {
-      input.addEventListener("pointerdown", (e) => e.stopPropagation());
       input.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (e.key === "Enter") input.blur();
@@ -5415,10 +5425,50 @@ function selectSectionMarker(id) {
     }
     nameIn.addEventListener("change", () => commitSectionName(id, nameIn));
     depthIn.addEventListener("change", () => commitSectionDepth(id, depthIn));
+    cutOnlyIn.addEventListener("change", () => commitSectionCutOnly(id, cutOnlyIn.checked));
+    pop.querySelector(".smp-open").addEventListener("click", () => openSectionFromPlan(id));
     host.append(pop);
     sectionMarkerPop = pop;
   }
   render();
+}
+
+/** Keep the editor on the head. It leaves the screen with the head, and it stays inside the plan. */
+function placeSectionMarkerPop() {
+  const pop = sectionMarkerPop;
+  if (!pop || !sectionMarkerSel) return;
+  const section = sectionById(store.doc, sectionMarkerSel);
+  const host = el.canvasWrap || el.canvas.parentElement;
+  if (!section || !host) return;
+  const g = sectionMarkerGeometry(section, SECTION_HEAD_PX / cam.scale);
+  if (!g) return;
+  const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
+  const margin = 8;
+  pop.hidden = false;
+  const w = pop.offsetWidth || 220;
+  const h = pop.offsetHeight || 132;
+  const viewW = host.clientWidth;
+  const viewH = host.clientHeight;
+  const headIn = hx >= -SECTION_HEAD_PX && hy >= -SECTION_HEAD_PX
+    && hx <= viewW + SECTION_HEAD_PX && hy <= viewH + SECTION_HEAD_PX;
+  if (!headIn) {
+    pop.hidden = true;
+    return;
+  }
+  let left = hx + SECTION_HEAD_PX + margin;
+  let top = hy - SECTION_HEAD_PX;
+  if (left + w > viewW - margin) left = hx - SECTION_HEAD_PX - margin - w;
+  left = Math.max(margin, Math.min(left, Math.max(margin, viewW - w - margin)));
+  top = Math.max(margin, Math.min(top, Math.max(margin, viewH - h - margin)));
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+  const depthIn = pop.querySelector(".smp-depth");
+  const cutOnlyIn = pop.querySelector(".smp-cut-only");
+  if (depthIn && document.activeElement !== depthIn) {
+    depthIn.value = String(Math.round(section.cut.far * 1000));
+  }
+  if (depthIn) depthIn.disabled = Boolean(section.cut.cutOnly);
+  if (cutOnlyIn && document.activeElement !== cutOnlyIn) cutOnlyIn.checked = Boolean(section.cut.cutOnly);
 }
 
 /** What the open section window or panel should do after its section was edited. */
@@ -5482,7 +5532,38 @@ function commitSectionDepth(id, input) {
   afterSectionEdited(id);
 }
 
-/** Double-click a head: open that section in the Sections window. */
+function commitSectionCutOnly(id, on) {
+  const saved = sectionById(store.doc, id);
+  if (!saved) return;
+  if (Boolean(saved.cut.cutOnly) === on) return;
+  store.pushUndo(on ? `Set ${saved.name} to the cut only` : `Restored the depth of ${saved.name}`);
+  setSectionCutOnly(store.doc, id, on);
+  store.persist();
+  setStatusMessage(on
+    ? `${saved.name} shows the slice only.`
+    : `${saved.name} looks ${Math.round(saved.cut.far * 1000)} mm deep.`, "ok");
+  afterSectionEdited(id);
+}
+
+/** The selected section when the pointer is on its dashed depth line. */
+function sectionDepthUnderPointer(wx, wy) {
+  if (!sectionMarkerSel) return null;
+  const section = sectionById(store.doc, sectionMarkerSel);
+  if (!section || !sectionDepthHit(section, wx, wy, 8 / cam.scale)) return null;
+  return section;
+}
+
+/** A resize cursor along the direction the depth line moves. */
+function sectionDepthCursor(section) {
+  const [lx, ly] = section.cut.look;
+  const deg = (Math.atan2(ly, lx) * 180 / Math.PI + 360) % 180;
+  if (deg < 22.5 || deg >= 157.5) return "ew-resize";
+  if (deg < 67.5) return "nwse-resize";
+  if (deg < 112.5) return "ns-resize";
+  return "nesw-resize";
+}
+
+/** Open that section from the plan. */
 function openSectionFromPlan(id) {
   const saved = sectionById(store.doc, id);
   if (!saved) return;
@@ -5799,6 +5880,7 @@ function render() {
   draw();
   syncTempDim();
   placeNoteEditor();
+  placeSectionMarkerPop();
   syncSizeHud();
   // The green tab is settled before the tool settings, so the location line
   // appears with Modify | Walls in the same frame the tab opens.
@@ -5811,6 +5893,7 @@ function render() {
   syncFloorBuildUp();
   syncFoundationWallsSwitch();
   syncFoundationTypeSwitch();
+  syncFoundationOffsetSwitch();
   syncLevelsCard();
   restoreSatelliteBitmap();
   restoreStoredUnderlay();
@@ -6407,7 +6490,11 @@ function drawPlanLevel(levelId, walls, { ghost = false, look = "down", allow = (
     }
   }
   if (allow("wall")) {
-    const levelWalls = walls.filter((w) => onPlanOf(pack.levels, w.level, levelId) && planObjectVisible(w));
+    const home = foundationStorey(pack.levels || []);
+    let levelWalls = walls.filter((w) => onPlanOf(pack.levels, w.level, levelId) && planObjectVisible(w));
+    // Foundations on this level are drawn green, on top of the plan that
+    // looks down at them, so the fade does not paint them a second time.
+    if (ghost && home && levelId === home.id) levelWalls = levelWalls.filter((w) => w.category !== "foundation");
     drawWallsJoined(wallsForJoin(levelWalls, { ghost, levelId }));
     if (!ghost && finishLayerShown("wall")) drawWallFinishMarks(levelWalls);
   }
@@ -6991,6 +7078,58 @@ function traceWorldPoly(poly) {
   ctx.closePath();
 }
 
+/** Green foundation wall on its own plan: a green band with a light core. */
+function drawFoundationPlan(wall) {
+  const width = Math.max(2, (wall.thickness || 0.22) * cam.scale);
+  const picked = wall.id === pickedFoundationId || (wall.drawn && store.isSelected("segment", wall.id));
+  const arc = liveArc(wall);
+  ctx.save();
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = picked ? COLOUR.selection : COLOUR.foundation;
+  ctx.lineWidth = picked ? width + 4 : width;
+  if (arc) strokeScreenArc(arc);
+  else {
+    const [ax, ay] = worldToScreen(wall.x1, wall.y1);
+    const [bx, by] = worldToScreen(wall.x2, wall.y2);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = Math.max(0, (picked ? width + 4 : width) - 3);
+  if (arc) strokeScreenArc(arc);
+  else ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Foundations under the plan being edited. Drawn after that plan, in green,
+ * so a foundation the same width as its wall still reads through it.
+ * Hit-testing stays on the plan itself.
+ */
+function drawFoundationOverlay(walls) {
+  const home = foundationStorey(pack?.levels || []);
+  if (!home || home.id === activeLevel) return;
+  const faded = fadedPlanLevels(pack.levels, activeLevel, { isolate: isolateCurrentLevel, shown: planShownLevels });
+  if (!faded.some((f) => f.levelId === home.id)) return;
+  const found = walls.filter((w) => w.category === "foundation" && onPlanOf(pack.levels, w.level, home.id) && planObjectVisible(w));
+  if (!found.length) return;
+  ctx.save();
+  ctx.lineJoin = "miter";
+  for (const wall of found) {
+    const poly = planWallPoly(wall, found) || wallFootprint(wall);
+    if (!poly?.length) continue;
+    traceWorldPoly(poly);
+    ctx.fillStyle = "rgba(46, 154, 79, 0.38)";
+    ctx.fill();
+    ctx.strokeStyle = COLOUR.foundation;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /**
  * Walls that share a corner are one outline. Each wall is filled, every
  * outline is stroked, then each wall is filled again, which covers the
@@ -7001,6 +7140,10 @@ function drawWallsJoined(walls) {
   for (const wall of walls) {
     if (wall.id === "__draft") {
       filled.push(wall);
+      continue;
+    }
+    if (wall.category === "foundation") {
+      drawFoundationPlan(wall);
       continue;
     }
     const [ax, ay] = worldToScreen(wall.x1, wall.y1);
@@ -21540,13 +21683,21 @@ function onPointerDown(ev) {
   }
 
   // A section's head: click to edit it, double-click to open it. Only the head
-  // answers; the line often runs over a wall that must keep its click.
+  // answers until it is selected; the line often runs over a wall that must
+  // keep its click. The dashed depth line can then be dragged.
   if (tool === "select" && ev.button === 0 && !ev.shiftKey && !attachPick) {
     const headId = hitSectionHead(store.doc.sections, wx, wy, SECTION_HEAD_PX / cam.scale);
     if (headId) {
       drag = null;
       if (ev.detail >= 2) openSectionFromPlan(headId);
       else selectSectionMarker(headId);
+      return;
+    }
+    const depthSection = sectionDepthUnderPointer(wx, wy);
+    if (depthSection) {
+      store.pushUndo(`Set the depth of ${depthSection.name}`, { pending: true });
+      drag = { kind: "section-depth", id: depthSection.id, far0: depthSection.cut.far, moved: false };
+      try { el.canvas.setPointerCapture(ev.pointerId); } catch { /* capture can fail if the pointer already ended */ }
       return;
     }
     if (sectionMarkerSel) closeSectionMarkerPop();
@@ -23809,6 +23960,8 @@ function handleWallEditClick(wx, wy) {
  *  their own cursors. A floor or finish edge uses the elevation's corner and
  *  line cursors: copy to add a corner, or the arrow that pushes that edge. */
 function planSelectCursor(wx, wy, uHandle) {
+  const depthSection = sectionDepthUnderPointer(wx, wy);
+  if (depthSection) return sectionDepthCursor(depthSection);
   const joineryGrab = joineryHandleHit(wx, wy);
   if (joineryGrab) return joineryGrab.end === "depth" ? "ns-resize" : "ew-resize";
   if (endpointHandleHit(wx, wy)) return "ew-resize";
@@ -23928,6 +24081,20 @@ function onPointerMove(ev) {
     cam.ox = drag.ox0 + (ev.clientX - drag.startX);
     cam.oy = drag.oy0 + (ev.clientY - drag.startY);
     el.canvas.style.cursor = "grabbing";
+    render();
+    return;
+  }
+  if (drag?.kind === "section-depth") {
+    const [dx, dy] = pointerWorld(ev);
+    const section = sectionById(store.doc, drag.id);
+    if (section) {
+      const far = sectionDepthAt(section, dx, dy);
+      if (far != null && Math.abs(far - drag.far0) > 0.0005) {
+        drag.moved = true;
+        section.cut = { ...section.cut, far };
+      }
+      el.canvas.style.cursor = sectionDepthCursor(section);
+    }
     render();
     return;
   }
@@ -24450,7 +24617,7 @@ function rectFromDrag(x0, y0, wx, wy) {
 /** A press counts as a history step only once the pointer has changed the drawing. */
 function gestureBecomesStep(live) {
   if (!live) return false;
-  if (live.kind === "move" || live.kind === "opening" || live.kind === "socket" || live.kind === "joinery-end") return Boolean(live.moved);
+  if (live.kind === "move" || live.kind === "opening" || live.kind === "socket" || live.kind === "joinery-end" || live.kind === "section-depth") return Boolean(live.moved);
   if (live.kind === "underlay-move" || live.kind === "underlay-scale" || live.kind === "underlay-rotate") return Boolean(live.moved);
   if (live.kind === "segment-end") return live.target !== "segment" || Boolean(live.moved);
   if (live.kind === "shape-vertex" || live.kind === "shape-edge") return Boolean(live.moved || live.inserted);
@@ -24513,6 +24680,14 @@ function onPointerUp(ev) {
   } else if (drag.kind === "joinery-end") {
     if (!drag.moved) store.dropUndo({ pendingOnly: true });
     else store.persist();
+  } else if (drag.kind === "section-depth") {
+    if (!drag.moved) store.dropUndo({ restore: true, pendingOnly: true });
+    else {
+      const section = sectionById(store.doc, drag.id);
+      if (section) setStatusMessage(`${section.name} now looks ${Math.round(section.cut.far * 1000)} mm deep.`, "ok");
+      store.persist();
+      afterSectionEdited(drag.id);
+    }
   } else if (drag.kind === "dim-offset" || drag.kind === "dim-text" || drag.kind === "region-label" || drag.kind === "note-leader" || drag.kind === "note-width") {
     snapGuide = null;
     if (!drag.moved) store.dropUndo({ pendingOnly: true });
@@ -34670,6 +34845,7 @@ function syncFoundationToggle() {
   const one = walls.length === 1 ? walls[0] : null;
   setHidden(el.ctxFoundationOwn, !(one && derivedFoundationUnder(one.id)));
   syncFoundationTypeSelect(walls);
+  syncFoundationOffsetField(walls);
 }
 
 /** `<option>`s for the foundation wall types. `markJob` tags the job's type. */
@@ -34699,6 +34875,36 @@ function syncFoundationTypeSelect(walls) {
     el.ctxFoundationType.dataset.html = html;
   }
 }
+
+/** Offset beside the size, for walls that have a foundation wall under them. */
+function syncFoundationOffsetField(walls) {
+  if (!el.ctxFoundationOffset) return;
+  const on = walls.filter((w) => foundationChoice(w) !== false);
+  setHidden(el.ctxFoundationOffsetWrap, !on.length);
+  if (!on.length || activeEl() === el.ctxFoundationOffset) return;
+  const values = on.map((w) => foundationOffsetFor(store.doc, w));
+  const mixed = new Set(values).size > 1;
+  el.ctxFoundationOffset.placeholder = mixed ? "Mixed" : "0";
+  el.ctxFoundationOffset.value = mixed || !values[0] ? "" : String(values[0]);
+}
+
+el.ctxFoundationOffset?.addEventListener("change", (e) => {
+  const walls = foundationToggleWalls().filter((w) => foundationChoice(w) !== false);
+  if (!walls.length) return;
+  const raw = String(e.target.value ?? "").trim();
+  const mm = raw ? parseMm(raw) : 0;
+  if (mm == null) {
+    syncFoundationOffsetField(walls);
+    return;
+  }
+  if (walls.every((w) => foundationOffsetFor(store.doc, w) === mm)) return;
+  store.pushUndo(mm === 0
+    ? historyDid("Centred the foundation wall under")
+    : `${historyDid("Set the foundation offset under")} to ${mm} mm`);
+  for (const wall of walls) setWallFoundationOffset(store.doc, wall, mm);
+  store.persist();
+  render();
+});
 
 el.ctxFoundationType?.addEventListener("change", (e) => {
   const skuId = e.target.value;
@@ -34754,6 +34960,36 @@ function syncFoundationTypeSwitch() {
   const own = foundationTypeOwnCount();
   el.foundationType.title = own ? `${own} wall${own === 1 ? "" : "s"} use${own === 1 ? "s" : ""} another type.` : "";
 }
+
+/** The job's foundation offset, in the Levels panel. Blank is centred. */
+function syncFoundationOffsetSwitch() {
+  if (!el.foundationOffset) return;
+  const show = Boolean(foundationStorey(pack?.levels));
+  setHidden(el.foundationOffsetWrap, !show);
+  if (!show || activeEl() === el.foundationOffset) return;
+  const mm = store.doc?.foundationOffset;
+  el.foundationOffset.value = mm ? String(mm) : "";
+}
+
+el.foundationOffset?.addEventListener("change", (e) => {
+  const raw = String(e.target.value ?? "").trim();
+  const mm = raw ? parseMm(raw) : 0;
+  if (mm == null) {
+    const current = store.doc?.foundationOffset;
+    e.target.value = current ? String(current) : "";
+    return;
+  }
+  const next = mm === 0 ? null : mm;
+  if ((store.doc.foundationOffset || null) === next) return;
+  store.pushUndo(next == null
+    ? "Centred the foundation walls on their walls"
+    : `Set the foundation offset to ${next} mm`);
+  if (next == null) delete store.doc.foundationOffset;
+  else store.doc.foundationOffset = next;
+  tidyFoundationOffsets(store.doc);
+  store.persist();
+  render();
+});
 
 el.ctxFoundation?.addEventListener("change", (e) => {
   const walls = foundationToggleWalls();

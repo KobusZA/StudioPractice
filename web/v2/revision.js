@@ -35,7 +35,7 @@
 // step that points it at a sheet + revision letter that already exists.
 
 import { nid } from "./model.js";
-import { clipPolyHalfspace, sectionUV } from "./section.js";
+import { clipPolyHalfspace, sectionUV, sectionViewFar } from "./section.js";
 
 /** Below this, in metres, a click-click box reads as a mis-click rather than
  * an intentional cloud - the same purpose callout.js's own minimum serves.
@@ -207,7 +207,7 @@ export function revisionCloudViewBox(rect, cut, z0, z1) {
     [rect.minX, rect.maxY],
   ];
   if (cut.mode === "section" && cut.length > 0) {
-    const far = cut.far > 0 ? cut.far : 20;
+    const far = sectionViewFar(cut);
     const origin = cut.origin;
     const along = cut.along;
     const look = cut.look;

@@ -2,10 +2,11 @@
 // whole building, so every floor plan it crosses carries the same marker: a
 // numbered head at the start of the line, the line itself, and a tick at the
 // far end. This file is the pure part: where the marker sits, what a click
-// hits, and the two edits (rename, depth). ui.js draws it and wires the clicks.
+// hits, and the edits (rename, depth, cut only). ui.js draws it and wires the clicks.
 //
-// Only the head is clickable. The line often runs over walls, and a click
-// there has to keep selecting the wall.
+// Only the head is clickable until the section is selected. The cut line often
+// runs over walls, and a click there has to keep selecting the wall. Once the
+// head is selected, the dashed far edge can be dragged to change the depth.
 
 import { parseLevelMm } from "./level-view.js";
 import { sectionById } from "./section.js";
@@ -99,5 +100,48 @@ export function setSectionDepth(doc, sectionId, text) {
   const checked = validateSectionDepth(text);
   if (!checked.ok) return checked;
   section.cut = { ...section.cut, far: checked.far };
+  return { ok: true, section };
+}
+
+/** Metres along the look direction, clamped to the depths a section may use. */
+export function sectionDepthAt(section, x, y) {
+  const cut = section?.cut;
+  if (!cut || cut.mode !== "section") return null;
+  const [ox, oy] = cut.origin;
+  const [lx, ly] = cut.look;
+  const d = (x - ox) * lx + (y - oy) * ly;
+  return Math.min(SECTION_DEPTH_MAX_M, Math.max(SECTION_DEPTH_MIN_M, d));
+}
+
+/**
+ * The section id when (x, y) is on its dashed far edge, within tolM.
+ * Cut only has no edge to drag. The cut line itself is never a hit.
+ */
+export function sectionDepthHit(section, x, y, tolM) {
+  const cut = section?.cut;
+  if (!cut || cut.mode !== "section" || cut.cutOnly) return null;
+  const far = Number(cut.far);
+  if (!(far > 0)) return null;
+  const [ox, oy] = cut.origin;
+  const [tx, ty] = cut.along;
+  const [lx, ly] = cut.look;
+  const u = (x - ox) * tx + (y - oy) * ty;
+  const d = (x - ox) * lx + (y - oy) * ly;
+  const tol = Math.max(0, Number(tolM) || 0);
+  if (u < -tol || u > cut.length + tol) return null;
+  if (Math.abs(d - far) > tol) return null;
+  return section.id;
+}
+
+/** Show the slice only, or bring the stored depth back. The typed depth is kept either way. */
+export function setSectionCutOnly(doc, sectionId, on) {
+  const section = sectionById(doc, sectionId);
+  if (!section) return { ok: false, message: "That section no longer exists." };
+  if (on) section.cut = { ...section.cut, cutOnly: true };
+  else {
+    const next = { ...section.cut };
+    delete next.cutOnly;
+    section.cut = next;
+  }
   return { ok: true, section };
 }

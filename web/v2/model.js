@@ -241,6 +241,9 @@ export function emptyDoc() {
     // The type those foundation walls take. Null follows the template's. A
     // wall's own `foundationSku` still wins.
     foundationWallSku: null,
+    // Millimetres the foundation wall sits off the wall centreline. Null is
+    // centred. Positive is to the left, walking from the wall's start to its end.
+    foundationOffset: null,
     // Storeys this document added beyond the ones the template names - see
     // level-view.js's insertLevel(). Kept on the document, never merged into
     // the pack, because the pack is regenerated from the template.
@@ -324,6 +327,20 @@ function foundationEdgesOf(room) {
     edges[index] = value;
   }
   return Object.keys(edges).length ? { foundationEdges: edges } : {};
+}
+
+/** Room sides with their own foundation offset, in millimetres. 0 is kept:
+ * it centres that side when the job's offset is not zero. */
+function foundationOffsetsOf(room) {
+  const raw = room?.foundationOffsets;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const offsets = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || typeof value !== "number" || !Number.isFinite(value)) continue;
+    offsets[index] = value;
+  }
+  return Object.keys(offsets).length ? { foundationOffsets: offsets } : {};
 }
 
 /** Room sides with their own foundation wall type. Empty and junk are dropped. */
@@ -1234,6 +1251,8 @@ export function normalizeDoc(raw) {
     ...foundationEdgesOf(room),
     // Sides whose foundation wall is not the job's type, by edge index.
     ...foundationSkusOf(room),
+    // Sides whose foundation wall is not on the job's offset, by edge index.
+    ...foundationOffsetsOf(room),
     // Finish rules: what goes on this room's walls and floor.
     finishes: normalizeRoomFinishes(room.finishes),
     // A bound room keeps the point the user clicked inside the walls. Absent
@@ -1271,6 +1290,7 @@ export function normalizeDoc(raw) {
       ...(seg.top === "level-above" && Number.isFinite(seg.topOffset) && seg.topOffset !== 0 ? { topOffset: seg.topOffset } : {}),
       ...(typeof seg.foundation === "boolean" ? { foundation: seg.foundation } : {}),
       ...(typeof seg.foundationSku === "string" && seg.foundationSku ? { foundationSku: seg.foundationSku } : {}),
+      ...(typeof seg.foundationOffset === "number" && Number.isFinite(seg.foundationOffset) ? { foundationOffset: seg.foundationOffset } : {}),
       ...(location === "exterior" || location === "interior" ? { location } : {}),
       ...(arc ? { arc } : {}),
       ...(fillet ? { fillet } : {}),
@@ -1418,11 +1438,13 @@ export function normalizeDoc(raw) {
       const length = Number(s?.cut?.length);
       if (!s?.id || !origin || !along || !look || !Number.isFinite(length) || length <= 0) return null;
       const far = Number(s.cut.far);
+      const cut = { mode: "section", origin, along, look, length, far: far > 0 ? far : 20 };
+      if (s.cut.cutOnly === true) cut.cutOnly = true;
       return {
         id: s.id,
         ...(Number.isInteger(s.number) && s.number > 0 ? { number: s.number } : {}),
         name: typeof s.name === "string" && s.name.trim() ? s.name.trim() : "Section",
-        cut: { mode: "section", origin, along, look, length, far: far > 0 ? far : 20 },
+        cut,
       };
     })
     .filter(Boolean);
@@ -1529,6 +1551,9 @@ export function normalizeDoc(raw) {
   doc.levelsStart = raw.levelsStart === "pending" || raw.levelsStart === "done" ? raw.levelsStart : null;
   doc.foundationWalls = raw.foundationWalls !== false;
   doc.foundationWallSku = typeof raw.foundationWallSku === "string" && raw.foundationWallSku ? raw.foundationWallSku : null;
+  doc.foundationOffset = typeof raw.foundationOffset === "number" && Number.isFinite(raw.foundationOffset) && raw.foundationOffset !== 0
+    ? raw.foundationOffset
+    : null;
   // `num` rather than `Number(x)`: null and "" both coerce to 0, which would
   // silently turn an unstated floor-to-ceiling into a floor-to-ceiling of zero.
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);

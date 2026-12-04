@@ -11,10 +11,14 @@ import {
   deriveWalls,
   drawnSegmentFromWall,
   foundationChecks,
+  foundationOffsetFor,
+  foundationPlanThickness,
   foundationWallSkuId,
   foundationWallTypes,
   setWallFoundation,
+  setWallFoundationOffset,
   setWallFoundationSku,
+  tidyFoundationOffsets,
   tidyFoundationSkus,
 } from "../walls.js";
 import { ceilingElevation, fflText, floorLevel, roomCeilingHeight, spotLevelLabel } from "../floor-levels.js";
@@ -290,6 +294,73 @@ test("drawing a foundation wall as its own wall keeps the type chosen for it", (
   const doc = normalizeDoc({ segments: [seg("w1", 0, 0, 6, 0, { foundationSku: FND_PERIMETER })] });
   const f = derived(deriveWalls(doc, pack)).find((w) => w.hostWallId === "w1");
   assert.equal(drawnSegmentFromWall(f, pack).sku, FND_PERIMETER);
+});
+
+test("a foundation offset moves that wall's foundation to the left, and 0 centres it again", () => {
+  const doc = normalizeDoc({ segments: [seg("w1", 0, 0, 6, 0), seg("w2", 0, 3, 6, 3)] });
+  const w1 = deriveWalls(doc, pack).find((w) => w.id === "w1");
+  setWallFoundationOffset(doc, w1, 50);
+  assert.equal(doc.segments[0].foundationOffset, 50);
+  const found = derived(deriveWalls(doc, pack));
+  const under1 = found.find((f) => f.hostWallId === "w1");
+  const under2 = found.find((f) => f.hostWallId === "w2");
+  near(under1.y1, 0.05);
+  near(under1.y2, 0.05);
+  near(under1.x1, 0);
+  near(under2.y1, 3, "the other wall stays on its line");
+  const again = normalizeDoc(JSON.parse(JSON.stringify(doc)));
+  assert.equal(again.segments[0].foundationOffset, 50);
+  setWallFoundationOffset(doc, w1, 0);
+  assert.equal(doc.segments[0].foundationOffset, undefined);
+  near(derived(deriveWalls(doc, pack)).find((f) => f.hostWallId === "w1").y1, 0);
+});
+
+test("the job's foundation offset applies to every wall, and a wall can centre itself", () => {
+  const doc = normalizeDoc({ segments: [seg("w1", 0, 0, 6, 0)], foundationOffset: 50 });
+  assert.equal(doc.foundationOffset, 50);
+  near(derived(deriveWalls(doc, pack))[0].y1, 0.05);
+  const wall = deriveWalls(doc, pack).find((w) => w.id === "w1");
+  setWallFoundationOffset(doc, wall, 0);
+  assert.equal(doc.segments[0].foundationOffset, 0);
+  near(derived(deriveWalls(doc, pack)).find((f) => f.hostWallId === "w1").y1, 0);
+  doc.foundationOffset = 0;
+  tidyFoundationOffsets(doc);
+  assert.equal(doc.segments[0].foundationOffset, undefined);
+  assert.equal(normalizeDoc({ foundationOffset: 0 }).foundationOffset, null);
+  assert.equal(foundationOffsetFor(doc, {}), 0);
+});
+
+test("a shared room wall stores its foundation offset on both rooms", () => {
+  const doc = normalizeDoc({ rooms: [room("r1", 0, 0, 4, 4), room("r2", 4, 0, 4, 4)] });
+  const shared = deriveWalls(doc, pack).find((w) => w.shared);
+  setWallFoundationOffset(doc, shared, -50);
+  assert.equal(doc.rooms[0].foundationOffsets[1], -50);
+  assert.equal(doc.rooms[1].foundationOffsets[3], -50);
+  const again = normalizeDoc(JSON.parse(JSON.stringify(doc)));
+  const sharedAgain = deriveWalls(again, pack).find((w) => w.shared);
+  const under = derived(deriveWalls(again, pack)).filter((f) => f.hostWallId === sharedAgain.id || f.hostWallIds?.includes(sharedAgain.id));
+  assert.equal(under.length, 1);
+  const len = Math.hypot(sharedAgain.x2 - sharedAgain.x1, sharedAgain.y2 - sharedAgain.y1);
+  const leftX = -(sharedAgain.y2 - sharedAgain.y1) / len;
+  const leftY = (sharedAgain.x2 - sharedAgain.x1) / len;
+  near(under[0].x1 - sharedAgain.x1, leftX * -0.05);
+  near(under[0].y1 - sharedAgain.y1, leftY * -0.05);
+});
+
+test("the default foundation type stays 220 mm wide, and another stated thickness is drawn at that thickness", () => {
+  const plain = pack.skus.find((s) => s.id === FND_WALL);
+  const perimeter = pack.skus.find((s) => s.id === FND_PERIMETER);
+  near(foundationPlanThickness(pack, plain), 0.22);
+  near(foundationPlanThickness(pack, perimeter), 0.22);
+  const widePack = {
+    ...pack,
+    skus: [...pack.skus, { id: "WIDE", name: "300 foundation", category: "foundation", geometry: { thickness: 0.3, width: 0.3 } }],
+  };
+  const doc = normalizeDoc({ segments: [seg("w1", 0, 0, 6, 0, { foundationSku: "WIDE" })] });
+  const found = derived(deriveWalls(doc, widePack)).find((f) => f.hostWallId === "w1");
+  assert.equal(found.sku, "WIDE");
+  near(found.thickness, 0.3);
+  near(derived(deriveWalls(roomDoc(), pack))[0].thickness, 0.22);
 });
 
 // --- 6. Hand-drawn wins ------------------------------------------------------

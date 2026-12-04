@@ -11,6 +11,15 @@ import { nid } from "./model.js";
 
 export const SECTION_FAR_M = 20;
 export const SECTION_U_PAD = 0.4;
+/** How far a "cut only" section still looks, so the sliced faces remain and everything behind them drops out. */
+export const SECTION_CUT_ONLY_M = 0.02;
+
+/** The depth a section actually shows. Cut only keeps a sliver on the line; a missing depth is the 20 m default. */
+export function sectionViewFar(cut) {
+  if (cut?.cutOnly) return SECTION_CUT_ONLY_M;
+  const far = Number(cut?.far);
+  return far > 0 ? far : SECTION_FAR_M;
+}
 
 function xy(p) {
   if (Array.isArray(p)) return [Number(p[0]), Number(p[1])];
@@ -67,7 +76,9 @@ export function flipSectionCut(cut) {
   const along = cut.along;
   if (!along || along.length < 2) return null;
   const end = [ox + along[0] * cut.length, oy + along[1] * cut.length];
-  return sectionFromClicks(end, [ox, oy], cut.far);
+  const flipped = sectionFromClicks(end, [ox, oy], cut.far);
+  if (flipped && cut.cutOnly) flipped.cutOnly = true;
+  return flipped;
 }
 
 export function sectionDot(p, origin, n) {
@@ -139,7 +150,7 @@ export function clipFacesForSection(faces, cut) {
   const along = cut.along;
   const look = cut.look;
   const length = cut.length;
-  const far = cut.far ?? SECTION_FAR_M;
+  const far = sectionViewFar(cut);
   const out = [];
   for (const face of faces || []) {
     const src = face.pts || [];

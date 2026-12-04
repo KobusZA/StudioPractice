@@ -291,8 +291,15 @@ rooms. A value that matches the job is not stored. The type follows the same
 pattern: `doc.foundationWallSku` is the job's (null follows
 `system.defaultFoundationWallSku`), a drawn wall's `foundationSku` and a room's
 `foundationSkus` (by edge index) override it, and a type that matches the job
-is not stored. A strip footing or unknown id falls back. A foundation wall drawn by
-hand along the wall replaces the derived one. All of this is additive, with
+is not stored. A strip footing or unknown id falls back. The drawn width
+stays 220 mm where the type still states 240; any other stated thickness is
+the width. `doc.foundationOffset` is how far, in millimetres, the foundation
+wall sits off the wall centreline (null is centred; positive is to the left
+walking from the wall's start to its end). A drawn wall's `foundationOffset`
+and a room's `foundationOffsets` (by edge index) override it, and 0 is stored
+when it centres a wall whose job offset is not 0. A value that matches the job
+is not stored. A foundation wall drawn by
+hand along the wall replaces the derived one and keeps the line it was drawn on. All of this is additive, with
 no `DOC_SCHEMA` bump: a document saved earlier has no offsets and no build-up,
 so it draws as before apart from the derived foundation walls.
 

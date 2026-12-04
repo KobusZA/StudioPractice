@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261202-levels-card" />
+  <link rel="stylesheet" href="./v2.css?v=20261203-foundation-overlay" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -428,6 +428,12 @@
             <label class="level-build-up level-foundation-type" id="v2-foundation-type-wrap" hidden title="The type every foundation wall takes unless its wall states its own.">Foundation wall type
               <select id="v2-foundation-type"></select>
             </label>
+            <label class="level-build-up" id="v2-foundation-offset-wrap" hidden title="How far every foundation wall sits off its wall's centreline. Positive is to the left as you walk from the start of the wall to the end. Blank or 0 keeps them centred. A wall can set its own.">Offset from wall
+              <span class="plan-context-field">
+                <input id="v2-foundation-offset" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Foundation offset from the wall, mm" />
+                <span>mm</span>
+              </span>
+            </label>
             </div>
           </div>
           <button type="button" class="panel-resize panel-resize-levels" id="v2-resize-levels"
@@ -808,8 +814,14 @@
             <span id="v2-ctx-foundation-label">Foundation wall under it</span>
             <small id="v2-ctx-foundation-note"></small>
           </label>
-          <label id="v2-ctx-foundation-type-wrap" hidden title="The type of the foundation wall under this wall. The job's type is set in the Levels panel.">Foundation type
+          <label id="v2-ctx-foundation-type-wrap" hidden title="The size of the foundation wall under this wall. The job's type is set in the Levels panel.">Size
             <select id="v2-ctx-foundation-type"></select>
+          </label>
+          <label id="v2-ctx-foundation-offset-wrap" hidden title="How far this foundation wall sits off the wall's centreline. Positive is to the left as you walk from the start of the wall to the end. Blank or 0 centres it.">Offset
+            <span class="plan-context-field">
+              <input id="v2-ctx-foundation-offset" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Foundation offset, mm" />
+              <span>mm</span>
+            </span>
           </label>
           <button type="button" id="v2-ctx-foundation-own" hidden title="Turn the foundation wall under this wall into a drawn wall you can edit">Draw foundation as its own wall</button>
           <div class="floor-card-wrap" id="v2-ctx-floor-wrap" hidden>
@@ -1531,7 +1543,7 @@
             </div>
             <div class="about-info-content">
               <span class="about-info-label">Release</span>
-              <span class="about-info-value">2 December 2026, 23:32</span>
+              <span class="about-info-value">4 December 2026, 16:30</span>
             </div>
           </div>
           <div class="about-info-item">
@@ -1660,6 +1672,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261202-levels-card"></script>
+  <script type="module" src="./ui.js?v=20261203-foundation-overlay"></script>
 </body>
 </html>

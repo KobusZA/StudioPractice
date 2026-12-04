@@ -14,6 +14,8 @@ import {
   clipPolyHalfspace,
   sectionUV,
   SECTION_FAR_M,
+  SECTION_CUT_ONLY_M,
+  sectionViewFar,
 } from "../section.js";
 
 const pack = normalizePackUnits(
@@ -57,6 +59,8 @@ test("flipping a cut looks the other way along the same line", () => {
   assert.ok(Math.abs(back.origin[0] - cut.origin[0]) < 1e-9);
   assert.ok(Math.abs(back.look[1] - cut.look[1]) < 1e-9);
   assert.equal(flipSectionCut(null), null);
+  cut.cutOnly = true;
+  assert.equal(flipSectionCut(cut).cutOnly, true);
 });
 
 test("a zero-length cut is refused rather than invented", () => {
@@ -83,6 +87,11 @@ test("geometry behind the cut is clipped off, the cut face is kept", () => {
   assert.ok(kept.some((f) => f.pts.every((p) => p[1] > 0.5)), "beyond the cut still shows");
   const receding = kept.filter((f) => f.pts.some((p) => p[1] > 0.5));
   assert.ok(receding.every((f) => !f.cut), "faces that run into the look volume are not poche");
+  const slice = { ...cut, cutOnly: true };
+  assert.equal(sectionViewFar(slice), SECTION_CUT_ONLY_M);
+  const only = clipFacesForSection([behind, onCut, ahead], slice);
+  assert.ok(only.some((f) => f.cut), "the sliced wall stays");
+  assert.equal(only.some((f) => f.pts.every((p) => p[1] > 0.5)), false, "cut only drops what stands behind the line");
 });
 
 test("a gable slope is projection, not a hatched cut", () => {

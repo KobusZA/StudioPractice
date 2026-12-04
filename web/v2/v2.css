@@ -4070,7 +4070,9 @@ input.level-rail-name:focus { outline: none; }
   padding-bottom: 0;
 }
 .level-foundation-type { margin-top: 6px; }
-.level-foundation-type[hidden] { display: none; }
+.level-foundation-type[hidden],
+#v2-foundation-offset-wrap[hidden] { display: none; }
+#v2-foundation-offset-wrap { margin-top: 6px; }
 .level-foundation-type select {
   max-width: 11em;
   font-size: 0.78rem;
@@ -9508,6 +9510,9 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 .section-marker-pop input { font: inherit; padding: 2px 4px; border: 1px solid var(--line); border-radius: 2px; }
 .section-marker-pop .smp-name { width: 9rem; }
 .section-marker-pop .smp-depth { width: 6rem; text-align: right; }
+.section-marker-pop .smp-cut { gap: 6px; }
+.section-marker-pop input:disabled { opacity: 0.45; }
+.section-marker-pop .smp-open { justify-self: start; font: inherit; padding: 2px 8px; cursor: pointer; }
 .section-marker-pop p { margin: 0; color: var(--ink-soft); font-size: 0.72rem; }
 
 

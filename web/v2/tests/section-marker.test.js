@@ -6,8 +6,11 @@ import { normalizeDoc } from "../model.js";
 import {
   hitSectionHead,
   renameSection,
+  sectionDepthAt,
+  sectionDepthHit,
   sectionHeadLabel,
   sectionMarkerGeometry,
+  setSectionCutOnly,
   setSectionDepth,
   validateSectionDepth,
   validateSectionName,
@@ -84,6 +87,23 @@ test("a deleted section is a plain message, not a crash", () => {
   assert.match(setSectionDepth(doc, "nope", "3000").message, /no longer exists/);
 });
 
+test("the dashed depth line is a hit, the cut line is not, and cut only has nothing to drag", () => {
+  const { doc, one } = jobWithSections();
+  setSectionDepth(doc, one.id, "6000");
+  assert.equal(sectionDepthHit(one, 5, 6, 0.2), one.id);
+  assert.equal(sectionDepthHit(one, 5, 0, 0.2), null, "the cut line stays with the wall under it");
+  assert.equal(sectionDepthHit(one, 5, 8, 0.2), null);
+  near(sectionDepthAt(one, 5, 3.2), 3.2);
+  near(sectionDepthAt(one, 5, 0.01), 0.1, "a drag onto the line stops at the shallowest depth");
+  setSectionCutOnly({ sections: [one] }, one.id, true);
+  assert.equal(one.cut.cutOnly, true);
+  near(one.cut.far, 6, "cut only keeps the depth for when it is turned off");
+  assert.equal(sectionDepthHit(one, 5, 6, 0.2), null);
+  setSectionCutOnly({ sections: [one] }, one.id, false);
+  assert.equal(one.cut.cutOnly, undefined);
+  assert.equal(sectionDepthHit(one, 5, 6, 0.2), one.id);
+});
+
 test("a saved name and depth survive a save and reload", () => {
   const { doc, one } = jobWithSections();
   renameSection(doc, one.id, "Stair");
@@ -92,4 +112,7 @@ test("a saved name and depth survive a save and reload", () => {
   const back = again.sections.find((s) => s.id === one.id);
   assert.equal(back.name, "Stair");
   near(back.cut.far, 8);
+  setSectionCutOnly(doc, one.id, true);
+  const cutOnly = normalizeDoc(JSON.parse(JSON.stringify(doc)));
+  assert.equal(cutOnly.sections.find((s) => s.id === one.id).cut.cutOnly, true);
 });

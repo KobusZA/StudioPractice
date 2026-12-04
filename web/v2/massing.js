@@ -29,8 +29,8 @@ import { clipPolygon, pointInPoly } from "./geom.js";
 import { figureFaces } from "./scale-figures.js";
 import { gableForForm, roofRidgeAlongX } from "./roof.js";
 import {
-  SECTION_FAR_M,
   SECTION_U_PAD,
+  sectionViewFar,
   clipFacesForSection,
   projectSectionPoint,
   sectionDot,
@@ -1738,7 +1738,7 @@ function clipSegmentHalf(a, b, origin, n, keepMin) {
  */
 export function clipServiceSegment(a, b, cut) {
   if (!a || !b || !cut || cut.mode !== "section") return [a, b];
-  const far = Number(cut.far) > 0 ? cut.far : SECTION_FAR_M;
+  const far = sectionViewFar(cut);
   const length = Number(cut.length) > 0 ? cut.length : 0;
   const planes = [
     [cut.look, 0],

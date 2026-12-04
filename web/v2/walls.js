@@ -53,6 +53,20 @@ export function isStripFooting(sku) {
   return w > t + 1e-6 && Math.abs(t - d) < 1e-4;
 }
 
+/**
+ * Plan thickness of a derived foundation wall. The firm's thickness (220 mm)
+ * wins where a template type still states 240. Any other stated thickness is
+ * the size chosen for that wall.
+ */
+export function foundationPlanThickness(pack, sku) {
+  const firm = foundationWallThickness(pack);
+  const stated = drawnWallThickness(sku);
+  if (!(stated > 0)) return firm;
+  if (Math.abs(stated - firm) < 1e-4) return stated;
+  if (Math.abs(stated - 0.24) < 1e-4 && Math.abs(firm - 0.22) < 1e-4) return firm;
+  return stated;
+}
+
 /** Plan thickness of a drawn wall/foundation segment. */
 export function drawnWallThickness(sku) {
   const g = sku?.geometry || {};
@@ -306,6 +320,7 @@ export function deriveDrawnWalls(doc, pack, minLength = 0.3) {
       status: objectStatus(seg),
       ...(typeof seg.foundation === "boolean" ? { foundation: seg.foundation } : {}),
       ...(typeof seg.foundationSku === "string" && seg.foundationSku ? { foundationSku: seg.foundationSku } : {}),
+      ...(typeof seg.foundationOffset === "number" && Number.isFinite(seg.foundationOffset) ? { foundationOffset: seg.foundationOffset } : {}),
       ...(arc ? { arc: { radius: arc.radius, side: arc.side, ...(arc.major ? { major: true } : {}) } } : {}),
     };
     drawnWall.roomIds = adjoining(drawnWall, arc ? { x: arc.crownX, y: arc.crownY } : null);
@@ -1009,7 +1024,82 @@ function foundationStamp(doc, edges) {
   }
   const sku = edges.map((e) => foundationEdgeSku(doc, e.roomId, e.edgeIndex)).find(Boolean);
   if (sku) out.foundationSku = sku;
+  const offset = edges.map((e) => foundationEdgeOffset(doc, e.roomId, e.edgeIndex)).find((n) => typeof n === "number");
+  if (typeof offset === "number") out.foundationOffset = offset;
   return out;
+}
+
+/** Millimetres the foundation wall sits off the wall centreline. Positive is
+ * to the left walking from the wall's start to its end. The wall's own value
+ * wins, including 0; otherwise the job's, otherwise centred. */
+export function foundationOffsetFor(doc, wall) {
+  if (typeof wall?.foundationOffset === "number" && Number.isFinite(wall.foundationOffset)) return wall.foundationOffset;
+  return typeof doc?.foundationOffset === "number" && Number.isFinite(doc.foundationOffset) ? doc.foundationOffset : 0;
+}
+
+/** A room side's own offset, or undefined when that side follows the job. */
+export function foundationEdgeOffset(doc, roomId, edgeIndex) {
+  const room = (doc?.rooms || []).find((r) => r.id === roomId);
+  const mm = room?.foundationOffsets?.[edgeIndex];
+  return typeof mm === "number" && Number.isFinite(mm) ? mm : undefined;
+}
+
+/**
+ * The sideways offset for one wall, stored where its type is: on the segment,
+ * or on each room side. A value that matches the job is not stored.
+ */
+export function setWallFoundationOffset(doc, wall, mm) {
+  if (!wall || typeof mm !== "number" || !Number.isFinite(mm)) return;
+  const job = foundationOffsetFor(doc, null);
+  const own = mm === job ? null : mm;
+  if (wall.drawn) {
+    const seg = (doc?.segments || []).find((s) => s.id === wall.id);
+    if (!seg) return;
+    if (own === null) delete seg.foundationOffset;
+    else seg.foundationOffset = own;
+    return;
+  }
+  for (const edge of wall.edges || []) {
+    const room = (doc?.rooms || []).find((r) => r.id === edge.roomId);
+    if (!room) continue;
+    if (own === null) {
+      if (!room.foundationOffsets) continue;
+      delete room.foundationOffsets[edge.edgeIndex];
+      if (!Object.keys(room.foundationOffsets).length) delete room.foundationOffsets;
+    } else {
+      if (!room.foundationOffsets) room.foundationOffsets = {};
+      room.foundationOffsets[edge.edgeIndex] = own;
+    }
+  }
+}
+
+/** Drop every wall's own offset that now matches the job's. */
+export function tidyFoundationOffsets(doc) {
+  const job = foundationOffsetFor(doc, null);
+  const stale = (mm) => mm === job;
+  for (const seg of doc?.segments || []) {
+    if (typeof seg.foundationOffset === "number" && stale(seg.foundationOffset)) delete seg.foundationOffset;
+  }
+  for (const room of doc?.rooms || []) {
+    if (!room.foundationOffsets) continue;
+    for (const [k, v] of Object.entries(room.foundationOffsets)) if (stale(v)) delete room.foundationOffsets[k];
+    if (!Object.keys(room.foundationOffsets).length) delete room.foundationOffsets;
+  }
+}
+
+/** Shift a centreline to its left by `metres`. Zero leaves the line alone. */
+function shiftCentreline(x1, y1, x2, y2, metres) {
+  if (!metres) return { x1, y1, x2, y2 };
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (!(len > EPS)) return { x1, y1, x2, y2 };
+  const lx = -(y2 - y1) / len;
+  const ly = (x2 - x1) / len;
+  return {
+    x1: x1 + lx * metres,
+    y1: y1 + ly * metres,
+    x2: x2 + lx * metres,
+    y2: y2 + ly * metres,
+  };
 }
 
 /** The type of the foundation wall under `wall`: its own choice, else the job's. */
@@ -1151,7 +1241,6 @@ const MIN_FOUNDATION_HEIGHT = 0.02;
 export function deriveFoundationWalls(doc, pack, walls) {
   const home = foundationStorey(pack?.levels);
   if (!home || !foundationWallSkuId(pack, doc)) return [];
-  const thickness = foundationWallThickness(pack);
   const bottom = home.elevation;
   const make = (host, top, x1, y1, x2, y2, lo, hi, extra = {}) => ({
     id: `f:${host.id}:${lo.toFixed(3)}:${hi.toFixed(3)}`,
@@ -1162,7 +1251,7 @@ export function deriveFoundationWalls(doc, pack, walls) {
     length: hi - lo,
     sku: foundationSkuFor(doc, pack, host),
     category: "foundation",
-    thickness,
+    thickness: foundationPlanThickness(pack, skuById(pack, foundationSkuFor(doc, pack, host))),
     height: top - bottom,
     top: null,
     level: home.id,
@@ -1182,22 +1271,26 @@ export function deriveFoundationWalls(doc, pack, walls) {
   const groups = new Map();
   for (const { wall, base } of foundationHosts(doc, pack, walls)) {
     if (base - bottom < MIN_FOUNDATION_HEIGHT) continue;
+    const shiftM = foundationOffsetFor(doc, wall) / 1000;
+    const line = shiftCentreline(wall.x1, wall.y1, wall.x2, wall.y2, shiftM);
     if (wall.arc) {
-      out.push(make(wall, base, wall.x1, wall.y1, wall.x2, wall.y2, 0, wall.length, {
-        arc: { ...wall.arc },
+      const radius = wall.arc.radius + (wall.arc.side === 1 ? -shiftM : shiftM);
+      const rebuilt = arcFromRadius(line.x1, line.y1, line.x2, line.y2, radius, wall.arc.side, wall.arc.major === true);
+      out.push(make(wall, base, line.x1, line.y1, line.x2, line.y2, 0, wall.length, {
+        ...(rebuilt ? { arc: { radius: rebuilt.radius, side: rebuilt.side, ...(rebuilt.major ? { major: true } : {}) } } : {}),
         hostWallIds: [wall.id],
       }));
       continue;
     }
-    if (segLength(wall.x1, wall.y1, wall.x2, wall.y2) < EPS) continue;
-    const key = lineKey(wall.x1, wall.y1, wall.x2, wall.y2);
+    if (segLength(line.x1, line.y1, line.x2, line.y2) < EPS) continue;
+    const key = lineKey(line.x1, line.y1, line.x2, line.y2);
     if (!groups.has(key)) {
-      const basis = lineBasis(wall.x1, wall.y1, wall.x2, wall.y2);
-      groups.set(key, { basis, offset: offsetOf(basis, wall.x1, wall.y1), pieces: [] });
+      const basis = lineBasis(line.x1, line.y1, line.x2, line.y2);
+      groups.set(key, { basis, offset: offsetOf(basis, line.x1, line.y1), pieces: [] });
     }
     const g = groups.get(key);
-    const s1 = projectOnBasis(g.basis, wall.x1, wall.y1);
-    const s2 = projectOnBasis(g.basis, wall.x2, wall.y2);
+    const s1 = projectOnBasis(g.basis, line.x1, line.y1);
+    const s2 = projectOnBasis(g.basis, line.x2, line.y2);
     g.pieces.push({ lo: Math.min(s1, s2), hi: Math.max(s1, s2), top: base, wall });
   }
 
