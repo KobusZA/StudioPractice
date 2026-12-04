@@ -95,7 +95,7 @@ export function drawServiceLevel(ctx, o) {
     const flag = !ghost ? wallFlags?.get(m.edge.id) : null;
     if (flag?.level === "obstruction" || flag?.level === "warn") {
       ctx.save();
-      ctx.strokeStyle = flag.level === "obstruction" ? "rgba(178,69,30,0.32)" : "rgba(168,106,0,0.3)";
+      ctx.strokeStyle = flag.level === "obstruction" ? "rgba(155,44,44,0.55)" : "rgba(168,106,0,0.3)";
       ctx.lineWidth = runWidth(pack, m.edge, scale) + 9;
       ctx.beginPath();
       ctx.moveTo(ax, ay);

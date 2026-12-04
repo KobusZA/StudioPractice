@@ -133,6 +133,21 @@ export function sectionDepthHit(section, x, y, tolM) {
   return section.id;
 }
 
+/**
+ * Replace the cut line and the side it looks toward.
+ * The depth and the cut-only choice stay as they were.
+ */
+export function setSectionLine(doc, sectionId, cut) {
+  const section = sectionById(doc, sectionId);
+  if (!section) return { ok: false, message: "That section no longer exists." };
+  if (!cut || cut.mode !== "section") return { ok: false, message: "That is not a section line." };
+  const next = { ...cut, far: section.cut.far };
+  if (section.cut.cutOnly) next.cutOnly = true;
+  else delete next.cutOnly;
+  section.cut = next;
+  return { ok: true, section };
+}
+
 /** Show the slice only, or bring the stored depth back. The typed depth is kept either way. */
 export function setSectionCutOnly(doc, sectionId, on) {
   const section = sectionById(doc, sectionId);

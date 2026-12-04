@@ -22,7 +22,12 @@ import {
   retypeSelection,
   rotateSelection,
   selectionBounds,
+  canJoinPair,
   collinearWallJoints,
+  cutPickable,
+  mergePickable,
+  splitLinearAt,
+  splitPickKind,
   splitSelection,
   splitWallAt,
 } from "../modify.js";
@@ -471,6 +476,57 @@ test("join refuses walls of different types rather than picking one", () => {
   const result = joinSelection(doc, [ref("segment", "w1"), ref("segment", "w2")]);
   assert.equal(result.ok, false);
   assert.match(result.message, /different types/);
+});
+
+test("split pick is a single rectangle or a long wall, beam or line", () => {
+  const doc = docWith({
+    rooms: [room("a", 0, 0, 6, 2), room("tiny", 0, 0, 0.2, 0.2)],
+    segments: [wall("w1", 0, 0, 6, 0), wall("short", 0, 0, 0.05, 0)],
+    beams: [{ id: "b1", sku: "B1", x1: 0, y1: 1, x2: 4, y2: 1 }],
+    lines: [{ id: "l1", x1: 0, y1: 2, x2: 3, y2: 2 }],
+  });
+  assert.equal(splitPickKind(doc, ref("room", "a")), "shape");
+  assert.equal(splitPickKind(doc, ref("room", "tiny")), null);
+  assert.equal(splitPickKind(doc, ref("segment", "w1")), "linear");
+  assert.equal(splitPickKind(doc, ref("segment", "short")), null);
+  assert.equal(splitPickKind(doc, ref("beam", "b1")), "linear");
+  assert.equal(splitPickKind(doc, ref("line", "l1")), "linear");
+  doc.rooms[0].shape = { kind: "poly", points: [[0, 0], [4, 0], [4, 2]] };
+  assert.equal(splitPickKind(doc, ref("room", "a")), null);
+});
+
+test("a beam splits at the chosen point", () => {
+  const doc = docWith({ beams: [{ id: "b1", sku: "B1", x1: 0, y1: 0, x2: 4, y2: 0 }] });
+  const result = splitLinearAt(doc, ref("beam", "b1"), { x: 1, y: 0 });
+  assert.equal(result.ok, true);
+  assert.equal(doc.beams.length, 2);
+  assert.equal(doc.beams[0].x2, 1);
+  assert.equal(doc.beams[1].x1, 1);
+  assert.equal(doc.beams[1].x2, 4);
+});
+
+test("cut pick is a wall, beam or line, and join pick is a collinear pair that meets", () => {
+  const doc = docWith({
+    segments: [wall("w1", 0, 0, 2, 0), wall("w2", 2, 0, 4, 0), wall("w3", 2, 0, 2, 2, "W1")],
+    lines: [{ id: "l1", x1: 0, y1: 1, x2: 2, y2: 1 }],
+  });
+  assert.equal(cutPickable(doc, ref("segment", "w1")), true);
+  assert.equal(cutPickable(doc, ref("line", "l1")), true);
+  assert.equal(cutPickable(doc, ref("room", "missing")), false);
+  assert.equal(canJoinPair(doc, ref("segment", "w1"), ref("segment", "w2")), true);
+  assert.equal(canJoinPair(doc, ref("segment", "w1"), ref("segment", "w3")), false);
+});
+
+test("merge pick stays on one kind and refuses a free polygon", () => {
+  const doc = docWith({
+    rooms: [room("a", 0, 0, 2, 2), room("b", 2, 0, 2, 2)],
+    slabs: [{ id: "s1", sku: "F1", shape: rectShape(0, 0, 4, 4) }],
+  });
+  assert.equal(mergePickable(doc, ref("room", "a"), null), true);
+  assert.equal(mergePickable(doc, ref("room", "b"), "room"), true);
+  assert.equal(mergePickable(doc, ref("slab", "s1"), "room"), false);
+  doc.rooms[0].shape = { kind: "poly", points: [[0, 0], [2, 0], [2, 2]] };
+  assert.equal(mergePickable(doc, ref("room", "a"), null), false);
 });
 
 test("cut and join round-trip a wall", () => {

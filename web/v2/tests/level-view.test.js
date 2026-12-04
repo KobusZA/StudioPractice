@@ -35,6 +35,7 @@ import {
   stationDisplay,
   sectionMm,
   railLabelYs,
+  overviewStack,
   sectionPartShown,
   planShowableLevels,
   fadedPlanLevels,
@@ -450,6 +451,36 @@ test("section heights use a true minus, a thin-space separator and an optional p
   assert.equal(sectionMm(2.902, true), "+2\u202f902");
   assert.equal(sectionMm(3.12), "3\u202f120");
   assert.equal(sectionMm(NaN), "—");
+});
+
+test("a short building fills the overview instead of collapsing into the ground", () => {
+  assert.equal(overviewStack([]), null);
+  const stack = overviewStack([
+    { id: "f", elevation: -0.6 },
+    { id: "gf", elevation: 0, floorToCeiling: 2.902 },
+  ], "gf");
+  const [fdn, gf] = stack.floors;
+  assert.equal(gf.active, true);
+  assert.equal(fdn.active, false);
+  assert.ok(fdn.y > stack.earthY);
+  assert.ok(Math.abs(gf.y - stack.earthY) < 0.5);
+  assert.ok(Math.abs(fdn.labelY - gf.labelY) >= 14);
+  assert.ok(stack.ceilingY < gf.y);
+  assert.ok(gf.y - stack.ceilingY > stack.height * 0.4);
+});
+
+test("overview keeps a tall house in proportion and its labels readable", () => {
+  const stack = overviewStack([
+    { id: "f", elevation: -0.6 },
+    { id: "gf", elevation: 0 },
+    { id: "l1", elevation: 3 },
+    { id: "l2", elevation: 6, floorToCeiling: 2.9 },
+  ], "gf");
+  const ticks = stack.floors.map((f) => f.y);
+  assert.ok(ticks[0] > ticks[1] && ticks[1] > ticks[2] && ticks[2] > ticks[3]);
+  assert.ok(ticks[1] - ticks[2] > (ticks[0] - ticks[1]) * 3);
+  const labels = stack.floors.map((f) => f.labelY).sort((a, b) => a - b);
+  for (let i = 1; i < labels.length; i++) assert.ok(labels[i] - labels[i - 1] >= 14);
 });
 
 test("rail labels spread apart when ticks are close and stay level when they are not", () => {

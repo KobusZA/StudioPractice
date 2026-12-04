@@ -1,7 +1,7 @@
 /* Practice operations. Colour, type, radius, depth and motion live in
    web/shared/tokens.css, which this file expects to be loaded first.
-   Copper is the primary action, the current place, and flagged money.
-   Links are navy. Job codes are ink. */
+   The brand red (the --copper token) is the primary action, the current
+   place, and flagged money. The chrome is navy. Job codes are ink. */
 
 .btn, .chip, .nav button, .tabs button, .kpi, table.grid tbody tr, .dwg-frame {
   transition:
@@ -27,19 +27,21 @@ button { cursor: pointer; }
 
 .topbar {
   /* Taller than the nav buttons so the current section's underline sits in
-     the bar, with a band of paper under it, before the job header's rule. */
+     the bar, with a band of navy under it, before the job header's rule. */
   height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 14px;
-  background: var(--bg-secondary); border-bottom: 1px solid var(--hairline-strong);
+  background: var(--chrome); color: #F6F7F9;
+  border-bottom: 1px solid rgba(246, 247, 249, 0.08);
 }
-.brand { display: flex; align-items: center; gap: 8px; }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand-mark {
-  width: 24px; height: 24px; border-radius: 50%; background: var(--ink);
-  color: var(--bg-elevated); display: grid; place-items: center;
-  font-family: var(--font-display); font-size: 12px;
+  width: 32px; height: 32px; border-radius: 8px; object-fit: cover; display: block; flex-shrink: 0;
 }
-.brand-name { font-family: var(--font-display); font-size: 0.92rem; font-weight: 560; }
+.brand-name {
+  font-family: var(--font-ui); font-size: 0.92rem; font-weight: 700; color: #F6F7F9;
+  white-space: nowrap;
+}
 .topbar .spacer { flex: 1; }
-.topbar .who { font-size: 11.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; }
+.topbar .who { font-size: 11.5px; color: #E1E2E6; display: flex; align-items: center; gap: 6px; }
 .who-company {
   height: 27px; max-width: 220px; background: var(--field-bg);
   border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); font-size: 12px;
@@ -49,11 +51,11 @@ button { cursor: pointer; }
 .nav { display: flex; gap: 2px; margin-left: 10px; }
 .nav button {
   border: 0; background: transparent; height: 36px; padding: 0 12px;
-  font-size: 13px; font-weight: 600; color: var(--ink-soft);
+  font-size: 13px; font-weight: 600; color: rgba(246, 247, 249, 0.78);
   border-bottom: 2px solid transparent;
 }
-.nav button:hover { background: var(--bg-hover); }
-.nav button[aria-current="page"] { color: var(--copper-dark); border-bottom-color: var(--copper); }
+.nav button:hover { background: var(--chrome-raised); color: #F6F7F9; }
+.nav button[aria-current="page"] { color: #F6F7F9; border-bottom-color: var(--copper); }
 
 kbd {
   font: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
@@ -96,12 +98,12 @@ a.btn { display: inline-flex; align-items: center; }
 /* Inside a job: Jobs is the lit parent, everything else steps back. */
 .nav.in-job button { opacity: 0.55; }
 .nav.in-job button:hover { opacity: 1; }
-.nav button.is-parent { opacity: 1; color: var(--copper-dark); border-bottom: 2px solid var(--copper); }
+.nav button.is-parent { opacity: 1; color: #F6F7F9; border-bottom: 2px solid var(--copper); }
 
 /* Settings menu: owner-only, set-up-once pages. */
 .settings { position: relative; }
 .settings-toggle[aria-current="page"], #settings-toggle[aria-current="page"] {
-  border-color: var(--copper); color: var(--copper-dark);
+  border-color: var(--copper); color: #F6F7F9;
 }
 .settings-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 240px;
@@ -298,7 +300,7 @@ button.kpi:disabled:hover { border-color: var(--hairline-strong); background: va
 .kpi .go { font-size: 11px; font-weight: 700; color: var(--navy); margin-top: 6px; }
 
 .pill { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
-.pill.err { background: var(--copper-tint-16); color: var(--copper-dark); }
+.pill.err { background: rgba(155, 44, 44, 0.12); color: var(--fail, #9b2c2c); }
 .pill.warn { background: var(--warn-tint); color: var(--warn); }
 .pill.ok { background: var(--ok-tint); color: var(--ok); }
 .pill.flat { background: var(--bg-tertiary); color: var(--ink-muted); }
@@ -1108,7 +1110,7 @@ h4.form-group:first-child { margin-top: 0; }
 .roadmap .note-line { margin: 12px 0 10px; }
 .composer-error {
   margin: 12px 0 0; padding: 8px 10px; border-radius: var(--radius-sm);
-  background: var(--copper-tint-16); color: var(--copper-dark); font-size: 12.5px;
+  background: rgba(155, 44, 44, 0.12); color: var(--fail, #9b2c2c); font-size: 12.5px;
 }
 .composer-summary {
   display: grid; gap: 6px; margin: 0 0 16px; padding: 12px 14px;
@@ -1134,15 +1136,11 @@ h4.form-group:first-child { margin-top: 0; }
   width: min(380px, 100%);
   padding: 28px 28px 22px;
   background: var(--login-card-bg);
-  border: 1px solid rgba(178, 69, 30, 0.28);
+  border: 1px solid rgba(232, 40, 41, 0.28);
   border-radius: var(--radius-lg);
   box-shadow: var(--lift-3), 0 24px 64px rgba(0, 0, 0, 0.45);
 }
-.gate-mark { display: block; width: 48px; height: 48px; margin: 0 auto 8px; }
-.gate-product {
-  margin: 0; text-align: center;
-  font-family: var(--font-display); font-size: 1.15rem; font-weight: 560;
-}
+.gate-mark { display: block; width: min(300px, 100%); height: auto; margin: 0 auto 8px; }
 .gate h1 {
   margin: 14px 0 4px; text-align: center;
   font-family: var(--font-display); font-size: 1.3rem; font-weight: 560;
@@ -1161,7 +1159,7 @@ h4.form-group:first-child { margin-top: 0; }
 .gate-org.is-open { grid-template-rows: 1fr; }
 .gate-org-clip { overflow: hidden; }
 .gate-org .field { padding-top: 10px; }
-#gate-error:not(:empty) { color: var(--copper-dark); }
+#gate-error:not(:empty) { color: var(--fail, #9b2c2c); }
 
 /* --- fee template editor (settings.js) --------------------------------- */
 .tpl { max-width: 900px; }

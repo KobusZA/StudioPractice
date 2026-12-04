@@ -479,6 +479,49 @@ export async function refreshOfflineLease(pool, sessionId) {
   return offlineUntil;
 }
 
+// Caps the rail at something a person can actually scan, and stops a stray
+// client bug from writing an unbounded array into the row. The ids themselves
+// are not checked against a known list: the catalogue they are chosen from
+// lives in the client (web/v2/favourites.js) and is free to grow without a
+// server deploy, the same reasoning that keeps a drawing's document opaque
+// jsonb rather than a server-side schema of every shape it is allowed to take.
+const MAX_RAIL_FAVOURITES = 12;
+
+/** The rail favourites, or null if this person has never set any. */
+export async function getUserSettings(pool, userId) {
+  const { rows } = await pool.query(
+    `select rail_favourites from app_user where id = $1 and deleted_at is null`,
+    [userId],
+  );
+  if (!rows[0]) throw new AuthError(404, "No such account");
+  return { railFavourites: rows[0].rail_favourites ?? null };
+}
+
+/**
+ * Replaces the whole list - there is only the one field today, so there is
+ * nothing a partial update would have to leave alone. `null` clears it back to
+ * "unset", which is how a person returns to the client's own default.
+ */
+export async function updateUserSettings(pool, userId, fields) {
+  if (!fields || typeof fields !== "object") throw new AuthError(400, "settings are an object of fields");
+  if (!("railFavourites" in fields)) throw new AuthError(400, "railFavourites is required");
+  const value = fields.railFavourites;
+  if (value !== null) {
+    const valid = Array.isArray(value)
+      && value.length <= MAX_RAIL_FAVOURITES
+      && value.every((id) => typeof id === "string" && id && id.length <= 40);
+    if (!valid) {
+      throw new AuthError(400, `railFavourites is an array of at most ${MAX_RAIL_FAVOURITES} short ids, or null`);
+    }
+  }
+  const { rowCount } = await pool.query(
+    `update app_user set rail_favourites = $2 where id = $1 and deleted_at is null`,
+    [userId, value === null ? null : JSON.stringify(value)],
+  );
+  if (!rowCount) throw new AuthError(404, "No such account");
+  return { railFavourites: value };
+}
+
 /** Sign-out is a soft delete, like everything else here. */
 export async function revokeSession(pool, token) {
   if (!token) return;

@@ -1,42 +1,48 @@
-/* Shared by practice operations and, later, the planner. One palette: cream
-   paper, ink, and copper. Each colour has one job.
-   - Copper: the primary action, "you are here", and flagged money.
-   - Navy: links.
-   - Ink: job codes, and tabs that are not the current one.
-   - Green and amber: status, nothing else. */
+/* Shared by practice operations and the planner. The customer's BOS palette.
+   The token is still called copper: it is the brand red, and every existing
+   use (the primary action, the current step, proposed geometry, flagged
+   money) follows it. Errors use --fail, which stays darker than this red.
+   - Chrome navy: the header, the sidebar, the splash, the sign-in ground.
+   - Raised navy: hover and a selected item on that chrome.
+   - Red: primary buttons, the current step, proposed work.
+   - Page and grey: the work surface and the tracks on it.
+   - Ink: body text, in the same navy as the chrome. */
 
 :root {
-  --bg-primary: #efe8dc;
-  --bg-secondary: #f7f3ea;
-  --bg-tertiary: #e8e0d2;
-  --bg-elevated: #fffdf8;
-  --bg-hover: rgba(26, 22, 18, 0.05);
-  --ink: #1a1612;
-  --ink-soft: #5c5348;
-  --ink-muted: #8a8074;
-  --hairline: rgba(26, 22, 18, 0.10);
-  --hairline-strong: rgba(26, 22, 18, 0.18);
-  --copper: #b2451e;
-  --copper-dark: #8d3416;
-  --copper-tint-8: rgba(178, 69, 30, 0.08);
-  --copper-tint-16: rgba(178, 69, 30, 0.16);
+  --bg-primary: #F6F7F9;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #E1E2E6;
+  --bg-elevated: #ffffff;
+  --bg-hover: rgba(1, 32, 60, 0.05);
+  --ink: #01203C;
+  --ink-soft: #3E5168;
+  --ink-muted: #6D7C90;
+  --hairline: rgba(1, 32, 60, 0.10);
+  --hairline-strong: rgba(1, 32, 60, 0.18);
+  --copper: #E82829;
+  --copper-dark: #C01819;
+  --copper-tint-8: rgba(232, 40, 41, 0.08);
+  --copper-tint-16: rgba(232, 40, 41, 0.16);
   --ok: #2f6b4f;
   --ok-tint: rgba(47, 107, 79, 0.12);
   --warn: #9a6b1f;
   --warn-tint: rgba(154, 107, 31, 0.14);
-  --navy: #243044;
+  --navy: #01203C;
+  --chrome: #01203C;
+  --chrome-raised: #1D2950;
+  --fail: #9b2c2c;
 
   /* A field is lighter than the page, so it reads as something to type in. */
-  --field-bg: #fffdf8;
+  --field-bg: #ffffff;
   --focus-ring: 0 0 0 3px var(--copper-tint-16);
 
   --radius-sm: 3px;
   --radius-md: 4px;
   --radius-lg: 8px;
 
-  --lift-1: 0 1px 2px rgba(26, 22, 18, 0.06), 0 2px 8px rgba(26, 22, 18, 0.06);
-  --lift-2: 0 4px 16px rgba(26, 22, 18, 0.10);
-  --lift-3: 0 18px 40px rgba(26, 22, 18, 0.14);
+  --lift-1: 0 1px 2px rgba(1, 32, 60, 0.06), 0 2px 8px rgba(1, 32, 60, 0.06);
+  --lift-2: 0 4px 16px rgba(1, 32, 60, 0.10);
+  --lift-3: 0 18px 40px rgba(1, 32, 60, 0.14);
 
   --ease: cubic-bezier(.2, .7, .2, 1);
   --t-fast: 120ms;
@@ -48,9 +54,9 @@
 
   /* The dark screen the planner already signs in on. The splash and the
      practice sign-in use the same ground, so one fades into the other. */
-  --login-bg: #1a1612;
-  --login-bg-glow: rgba(178, 69, 30, 0.16);
-  --login-card-bg: #f3eee4;
+  --login-bg: #01203C;
+  --login-bg-glow: rgba(232, 40, 41, 0.16);
+  --login-card-bg: #ffffff;
 
   /* Optional artwork behind the splash. `none` until a file is dropped in;
      setting this to a url() needs no other change. */

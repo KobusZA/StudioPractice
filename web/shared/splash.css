@@ -16,7 +16,9 @@
 }
 #splash.is-leaving { opacity: 0; }
 html.splash-skip #splash { display: none !important; }
-.splash-mark { width: 72px; height: 72px; }
+.splash-mark {
+  width: min(560px, 88vw); height: auto; display: block;
+}
 .splash-name {
   margin-top: 14px; font-family: var(--font-display); font-size: 1.6rem;
   font-weight: 560; color: var(--login-card-bg); letter-spacing: -0.01em;
@@ -26,7 +28,7 @@ html.splash-skip #splash { display: none !important; }
 .splash-job {
   margin-top: 8px; max-width: 36ch; text-align: center;
   font-family: var(--font-ui); font-size: 0.95rem; font-weight: 500;
-  color: rgba(243, 238, 228, 0.82);
+  color: rgba(246, 247, 249, 0.82);
 }
 .splash-job b {
   font-weight: 700; letter-spacing: 0.06em; margin-right: 0.4em;
@@ -34,7 +36,7 @@ html.splash-skip #splash { display: none !important; }
 }
 .splash-progress {
   width: 160px; height: 2px; margin-top: 22px; overflow: hidden; border-radius: 1px;
-  background: rgba(178, 69, 30, 0.28);
+  background: rgba(232, 40, 41, 0.28);
 }
 .splash-progress span {
   display: block; height: 100%; width: 40%; background: var(--copper);

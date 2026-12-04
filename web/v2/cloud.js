@@ -67,6 +67,21 @@ export function createCloud({
       return call("POST", "/api/auth/sign-out");
     },
 
+    /**
+     * The rail favourites: personal, so they follow the sign-in rather than
+     * any one job or company. Null until this person has ever set any -
+     * favourites.js supplies its own default for that case rather than the
+     * server inventing one.
+     */
+    async getUserSettings() {
+      const body = await call("GET", "/api/user/settings");
+      return body?.settings ?? null;
+    },
+
+    setUserSettings(fields) {
+      return call("PUT", "/api/user/settings", fields).then((body) => body?.settings ?? null);
+    },
+
     // --- the library --------------------------------------------------
 
     async listProjects({ includeDeleted = false } = {}) {

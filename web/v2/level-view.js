@@ -799,6 +799,71 @@ export function sectionMm(metres, signed = false) {
 }
 
 /**
+ * A section sketch of the storeys, fitted to the picture. A short building
+ * (a foundation a few hundred millimetres under the ground floor, one room
+ * above it) uses the whole height, so the floors do not collapse into the
+ * ground band. Taller storeys stay in proportion. Labels move off their
+ * ticks only when two floors would share a line.
+ *
+ * `levels` are storeys with `elevation` in metres and an optional
+ * `floorToCeiling`. Returns null when there is nothing to draw.
+ */
+export function overviewStack(levels, activeId, { width = 250, height = 150 } = {}) {
+  const storeys = [...(levels || [])]
+    .filter((l) => l && Number.isFinite(l.elevation))
+    .sort((a, b) => a.elevation - b.elevation);
+  if (!storeys.length) return null;
+
+  const top = 14;
+  const bottom = height - 12;
+  const lo = storeys[0].elevation;
+  let hi = storeys[storeys.length - 1].elevation;
+  let ceilingZ = null;
+  for (const l of storeys) {
+    if (Number.isFinite(l.floorToCeiling) && l.floorToCeiling > 0.05) {
+      const z = l.elevation + l.floorToCeiling;
+      if (z > hi) hi = z;
+      if (ceilingZ == null || z > ceilingZ) ceilingZ = z;
+    }
+  }
+  // Under about a metre of stack, still fill the picture. Otherwise the
+  // foundation and the ground floor share a pixel.
+  const span = Math.max(hi - lo, 1);
+  const pad = span * 0.1;
+  const zTop = hi + pad;
+  const zBot = lo - pad;
+  const yOf = (z) => top + ((zTop - z) / (zTop - zBot)) * (bottom - top);
+
+  const ticks = storeys.map((l) => yOf(l.elevation));
+  const labelYs = railLabelYs(ticks, 14, top + 3, bottom - 2);
+  const grade = 0 >= zBot && 0 <= zTop;
+  let ceilingY = null;
+  if (ceilingZ != null && ceilingZ > storeys[storeys.length - 1].elevation + 0.05) {
+    const y = yOf(ceilingZ);
+    if (y > top && ticks.every((t) => Math.abs(t - y) >= 8)) ceilingY = y;
+  }
+
+  return {
+    width,
+    height,
+    x1: 14,
+    x2: 104,
+    labelX: 118,
+    earthY: grade ? yOf(0) : (lo < 0 ? top : bottom - 16),
+    grade,
+    ceilingY,
+    wallTop: ceilingY == null ? ticks[ticks.length - 1] : ceilingY,
+    wallBot: ticks[0],
+    floors: storeys.map((l, i) => ({
+      id: l.id,
+      y: ticks[i],
+      labelY: labelYs[i],
+      active: l.id === activeId,
+    })),
+  };
+}
+
+/**
  * Where each rail label sits. A label stays level with its tick unless that
  * would put it closer than `gap` to its neighbour; then the labels spread
  * out and a leader joins each one back to its tick. `ideal` is in drawing

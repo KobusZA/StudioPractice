@@ -290,7 +290,7 @@ test("a zero-length look is refused rather than invented", () => {
 test("faceStyle colours a planned wall copper and an existing one grey", () => {
   const planned = faceStyle({ kind: "wall", status: "planned" });
   const existing = faceStyle({ kind: "wall", status: "existing" });
-  assert.equal(planned.stroke, "#b2451e");
+  assert.equal(planned.stroke, "#E82829");
   assert.equal(existing.stroke, "#5c5348");
 });
 

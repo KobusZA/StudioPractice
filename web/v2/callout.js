@@ -78,7 +78,7 @@ function nextCalloutName(callouts) {
  * fit-to-page recommendation) rather than inventing an enlargement nobody
  * asked for.
  */
-export function createCallout(doc, rect, { name, scale } = {}) {
+export function createCallout(doc, rect, { name, scale, level } = {}) {
   if (!rect
     || !Number.isFinite(rect.minX) || !Number.isFinite(rect.minY)
     || !Number.isFinite(rect.maxX) || !Number.isFinite(rect.maxY)
@@ -88,11 +88,15 @@ export function createCallout(doc, rect, { name, scale } = {}) {
   }
   const callouts = ensureCallouts(doc);
   const n = Number(scale);
+  const levelId = typeof level === "string" && level.trim() ? level.trim() : null;
   const callout = {
     id: nid("call"),
     name: name || nextCalloutName(callouts),
     rect: { minX: rect.minX, minY: rect.minY, maxX: rect.maxX, maxY: rect.maxY },
     scale: Number.isFinite(n) && n > 0 ? n : null,
+    // The plan it was boxed on. Null means a callout saved before levels were
+    // recorded, which still shows on every plan.
+    level: levelId,
   };
   callouts.push(callout);
   return { ok: true, callout };
@@ -119,4 +123,60 @@ export function calloutById(doc, calloutId) {
 export function calloutExtent(callout) {
   const { minX, minY, maxX, maxY } = callout.rect;
   return { minX, minY, maxX, maxY, w: Math.max(maxX - minX, 0.1), h: Math.max(maxY - minY, 0.1) };
+}
+
+/** The number a head prints when the name is still the automatic "Callout N". */
+export function calloutHeadLabel(callout) {
+  const m = /^Callout (\d+)$/.exec(callout?.name || "");
+  return m ? m[1] : null;
+}
+
+/**
+ * Where a saved callout sits on the plan. The head is outside the top-left
+ * corner (the min corner), clear of the crop, so a click on the box itself
+ * still lands on whatever was drawn there. `headR` is in metres and depends
+ * on the zoom, so the caller passes it.
+ */
+export function calloutMarkerGeometry(callout, headR = 0.3) {
+  const rect = callout?.rect;
+  if (!rect) return null;
+  const { minX, minY, maxX, maxY } = rect;
+  if (![minX, minY, maxX, maxY].every((v) => typeof v === "number" && Number.isFinite(v))) return null;
+  if (maxX - minX < CALLOUT_MIN_SIZE_M || maxY - minY < CALLOUT_MIN_SIZE_M) return null;
+  const r = Number.isFinite(headR) && headR > 0 ? headR : 0.3;
+  return {
+    rect: { minX, minY, maxX, maxY },
+    head: [minX - r * 1.35, minY - r * 1.35],
+    headR: r,
+  };
+}
+
+/** The id of the callout whose head is under (x, y), newest first; null for none. */
+export function hitCalloutHead(callouts, x, y, headR) {
+  const list = Array.isArray(callouts) ? callouts : [];
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const g = calloutMarkerGeometry(list[i], headR);
+    if (!g) continue;
+    if (Math.hypot(x - g.head[0], y - g.head[1]) <= headR * 1.25) return list[i].id;
+  }
+  return null;
+}
+
+/** A name typed for a callout, or the one reason it cannot be used. */
+export function validateCalloutName(doc, calloutId, text) {
+  const name = String(text ?? "").trim();
+  if (!name) return { ok: false, message: "A callout needs a name." };
+  if (name.length > 40) return { ok: false, message: "Keep the callout name to 40 characters or fewer." };
+  const clash = (doc?.callouts || []).find((c) => c.id !== calloutId && c.name.toLowerCase() === name.toLowerCase());
+  if (clash) return { ok: false, message: `Another callout is already called "${clash.name}".` };
+  return { ok: true, name };
+}
+
+export function renameCallout(doc, calloutId, name) {
+  const callout = calloutById(doc, calloutId);
+  if (!callout) return false;
+  const checked = validateCalloutName(doc, calloutId, name);
+  if (!checked.ok) return false;
+  callout.name = checked.name;
+  return true;
 }

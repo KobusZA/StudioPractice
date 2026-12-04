@@ -237,6 +237,25 @@ test("session() is null when signed out rather than a half-filled account", asyn
   assert.equal((await inn.session()).orgId, "org1");
 });
 
+test("getUserSettings reads the rail favourites, null when never set", async () => {
+  const cloud = createCloud({
+    fetch: fakeFetch(() => response(200, { settings: { railFavourites: null } })),
+  });
+  assert.equal((await cloud.getUserSettings()).railFavourites, null);
+});
+
+test("setUserSettings PUTs the whole list and returns what was saved", async () => {
+  const fetch = fakeFetch(() => response(200, { settings: { railFavourites: ["boq", "view-3d"] } }));
+  const cloud = createCloud({ fetch });
+  const settings = await cloud.setUserSettings({ railFavourites: ["boq", "view-3d"] });
+  assert.deepEqual(settings, { railFavourites: ["boq", "view-3d"] });
+
+  const [call] = fetch.calls;
+  assert.equal(call.method, "PUT");
+  assert.equal(call.url, "/api/user/settings");
+  assert.deepEqual(call.body, { railFavourites: ["boq", "view-3d"] });
+});
+
 // --- the one-time import ---------------------------------------------------
 
 test("work in the old key is uploaded as a recovered job and the key is cleared", async () => {

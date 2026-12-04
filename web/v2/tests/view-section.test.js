@@ -138,7 +138,7 @@ test("normalizeDoc tolerates a document written before sections existed", () => 
 test("createSheet defaults every sheet's viewport to the plan", () => {
   const doc = emptyDoc();
   const { sheet } = createSheet(doc, {});
-  assert.deepEqual(sheet.view, { kind: "plan" });
+  assert.deepEqual(sheet.viewports[0].view, { kind: "plan" });
 });
 
 test("sheetView reads a section the doc still has", () => {
@@ -161,7 +161,7 @@ test("sheetView falls back to plan once the referenced section is deleted", () =
 test("setSheetView refuses a section view with no sectionId, falling back to plan", () => {
   const sheet = { view: { kind: "plan" } };
   setSheetView(sheet, { kind: "section" });
-  assert.deepEqual(sheet.view, { kind: "plan" });
+  assert.deepEqual(sheet.viewports[0].view, { kind: "plan" });
 });
 
 // --- ribbon wiring ----------------------------------------------------

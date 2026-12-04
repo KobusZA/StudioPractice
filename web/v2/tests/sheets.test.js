@@ -4,10 +4,23 @@ import assert from "node:assert/strict";
 import { emptyDoc } from "../model.js";
 import { RIBBON, ribbonItems } from "../ribbon.js";
 import {
+  VIEWPORT_MARGIN_MM,
   addRevision,
+  addSheetLine,
+  addSheetText,
+  addViewport,
   createSheet,
   drawableAreaMm,
   ensureSheets,
+  ensureViewports,
+  freeSpotMm,
+  removeSheetAnnotation,
+  removeViewport,
+  sheetScaleText,
+  viewportById,
+  viewportCentreMm,
+  viewportScale,
+  viewportSizeMm,
   formatScale,
   latestRevision,
   paperSizeMm,
@@ -51,11 +64,86 @@ test("createSheet defaults to A1, a fresh name and an incrementing sheet number"
   assert.equal(doc.sheets.length, 2);
 });
 
-test("createSheet records the storey a new plan sheet should draw", () => {
+test("createSheet places one plan viewport of the storey a new sheet should draw", () => {
   const doc = emptyDoc();
   const { sheet } = createSheet(doc, { level: "L1" });
-  assert.equal(sheet.planLevel, "L1");
-  assert.equal(createSheet(doc, {}).sheet.planLevel, null);
+  assert.equal(sheet.viewports.length, 1);
+  assert.equal(sheet.viewports[0].view.kind, "plan");
+  assert.equal(sheet.viewports[0].level, "L1");
+  assert.equal(createSheet(doc, {}).sheet.viewports[0].level, null);
+});
+
+test("ensureViewports reads an old one-view sheet as one viewport and drops the old fields", () => {
+  const sheet = { size: "A1", view: { kind: "section", sectionId: "s1" }, planLevel: "L2", scaleOverride: 50 };
+  const vps = ensureViewports(sheet);
+  assert.equal(vps.length, 1);
+  assert.deepEqual(vps[0].view, { kind: "section", sectionId: "s1" });
+  assert.equal(vps[0].level, "L2");
+  assert.equal(vps[0].scale, 50);
+  assert.equal(vps[0].x, null);
+  assert.equal("view" in sheet || "planLevel" in sheet || "scaleOverride" in sheet, false);
+  assert.equal(ensureViewports(sheet), vps);
+});
+
+test("a sheet takes several viewports, e.g. L2 and L3 plans side by side", () => {
+  const doc = emptyDoc();
+  const { sheet } = createSheet(doc, { level: "L2" });
+  const l3 = addViewport(sheet, { kind: "plan" }, { level: "L3", scale: 100, x: 300, y: 200 });
+  assert.equal(sheet.viewports.length, 2);
+  assert.equal(viewportById(sheet, l3.id), l3);
+  assert.equal(removeViewport(sheet, l3.id), true);
+  assert.equal(removeViewport(sheet, l3.id), false);
+  assert.equal(sheet.viewports.length, 1);
+});
+
+test("viewportCentreMm puts an unplaced viewport in the middle of the drawable area", () => {
+  const sheet = { size: "A3" };
+  const area = drawableAreaMm(sheet);
+  assert.deepEqual(viewportCentreMm(sheet, { x: null, y: null }), { x: 10 + area.w / 2, y: 10 + area.h / 2 });
+  assert.deepEqual(viewportCentreMm(sheet, { x: 40, y: 50 }), { x: 40, y: 50 });
+});
+
+test("viewportSizeMm is the extent at scale plus a margin each side", () => {
+  const size = viewportSizeMm({ w: 10, h: 5 }, 100);
+  assert.equal(size.w, 100 + VIEWPORT_MARGIN_MM * 2);
+  assert.equal(size.h, 50 + VIEWPORT_MARGIN_MM * 2);
+  assert.equal(viewportSizeMm({ w: 0, h: 5 }, 100), null);
+});
+
+test("viewportScale: own scale, then the view's preferred one, then fit", () => {
+  const sheet = { size: "A3" };
+  assert.equal(viewportScale(sheet, { scale: 50 }, { w: 30, h: 18 }, 20), 50);
+  assert.equal(viewportScale(sheet, { scale: null }, { w: 30, h: 18 }, 20), 20);
+  assert.equal(viewportScale(sheet, { scale: null }, { w: 30, h: 18 }), 100);
+});
+
+test("freeSpotMm finds room beside a placed viewport instead of on top of it", () => {
+  const sheet = { size: "A1" };
+  const first = { x: 10, y: 10, w: 200, h: 150 };
+  const spot = freeSpotMm(sheet, { w: 200, h: 150 }, [first]);
+  const box = { x: spot.x - 100, y: spot.y - 75, w: 200, h: 150 };
+  const overlaps = box.x < first.x + first.w && box.x + box.w > first.x && box.y < first.y + first.h && box.y + box.h > first.y;
+  assert.equal(overlaps, false);
+});
+
+test("sheetScaleText prints one shared scale, or As shown when they differ", () => {
+  assert.equal(sheetScaleText([100, 100]), "1:100");
+  assert.equal(sheetScaleText([100, 50]), "As shown");
+  assert.equal(sheetScaleText([]), "—");
+});
+
+test("sheet text and lines live in paper mm on the sheet itself", () => {
+  const doc = emptyDoc();
+  const { sheet } = createSheet(doc, {});
+  const text = addSheetText(sheet, { x: 20, y: 30, text: "  General notes  " });
+  assert.equal(text.text, "General notes");
+  assert.equal(addSheetText(sheet, { x: 20, y: 30, text: "   " }), null);
+  const line = addSheetLine(sheet, { x1: 10, y1: 10, x2: 100, y2: 10 });
+  assert.ok(line);
+  assert.equal(addSheetLine(sheet, { x1: 10, y1: 10, x2: 10.2, y2: 10 }), null);
+  assert.equal(sheet.annotations.length, 2);
+  assert.equal(removeSheetAnnotation(sheet, text.id), true);
+  assert.deepEqual(sheet.annotations.map((a) => a.kind), ["line"]);
 });
 
 test("planFormsForLevel keeps only the chosen storey, and everything when unset", () => {

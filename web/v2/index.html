@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>StudioPractice — Part 3 core preview</title>
-  <link rel="icon" href="../logo.png" type="image/png" />
+  <title>Build Operating System</title>
+  <link rel="icon" href="../shared/brand/app-icon.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261203-foundation-overlay" />
+  <link rel="stylesheet" href="./v2.css?v=20261204-corner" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
-    #splash { position: fixed; inset: 0; z-index: 200; background: #1a1612; }
+    #splash { position: fixed; inset: 0; z-index: 200; background: #01203C; }
     html.splash-skip #splash { display: none; }
   </style>
   <script>
@@ -27,9 +27,8 @@
   </script>
 </head>
 <body class="auth-pending">
-  <div id="splash" role="status" aria-live="polite" aria-label="Loading StudioPractice">
-    <img class="splash-mark" src="../shared/splash/mark.svg" alt="" width="72" height="72" />
-    <div class="splash-name">StudioPractice</div>
+  <div id="splash" role="status" aria-live="polite" aria-label="Loading Build Operating System">
+    <img class="splash-mark" src="../shared/brand/lockup-navy.jpg" alt="Build Operating System" />
     <div class="splash-job" id="splash-job" hidden></div>
     <div class="splash-progress" aria-hidden="true"><span></span></div>
   </div>
@@ -46,16 +45,18 @@
     } catch (e) { /* the module paints it once it loads */ }
   </script>
   <div class="chrome">
-    <header class="topbar">
-      <!-- Logo only. The product name does not need to outrank the drawing's
-           own name, and the build phase belongs in About, not in the chrome. -->
-      <button type="button" class="brand" id="v2-about-open" title="About StudioPractice">
+    <div class="titlebar">
+      <!-- The mark alone says which app this is, once a job is open; the
+           divider after it is where this job's own chrome begins. One row
+           now carries what used to take two: the brand, the job, and the
+           file commands, so the ribbon starts that much sooner. -->
+      <button type="button" class="brand" id="v2-about-open" title="About Build Operating System">
         <span class="brand-mark">
-          <img class="brand-logo" src="../logo.png" alt="StudioPractice" />
+          <img class="brand-logo" src="../shared/brand/app-icon.png" alt="" />
         </span>
       </button>
-      <!-- Quick access, in the Word / Excel title-bar slot: always visible,
-           icon only, independent of the ribbon tab. -->
+      <span class="brand-sep" aria-hidden="true"></span>
+      <!-- Quick access leads, as in Word: the buttons come before the name. -->
       <div class="qat" role="toolbar" aria-label="Quick access">
         <div class="qat-split">
           <button type="button" id="v2-undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>
@@ -70,9 +71,8 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.97 3.03a.75.75 0 0 0 0 1.06l1.16 1.16H6.75a4.75 4.75 0 1 0 0 9.5H9.5a.75.75 0 0 0 0-1.5H6.75a3.25 3.25 0 0 1 0-6.5h5.38l-1.16 1.16a.75.75 0 1 0 1.06 1.06l2.5-2.5a.75.75 0 0 0 0-1.06l-2.5-2.5a.75.75 0 0 0-1.06 0Z"/></svg>
         </button>
       </div>
-      <!-- The open job, in reading order: which job, what it is called, and
-           whether what is on screen has been written anywhere. The app's own
-           status trails it, because it is about the app and not the drawing. -->
+      <!-- One name. The chip is the way back to the job and carries no text
+           of its own, because the name beside it already says what this is. -->
       <div class="doc">
         <!-- The same chip as practice operations: the job you are in. Clicking
              it leaves the drawing and returns to that job. -->
@@ -88,6 +88,7 @@
           <span id="v2-health-label" role="status"></span>
         </span>
       </div>
+      <span class="titlebar-spacer"></span>
       <div class="actions">
         <!-- File commands. There is no Save and no Save As: the open job is
              already saved, and each of these navigates to a different row
@@ -108,10 +109,10 @@
           </button>
         </div>
       </div>
-    </header>
+    </div>
     <!-- The row moved under us. Both choices are the user's; nothing is
-         merged, and nothing is picked by default. Kept outside the topbar
-         grid so that showing it cannot shuffle the file commands while the
+         merged, and nothing is picked by default. Kept outside the title
+         bar so that showing it cannot shuffle the file commands while the
          user is deciding which copy to keep. -->
     <div class="conflict-bar" id="v2-conflict" hidden>
       <span id="v2-conflict-text">This drawing changed somewhere else.</span>
@@ -391,6 +392,39 @@
     </nav>
   </div>
 
+  <!-- Each entry is a door to something the planner already has: practice
+       operations, the job library (Open), and New. -->
+  <nav class="app-rail" aria-label="Go to">
+    <a class="app-rail-item" href="../practice/" title="Practice operations">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h5v-6h4v6h5V9"/></svg>
+      <span class="visually-hidden">Practice operations</span>
+    </a>
+    <button type="button" class="app-rail-item is-here" data-rail-click="v2-open" title="Jobs">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M3 12h18"/></svg>
+      <span class="visually-hidden">Jobs</span>
+    </button>
+    <button type="button" class="app-rail-item" data-rail-click="v2-new" title="New job">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="visually-hidden">New job</span>
+    </button>
+    <!-- The views used most, one click from anywhere. A person's own choice -
+         see favourites.js - rendered by drawFavouritesRail() in ui.js. Starts
+         empty so there is nothing to flash before that first render. -->
+    <span class="app-rail-sep" aria-hidden="true"></span>
+    <div id="v2-rail-favourites" class="rail-favourites"></div>
+    <button type="button" class="app-rail-item rail-add" id="v2-rail-add" title="Add a shortcut" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      <span class="visually-hidden">Add a shortcut</span>
+    </button>
+    <div id="v2-rail-picker" class="rail-picker" hidden></div>
+  </nav>
+  <script>
+    document.querySelector(".app-rail").addEventListener("click", function (event) {
+      var item = event.target.closest("[data-rail-click]");
+      if (item) document.getElementById(item.dataset.railClick)?.click();
+    });
+  </script>
+
   <main class="layout layout-planner view-page" id="v2-app">
     <section class="panel planner-stage">
       <div class="stage-row" id="v2-stage-row">
@@ -403,6 +437,7 @@
             <div class="levels-tabs" role="tablist">
               <button type="button" role="tab" data-levels-tab="levels" aria-selected="true">Levels</button>
               <button type="button" role="tab" data-levels-tab="sections" aria-selected="false">Sections <span class="levels-count" id="v2-sections-count">0</span></button>
+              <button type="button" role="tab" data-levels-tab="callouts" aria-selected="false">Callouts <span class="levels-count" id="v2-callouts-count">0</span></button>
             </div>
             <p class="levels-bar" id="v2-levels-bar"></p>
             <div id="v2-levels-pane"></div>
@@ -444,7 +479,7 @@
         <div class="planner-tools plan-float-tools" id="v2-plan-tools" role="toolbar" aria-label="Plan tools">
           <button type="button" data-tool="select" class="active">Select</button>
           <button type="button" id="v2-pan" aria-pressed="false" title="Pan the plan with the left button. Esc or Pan again goes back to the tool you were using. The middle button, or Alt-drag, pans without switching.">Pan</button>
-          <button type="button" id="v2-history-toggle" aria-pressed="true" title="Show or hide the history (F6)">History</button>
+          <button type="button" id="v2-history-toggle" hidden aria-pressed="false" title="Show or hide the history">History</button>
           <!-- How you look at the loaded sheet, not commands on it. Shown only
                while a sheet is loaded; synced by syncSheetToggles() in ui.js. -->
           <button type="button" id="v2-sheet-hide" hidden></button>
@@ -459,6 +494,10 @@
           </div>
         </div>
         <canvas id="v2-canvas"></canvas>
+        <div class="callout-view-bar" id="v2-callout-bar" hidden>
+          <span id="v2-callout-bar-name"></span>
+          <button type="button" id="v2-callout-back">Back to plan</button>
+        </div>
         <input class="temp-dim-input" id="v2-temp-dim" type="text" inputmode="decimal" autocomplete="off" aria-label="Dimension in millimetres" hidden />
         <textarea class="note-edit-input" id="v2-note-edit" rows="1" autocomplete="off" spellcheck="true" aria-label="Note text" hidden></textarea>
         <span class="elev-edge-mode" id="v2-floor-edge-mode" hidden role="group" aria-label="Drag an edge to">
@@ -1039,7 +1078,7 @@
              fields while it is showing, rather than sitting among them. -->
         <div class="planner-fields svc-fields" id="v2-service-fields" hidden></div>
       </div>
-      <section class="history-window" id="v2-history" aria-label="History">
+      <section class="history-window" id="v2-history" aria-label="History" hidden>
         <header class="history-titlebar">
           <span>History</span>
           <button type="button" id="v2-history-hide" aria-label="Hide history" title="Hide history">×</button>
@@ -1323,20 +1362,11 @@
         <aside class="sheet-list" id="v2-sheet-list"></aside>
         <section class="sheet-main">
           <div class="sheet-fields" id="v2-sheet-fields" hidden>
-            <label>View
-              <select id="v2-sheet-viewport"></select>
-            </label>
-            <label>Level
-              <select id="v2-sheet-level"></select>
-            </label>
             <label>Size
               <select id="v2-sheet-size"></select>
             </label>
             <label>Drawing title
               <input id="v2-sheet-title" type="text" autocomplete="off" />
-            </label>
-            <label>Scale
-              <select id="v2-sheet-scale"></select>
             </label>
             <label>Date
               <input id="v2-sheet-date" type="date" />
@@ -1350,8 +1380,24 @@
             <button type="button" id="v2-sheet-delete">Delete sheet</button>
           </div>
           <p class="hint" id="v2-sheet-empty-fields">Add a sheet to lay the current plan out on an A0–A4 title block.</p>
+          <div class="sheet-views" id="v2-sheet-views" hidden>
+            <h3>Views on this sheet</h3>
+            <div id="v2-sheet-view-list"></div>
+            <div class="sheet-view-add">
+              <select id="v2-sheet-view-pick" aria-label="View to place"></select>
+              <button type="button" id="v2-sheet-view-add">Place on sheet</button>
+            </div>
+          </div>
+          <div class="sheet-tools" id="v2-sheet-tools" hidden>
+            <div class="sheet-tool-group" role="group" aria-label="Sheet tool">
+              <button type="button" data-sheet-tool="select" aria-pressed="true">Select</button>
+              <button type="button" data-sheet-tool="text" aria-pressed="false">Text</button>
+              <button type="button" data-sheet-tool="line" aria-pressed="false">Line</button>
+            </div>
+            <span class="hint" id="v2-sheet-tool-hint">Drag a view to move it. Double-click a view to work on it.</span>
+          </div>
           <div class="canvas-wrap sheet-canvas-wrap">
-            <canvas id="v2-sheet-canvas"></canvas>
+            <canvas id="v2-sheet-canvas" tabindex="0"></canvas>
             <div class="empty" id="v2-sheet-empty">
               <h3>No sheet selected</h3>
               <p>Add a sheet, or pick one from the list.</p>
@@ -1493,7 +1539,7 @@
        would be a picture of a job nobody drew. -->
   <div class="library-overlay" id="v2-library-overlay" hidden>
     <div class="panel library-panel" role="dialog" aria-modal="true" aria-labelledby="v2-library-title">
-      <img class="library-logo" src="../logo-full.png" alt="" />
+      <img class="library-logo" src="../shared/brand/lockup-white.jpg" alt="Build Operating System" />
       <header>
         <div class="library-heading">
           <h2 id="v2-library-title">Jobs</h2>
@@ -1513,7 +1559,7 @@
   <div class="about-overlay" id="v2-about-overlay" hidden>
     <div class="panel about-panel" role="dialog" aria-modal="true" aria-labelledby="v2-about-title">
       <header>
-        <h2>About StudioPractice</h2>
+        <h2>About Build Operating System</h2>
         <button type="button" id="v2-about-close" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -1522,10 +1568,10 @@
       </header>
       <div class="about-body">
         <div class="about-logo-container">
-          <img class="about-logo" src="../logo-full.png" alt="The Studio Practice" />
+          <img class="about-logo" src="../shared/brand/lockup-3d.jpg" alt="" />
           <div class="about-logo-glow"></div>
         </div>
-        <h1 class="about-title" id="v2-about-title">StudioPractice</h1>
+        <h1 class="about-title visually-hidden" id="v2-about-title">Build Operating System</h1>
         <p class="about-tagline">A plan, a price, a picture, and a permit</p>
         <div class="about-version-badge">
           <span class="version-label">Version</span>
@@ -1543,7 +1589,7 @@
             </div>
             <div class="about-info-content">
               <span class="about-info-label">Release</span>
-              <span class="about-info-value">4 December 2026, 16:30</span>
+              <span class="about-info-value">5 December 2026, 00:33</span>
             </div>
           </div>
           <div class="about-info-item">
@@ -1600,7 +1646,7 @@
           </div>
         </div>
         <div class="about-description">
-          <p>StudioPractice helps a builder get to four things: a plan, a price, a picture, and a permit. Draw the job, price it, show the client what it will look like, and produce the compliance documentation the municipality asks for. Types, levels, sheets and title blocks come from the firm’s Revit template. Unknown facts stay unknown — they are asked for, never guessed.</p>
+          <p>Build Operating System helps a builder get to four things: a plan, a price, a picture, and a permit. Draw the job, price it, show the client what it will look like, and produce the compliance documentation the municipality asks for. Types, levels, sheets and title blocks come from the firm’s Revit template. Unknown facts stay unknown — they are asked for, never guessed.</p>
         </div>
         <div class="about-features">
           <div class="about-feature">
@@ -1647,7 +1693,7 @@
         <span class="auth-glint auth-glint-v auth-glint-left"></span>
         <span class="auth-glint auth-glint-v auth-glint-right"></span>
       </div>
-      <img class="auth-logo" src="../logo-full.png" alt="" />
+      <img class="auth-logo" src="../shared/brand/lockup-white.jpg" alt="Build Operating System" />
       <h2 id="v2-auth-title">Sign in</h2>
       <p class="auth-kicker" id="v2-auth-kicker">Your jobs are saved to your firm's account.</p>
 
@@ -1672,6 +1718,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261203-foundation-overlay"></script>
+  <script type="module" src="./ui.js?v=20261205-rail-favourites"></script>
 </body>
 </html>

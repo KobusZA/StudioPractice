@@ -1139,8 +1139,8 @@ function pushFormFaces(faces, form, openings) {
         faces.push({
           pts: pts.map(([x, y]) => [x, y, z0 + height]),
           id: form.elementId,
-          fill: "rgba(178,69,30,0.28)",
-          stroke: "rgba(178,69,30,0.7)",
+          fill: "rgba(232,40,41,0.28)",
+          stroke: "rgba(232,40,41,0.7)",
           kind: "room",
           status,
         });
@@ -1861,7 +1861,7 @@ export function faceStyle(face) {
   if (face.kind === "ground" || face.finish) return { fill: face.fill, stroke: face.stroke };
   const status = resolvedStatus(face.status);
   if (status === "planned" && (face.kind === "wall" || face.kind === "room")) {
-    return { fill: face.kind === "wall" ? "rgba(178,69,30,0.38)" : "rgba(178,69,30,0.32)", stroke: "#b2451e" };
+    return { fill: face.kind === "wall" ? "rgba(232,40,41,0.38)" : "rgba(232,40,41,0.32)", stroke: "#E82829" };
   }
   if (status === "planned" && face.kind === "roof") {
     return { fill: face.fill || "rgba(58,95,122,0.5)", stroke: "#3a5f7a" };
@@ -2094,7 +2094,7 @@ export function paintLevelLines(ctx, lines, frame, width, height, { selectedId =
     const labelY = ys[i];
     if (y < -40 || y > height + 40) return;
     const picked = line.id === selectedId;
-    const ink = picked ? "#b2451e" : line.kind === "reference" ? "#8a8074" : "#3a5f7a";
+    const ink = picked ? "#E82829" : line.kind === "reference" ? "#8a8074" : "#3a5f7a";
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
     ctx.lineWidth = picked ? 1.4 : 0.9;
@@ -2131,8 +2131,8 @@ export function paintLevelLines(ctx, lines, frame, width, height, { selectedId =
   });
   if (Number.isFinite(preview)) {
     const y = levelScreenY(preview, frame);
-    ctx.strokeStyle = "#b2451e";
-    ctx.fillStyle = "#b2451e";
+    ctx.strokeStyle = "#E82829";
+    ctx.fillStyle = "#E82829";
     ctx.lineWidth = 1.2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();

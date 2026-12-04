@@ -9,7 +9,11 @@ import {
   ensureCallouts,
   calloutById,
   calloutExtent,
+  calloutHeadLabel,
+  calloutMarkerGeometry,
+  hitCalloutHead,
   removeCallout,
+  renameCallout,
   CALLOUT_MIN_SIZE_M,
 } from "../callout.js";
 import { createSheet, sheetView, setSheetView, sheetScale, titleBlockFields } from "../sheets.js";
@@ -126,12 +130,52 @@ test("calloutExtent reports the crop's own box in metres", () => {
 // --- normalizeDoc round-trip -------------------------------------------
 
 test("normalizeDoc reads a saved callout back", () => {
-  const saved = createCallout(emptyDoc(), calloutFromClicks([0, 0], [4, 4]), { name: "Bathroom detail", scale: 20 });
+  const saved = createCallout(emptyDoc(), calloutFromClicks([0, 0], [4, 4]), { name: "Bathroom detail", scale: 20, level: "lvl-ground" });
   const doc = normalizeDoc({ callouts: [saved.callout] });
   assert.equal(doc.callouts.length, 1);
   assert.equal(doc.callouts[0].name, "Bathroom detail");
   assert.equal(doc.callouts[0].scale, 20);
+  assert.equal(doc.callouts[0].level, "lvl-ground");
   assert.deepEqual(doc.callouts[0].rect, { minX: 0, minY: 0, maxX: 4, maxY: 4 });
+});
+
+test("normalizeDoc keeps a callout saved before levels were recorded", () => {
+  const doc = normalizeDoc({
+    callouts: [{ id: "c1", name: "Callout 1", rect: { minX: 0, minY: 0, maxX: 2, maxY: 2 } }],
+  });
+  assert.equal(doc.callouts[0].level, null);
+});
+
+test("a callout head sits outside the crop, and only the head is a hit", () => {
+  const doc = emptyDoc();
+  const { callout } = createCallout(doc, calloutFromClicks([0, 0], [4, 4]));
+  const g = calloutMarkerGeometry(callout, 0.2);
+  assert.ok(g.head[0] < g.rect.minX);
+  assert.ok(g.head[1] < g.rect.minY);
+  assert.equal(hitCalloutHead(doc.callouts, g.head[0], g.head[1], 0.2), callout.id);
+  assert.equal(hitCalloutHead(doc.callouts, 2, 2, 0.2), null);
+  assert.equal(calloutHeadLabel(callout), "1");
+});
+
+test("the newer callout wins when two heads overlap", () => {
+  const doc = emptyDoc();
+  const first = createCallout(doc, calloutFromClicks([0, 0], [4, 4])).callout;
+  const second = createCallout(doc, calloutFromClicks([0, 0], [4, 4])).callout;
+  const g = calloutMarkerGeometry(second, 0.2);
+  assert.equal(hitCalloutHead(doc.callouts, g.head[0], g.head[1], 0.2), second.id);
+  assert.notEqual(first.id, second.id);
+});
+
+test("renameCallout refuses an empty name or a duplicate, and keeps a real one", () => {
+  const doc = emptyDoc();
+  const first = createCallout(doc, calloutFromClicks([0, 0], [3, 3])).callout;
+  const second = createCallout(doc, calloutFromClicks([5, 5], [9, 9])).callout;
+  assert.equal(renameCallout(doc, first.id, "  "), false);
+  assert.equal(renameCallout(doc, first.id, second.name), false);
+  assert.equal(first.name, "Callout 1");
+  assert.equal(renameCallout(doc, first.id, "Kitchen detail"), true);
+  assert.equal(first.name, "Kitchen detail");
+  assert.equal(calloutHeadLabel(first), null);
 });
 
 test("normalizeDoc drops a callout with a missing corner or too small a rectangle", () => {
@@ -171,7 +215,7 @@ test("sheetView falls back to plan once the referenced callout is deleted", () =
 test("setSheetView refuses a callout view with no calloutId, falling back to plan", () => {
   const sheet = { view: { kind: "plan" } };
   setSheetView(sheet, { kind: "callout" });
-  assert.deepEqual(sheet.view, { kind: "plan" });
+  assert.deepEqual(sheet.viewports[0].view, { kind: "plan" });
 });
 
 // --- sheets: a callout's own scale is its blow-up factor --------------------

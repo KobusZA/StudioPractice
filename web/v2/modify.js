@@ -43,6 +43,10 @@ import { rehostJoineryAfterSplit } from "./joinery.js";
 import { rehostSocketsAfterSplit, transformFloorSockets, translateFloorSockets } from "./socket-host.js";
 
 const SHAPED = new Set(["room", "slab", "roof", "region"]);
+// What Split, Cut, Join and Merge offer once the command is chosen. A region
+// is shaped but it is ink, and a dimension is endpointed but it is a measurement.
+const SPLIT_SHAPE = new Set(["room", "slab", "roof"]);
+const SPLIT_LINEAR = new Set(["segment", "beam", "line"]);
 // Every endpoint-geometry kind: rotate/mirror/copy/align/split/cut/join all
 // work on nothing but x1/y1/x2/y2, so a line (no SKU, no thickness) is as
 // eligible as a wall or beam for those. Attach/detach are narrower - a base
@@ -593,6 +597,35 @@ export function splitWallAt(doc, ref, point, { skuById = () => null } = {}) {
   return done("Split into two.", [ref, { kind: ref.kind, id: tail.id }]);
 }
 
+/**
+ * Break a wall, beam or line at a chosen point. A wall keeps the hosts that
+ * `splitWallAt` already moves onto the right piece. A beam or a line is only
+ * the two endpoints.
+ */
+export function splitLinearAt(doc, ref, point, opts = {}) {
+  if (!ref || !SPLIT_LINEAR.has(ref.kind)) return fail("Click a wall, beam or line to split it.");
+  if (ref.kind === "segment") return splitWallAt(doc, ref, point, opts);
+  const obj = objectByRef(doc, ref);
+  if (!obj) return fail("Click a wall, beam or line to split it.");
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return fail("Click on it to split it.");
+  const len = Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1);
+  if (len < MIN_WALL_SPLIT_M * 2) return fail("Too small to split.");
+  const along = metresAlong(obj, point.x, point.y);
+  const on = pointAlong(obj, along);
+  if (Math.hypot(on.x - point.x, on.y - point.y) > MIN_WALL_SPLIT_M) return fail("Click on it to split it.");
+  const cut = Math.round(along * 1000) / 1000;
+  if (cut < MIN_WALL_SPLIT_M || len - cut < MIN_WALL_SPLIT_M) return fail("Too close to an end to split.");
+  const cutPt = pointAlong(obj, cut);
+  const tail = structuredClone(obj);
+  tail.id = nid(ref.kind[0]);
+  tail.x1 = cutPt.x;
+  tail.y1 = cutPt.y;
+  obj.x2 = cutPt.x;
+  obj.y2 = cutPt.y;
+  collectionFor(doc, ref.kind).push(tail);
+  return done("Split into two.", [ref, { kind: ref.kind, id: tail.id }]);
+}
+
 function clipOutline(outline, start, end, shift) {
   const pts = (outline || []).filter((p) => Array.isArray(p) && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])));
   if (pts.length < 3) return null;
@@ -785,6 +818,59 @@ export function joinSelection(doc, refs) {
   if (idx >= 0) list.splice(idx, 1);
 
   return done("Joined into one.", [first.ref]);
+}
+
+/**
+ * What a command-first Split can take. "shape" is one rectangle (a room, floor
+ * or roof) large enough to halve. "linear" is a wall, beam or line long enough
+ * to cut at a chosen point. Anything else is null, so it is not highlighted.
+ */
+export function splitPickKind(doc, ref) {
+  const obj = ref ? objectByRef(doc, ref) : null;
+  if (!obj) return null;
+  if (SPLIT_SHAPE.has(ref.kind)) {
+    const rects = shapeRects(obj.shape);
+    if (rects.length !== 1) return null;
+    const [r] = rects;
+    const half = roundGrid(r.w >= r.h ? r.w / 2 : r.h / 2);
+    if (half < 0.2) return null;
+    return "shape";
+  }
+  if (SPLIT_LINEAR.has(ref.kind)) {
+    const len = Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1);
+    if (len < MIN_WALL_SPLIT_M * 2) return null;
+    return "linear";
+  }
+  return null;
+}
+
+/** A wall, beam or line Cut can break at its midpoint. */
+export function cutPickable(doc, ref) {
+  const obj = ref ? objectByRef(doc, ref) : null;
+  if (!obj || !SPLIT_LINEAR.has(ref.kind)) return false;
+  return Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) > 1e-6;
+}
+
+/**
+ * A room, floor or roof Merge can fold in. `kind`, once the first pick has
+ * chosen one, keeps later picks on that kind.
+ */
+export function mergePickable(doc, ref, kind = null) {
+  if (!ref || !SPLIT_SHAPE.has(ref.kind)) return false;
+  if (kind && ref.kind !== kind) return false;
+  const obj = objectByRef(doc, ref);
+  return Boolean(obj && shapeRects(obj.shape).length);
+}
+
+/** Two walls, beams or lines Join can weld: same kind, same type, collinear, meeting end to end. */
+export function canJoinPair(doc, refA, refB) {
+  if (!refA || !refB || refA.kind !== refB.kind || refA.id === refB.id) return false;
+  if (!SPLIT_LINEAR.has(refA.kind)) return false;
+  const rows = resolve(doc, [refA, refB]);
+  if (rows.length !== 2) return false;
+  if (rows[0].obj.sku !== rows[1].obj.sku) return false;
+  if (!sharedEndpoint(rows[0].obj, rows[1].obj, JOIN_TOL)) return false;
+  return runsCollinear(rows[0].obj, rows[1].obj);
 }
 
 // --- retype ------------------------------------------------------------

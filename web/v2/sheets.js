@@ -2,8 +2,8 @@
 // ribbon.js names outright: "the TSP_SHEET_A1 and A3 title blocks."
 //
 // Scope, and what is deliberately not here yet:
-//  - A sheet's one viewport can now show the plan (default), a named section
-//    (`sheetView()`/`setSheetView()`, fed by section.js's `doc.sections`), a
+//  - A viewport can show the plan (default), a named section
+//    (`resolveView()`, fed by section.js's `doc.sections`), a
 //    named elevation (fed by elevation.js's `doc.elevations`) or a named
 //    callout (fed by callout.js's `doc.callouts`) - the Sheets button's job,
 //    "placing a section view on a sheet, once sheets exist," extended to
@@ -16,11 +16,14 @@
 //    same box on the title block.
 //  - No vector PDF export - that is `print-boq`/`print-bom`'s job, and a
 //    sheet system is the prerequisite for it, not the thing itself.
-//  - One fixed viewport per sheet, not a resizable/movable one. Real title
-//    block software lets a viewport be dragged and cropped; here the chosen
-//    view always fills the drawable area at the largest standard scale that
-//    fits, which is the common case and keeps this file about the title
-//    block, not a second copy of the canvas pan/zoom ui.js already has.
+//  - A sheet holds any number of viewports (`sheet.viewports`), each one a
+//    placed view - plan of one level, section, elevation or callout - with
+//    its own scale and its centre on the paper in mm. The same view may sit
+//    on several sheets; Revit's one-sheet-per-view rule is not copied, since
+//    it is what forces Revit users to duplicate views. A part of a plan is a
+//    callout, so a viewport has no crop of its own.
+//  - Sheet annotations (`sheet.annotations`, text and lines) are in paper
+//    mm, not model metres. That is what keeps them on this sheet only.
 
 import { nid } from "./model.js";
 
@@ -89,20 +92,161 @@ export function createSheet(doc, { size = "A1", name, number, level = null } = {
     date: new Date().toISOString().slice(0, 10),
     drawnBy: "",
     checkedBy: "",
-    scaleOverride: null,
-    // The one viewport this sheet gets. Plan is the default every existing
-    // sheet already drew; Sheets (Output > Print) is what lets it
-    // point at a named section (section.js's `doc.sections`), a named
-    // elevation (elevation.js's `doc.elevations`) or a named callout
-    // (callout.js's `doc.callouts`) instead.
-    view: { kind: "plan" },
-    // Which storey a plan or callout viewport draws. Null means every storey
-    // at once, which is how sheets saved before this field existed still open.
-    planLevel: level || null,
+    viewports: [newViewport({ kind: "plan" }, { level })],
+    annotations: [],
     revisions: [],
   };
   sheets.push(sheet);
   return { ok: true, sheet };
+}
+
+// --- viewports -----------------------------------------------------------
+
+/** Space kept around a view's drawn extent inside its viewport, in paper mm,
+ * so room tags and dimension text at the edge are not clipped. */
+export const VIEWPORT_MARGIN_MM = 6;
+
+function newViewport(view, { level = null, scale = null, x = null, y = null } = {}) {
+  return { id: nid("vp"), view: normaliseView(view), level: level || null, scale: scale || null, x, y };
+}
+
+/**
+ * A sheet's placed views. A sheet saved before viewports existed had one
+ * `view` + `planLevel` + `scaleOverride`; it is read as one viewport in the
+ * middle of the drawable area and the old fields are dropped.
+ * `level` is the storey a plan or callout draws (null: every storey).
+ * `scale` null is auto-fit to the whole drawable area. `x`/`y` null is the
+ * middle of the drawable area.
+ */
+export function ensureViewports(sheet) {
+  if (!sheet) return [];
+  if (!Array.isArray(sheet.viewports)) {
+    sheet.viewports = [newViewport(sheet.view, { level: sheet.planLevel, scale: sheet.scaleOverride })];
+  }
+  delete sheet.view;
+  delete sheet.planLevel;
+  delete sheet.scaleOverride;
+  return sheet.viewports;
+}
+
+export function addViewport(sheet, view, options = {}) {
+  if (!sheet) return null;
+  const vp = newViewport(view, options);
+  ensureViewports(sheet).push(vp);
+  return vp;
+}
+
+export function removeViewport(sheet, viewportId) {
+  const vps = ensureViewports(sheet);
+  const idx = vps.findIndex((v) => v.id === viewportId);
+  if (idx < 0) return false;
+  vps.splice(idx, 1);
+  return true;
+}
+
+export function viewportById(sheet, viewportId) {
+  return ensureViewports(sheet).find((v) => v.id === viewportId) || null;
+}
+
+/** Centre of the drawable area in paper mm, measured from the paper's top-left. */
+export function drawableCentreMm(sheet) {
+  const { w, h } = drawableAreaMm(sheet);
+  return { x: BORDER_MM + w / 2, y: BORDER_MM + h / 2 };
+}
+
+export function viewportCentreMm(sheet, vp) {
+  const mid = drawableCentreMm(sheet);
+  return { x: Number.isFinite(vp?.x) ? vp.x : mid.x, y: Number.isFinite(vp?.y) ? vp.y : mid.y };
+}
+
+/** Paper size of a viewport in mm, from its view extent in metres at 1:n. */
+export function viewportSizeMm(extentMeters, scaleN) {
+  if (!(extentMeters?.w > 0) || !(extentMeters?.h > 0) || !(scaleN > 0)) return null;
+  return {
+    w: (extentMeters.w * 1000) / scaleN + VIEWPORT_MARGIN_MM * 2,
+    h: (extentMeters.h * 1000) / scaleN + VIEWPORT_MARGIN_MM * 2,
+  };
+}
+
+/** The viewport's own scale, else the view's preferred one (a callout's
+ * blow-up), else the largest standard scale at which the view and its
+ * margin fit the whole drawable area. */
+export function viewportScale(sheet, vp, extentMeters, preferredScale) {
+  if (vp?.scale) return vp.scale;
+  if (preferredScale) return preferredScale;
+  const { w, h } = drawableAreaMm(sheet);
+  const pw = w - VIEWPORT_MARGIN_MM * 2;
+  const ph = h - VIEWPORT_MARGIN_MM * 2;
+  const ew = extentMeters?.w;
+  const eh = extentMeters?.h;
+  if (!(ew > 0) || !(eh > 0) || !(pw > 0) || !(ph > 0)) return STANDARD_SCALES[STANDARD_SCALES.length - 1];
+  for (const n of STANDARD_SCALES) {
+    if ((ew * 1000) / n <= pw && (eh * 1000) / n <= ph) return n;
+  }
+  return STANDARD_SCALES[STANDARD_SCALES.length - 1];
+}
+
+/**
+ * Where a new viewport of `size` (mm) goes: the first spot, scanning the
+ * drawable area left to right and top to bottom, that overlaps none of
+ * `taken` (boxes `{x, y, w, h}` in mm, x/y their top-left). The middle of
+ * the drawable area when nothing is free - the user drags it from there.
+ */
+export function freeSpotMm(sheet, size, taken = []) {
+  const area = drawableAreaMm(sheet);
+  const mid = drawableCentreMm(sheet);
+  if (!size || size.w > area.w || size.h > area.h) return mid;
+  const gap = 5;
+  const step = 5;
+  const clash = (x, y) => taken.some((b) => x < b.x + b.w + gap && x + size.w + gap > b.x && y < b.y + b.h + gap && y + size.h + gap > b.y);
+  for (let y = BORDER_MM; y + size.h <= BORDER_MM + area.h; y += step) {
+    for (let x = BORDER_MM; x + size.w <= BORDER_MM + area.w; x += step) {
+      if (!clash(x, y)) return { x: x + size.w / 2, y: y + size.h / 2 };
+    }
+  }
+  return mid;
+}
+
+/** What the title block's Scale row prints for a sheet's viewports: their
+ * one scale when they share it, "As shown" when they differ. */
+export function sheetScaleText(scales) {
+  const distinct = [...new Set((scales || []).filter((n) => Number.isFinite(n) && n > 0))];
+  if (!distinct.length) return "—";
+  return distinct.length === 1 ? formatScale(distinct[0]) : "As shown";
+}
+
+// --- sheet annotations (paper mm) ----------------------------------------
+
+export const SHEET_TEXT_MM = 3.5;
+
+export function ensureAnnotations(sheet) {
+  if (!sheet) return [];
+  if (!Array.isArray(sheet.annotations)) sheet.annotations = [];
+  return sheet.annotations;
+}
+
+export function addSheetText(sheet, { x, y, text, size = SHEET_TEXT_MM }) {
+  const body = String(text ?? "").trim();
+  if (!sheet || !body || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const note = { id: nid("sa"), kind: "text", x, y, text: body, size };
+  ensureAnnotations(sheet).push(note);
+  return note;
+}
+
+export function addSheetLine(sheet, { x1, y1, x2, y2 }) {
+  if (!sheet || ![x1, y1, x2, y2].every(Number.isFinite)) return null;
+  if (Math.hypot(x2 - x1, y2 - y1) < 1) return null;
+  const line = { id: nid("sa"), kind: "line", x1, y1, x2, y2 };
+  ensureAnnotations(sheet).push(line);
+  return line;
+}
+
+export function removeSheetAnnotation(sheet, id) {
+  const list = ensureAnnotations(sheet);
+  const idx = list.findIndex((a) => a.id === id);
+  if (idx < 0) return false;
+  list.splice(idx, 1);
+  return true;
 }
 
 export function removeSheet(doc, sheetId) {
@@ -125,8 +269,7 @@ export function sheetById(doc, sheetId) {
  * the same "unknown is never a plausible default" rule applied to a
  * viewport instead of a SKU.
  */
-export function sheetView(doc, sheet) {
-  const view = sheet?.view;
+export function resolveView(doc, view) {
   if (view?.kind === "section" && view.sectionId && (doc?.sections || []).some((s) => s.id === view.sectionId)) {
     return view;
   }
@@ -139,17 +282,24 @@ export function sheetView(doc, sheet) {
   return { kind: "plan" };
 }
 
+export function normaliseView(view) {
+  if (view?.kind === "section" && view.sectionId) return { kind: "section", sectionId: view.sectionId };
+  if (view?.kind === "elevation" && view.elevationId) return { kind: "elevation", elevationId: view.elevationId };
+  if (view?.kind === "callout" && view.calloutId) return { kind: "callout", calloutId: view.calloutId };
+  return { kind: "plan" };
+}
+
+/** The first viewport's view. */
+export function sheetView(doc, sheet) {
+  return resolveView(doc, ensureViewports(sheet)[0]?.view);
+}
+
+/** Point the first viewport at `view`, adding one if the sheet has none. */
 export function setSheetView(sheet, view) {
   if (!sheet) return;
-  if (view?.kind === "section" && view.sectionId) {
-    sheet.view = { kind: "section", sectionId: view.sectionId };
-  } else if (view?.kind === "elevation" && view.elevationId) {
-    sheet.view = { kind: "elevation", elevationId: view.elevationId };
-  } else if (view?.kind === "callout" && view.calloutId) {
-    sheet.view = { kind: "callout", calloutId: view.calloutId };
-  } else {
-    sheet.view = { kind: "plan" };
-  }
+  const first = ensureViewports(sheet)[0];
+  if (first) first.view = normaliseView(view);
+  else addViewport(sheet, view);
 }
 
 /** A, B, ... Z, AA, AB, ... - a revision letter is issued once and never

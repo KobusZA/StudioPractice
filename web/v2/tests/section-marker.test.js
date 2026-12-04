@@ -12,6 +12,7 @@ import {
   sectionMarkerGeometry,
   setSectionCutOnly,
   setSectionDepth,
+  setSectionLine,
   validateSectionDepth,
   validateSectionName,
 } from "../section-marker.js";
@@ -102,6 +103,22 @@ test("the dashed depth line is a hit, the cut line is not, and cut only has noth
   setSectionCutOnly({ sections: [one] }, one.id, false);
   assert.equal(one.cut.cutOnly, undefined);
   assert.equal(sectionDepthHit(one, 5, 6, 0.2), one.id);
+});
+
+test("a new line keeps the depth and the cut-only choice", () => {
+  const { doc, one } = jobWithSections();
+  setSectionDepth(doc, one.id, "8000");
+  setSectionCutOnly(doc, one.id, true);
+  const line = sectionFromClicks([1, 2], [1, 9]);
+  const moved = setSectionLine(doc, one.id, line);
+  assert.equal(moved.ok, true);
+  near(one.cut.origin[0], 1);
+  near(one.cut.origin[1], 2);
+  near(one.cut.length, 7);
+  near(one.cut.far, 8);
+  assert.equal(one.cut.cutOnly, true);
+  assert.match(setSectionLine(doc, "nope", line).message, /no longer exists/);
+  assert.match(setSectionLine(doc, one.id, null).message, /not a section line/);
 });
 
 test("a saved name and depth survive a save and reload", () => {

@@ -396,8 +396,18 @@ belong to one printed drawing, not to the SKU catalog or the rule pack.
 - **Revisions are letters, issued once, never reused** (A, B, ... Z, AA, ...),
   because a title block's revision history is part of the record, not a
   scratch value a firm can renumber after the fact.
-- **One fixed viewport per sheet, drawn schematically.** The Sheets panel
-  (`ui.js`) draws the chosen view into the drawable area at the sheet's
+- **Several viewports per sheet, plus sheet-only notes.** `sheet.viewports`
+  is a list of `{ id, view, level, scale, x, y }`: the view (`plan | section
+  | elevation | callout`), the storey a plan or callout draws, `scale` (null
+  is auto-fit to the whole drawable area) and the centre on the paper in mm
+  (null is the middle). A sheet saved with the old single `view` /
+  `planLevel` / `scaleOverride` is read as one viewport. A view may sit on
+  any number of sheets. `sheet.annotations` holds text and lines in paper
+  mm, so they print on that sheet only. The title block's Scale row is the
+  shared scale, or "As shown" when viewports differ. Double-clicking a
+  viewport opens its view for editing, with a "Back to sheet" button.
+- **Each viewport drawn schematically.** The Sheets panel
+  (`ui.js`) draws each view into its viewport at that viewport's
   scale: the plan (walls as centrelines, rooms with their name and area, openings,
   the dimensions placed on that storey, and — on a plan, not a callout — the
   property and building lines, a north point and a scale bar; `planLevel`

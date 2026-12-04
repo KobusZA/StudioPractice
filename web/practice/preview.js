@@ -13,8 +13,8 @@
 import { shapePolygon } from "../v2/model.js";
 
 const COLOUR = {
-  room: "rgba(178, 69, 30, 0.10)",
-  roomEdge: "rgba(178, 69, 30, 0.45)",
+  room: "rgba(232, 40, 41, 0.10)",
+  roomEdge: "rgba(232, 40, 41, 0.45)",
   slab: "rgba(26, 22, 18, 0.06)",
   slabEdge: "rgba(26, 22, 18, 0.28)",
   roof: "rgba(36, 48, 68, 0.10)",

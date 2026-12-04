@@ -144,7 +144,7 @@ test("sheetView falls back to plan once the referenced elevation is deleted", ()
 test("setSheetView refuses an elevation view with no elevationId, falling back to plan", () => {
   const sheet = { view: { kind: "plan" } };
   setSheetView(sheet, { kind: "elevation" });
-  assert.deepEqual(sheet.view, { kind: "plan" });
+  assert.deepEqual(sheet.viewports[0].view, { kind: "plan" });
 });
 
 // --- ribbon wiring ----------------------------------------------------

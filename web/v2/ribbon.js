@@ -212,7 +212,7 @@ export const RIBBON = [
           { id: "add-foundation", label: "Foundation under", command: "add-foundation", needsSelection: true, contextOnly: true },
           // Defined here once, shown only on the contextual tabs
           // (`contextOnly`): they act on one kind of selection.
-          // "Split here" drags along the selected wall. "Split" above halves a room, floor or roof.
+          // "Split here" drags along the wall already selected. "Split" above asks which element, then does the same drag for a wall, beam or line.
           { id: "split-wall", label: "Split here", command: "split-wall", contextOnly: true },
           { id: "snap", label: "Snap end", command: "snap", needsSelection: true, contextOnly: true },
           // Opens the elevation strip under the plan. The name says that.
@@ -381,6 +381,10 @@ export const HINTS = {
   "trim-corner": "Click each wall on the part you want to keep. Esc, right-click or Exit cancels.",
   "trim-single": "Click the wall that stays, then the wall to trim, on the part you want to keep. Esc, right-click or Exit cancels.",
   "trim-circle": "Move the circle over a corner. A line that crosses inside it loses its shorter part. A line that stops short stretches to a meeting inside the circle. Click applies it. [ and ] resize the circle. Esc, right-click or Exit stops.",
+  split: "Click, then choose a room, floor, roof, wall, beam or line. A room, floor or roof is halved. A wall, beam or line splits where you release. Esc cancels.",
+  cut: "Click, then choose a wall, beam or line. It is cut at its midpoint. Esc cancels.",
+  join: "Click, then choose two walls, beams or lines that meet end to end. Esc cancels.",
+  merge: "Click, then choose two or more rooms, floors or roofs of one kind. Click Merge again or press Enter. Esc cancels.",
   rotate: "Select something first, then rotate.",
   "exit-modify": "Stop and go back to selecting (Esc).",
   attach: "Click a wall or beam on this storey or the one below to sit the selection on top of it. Esc, right-click or Exit to cancel.",

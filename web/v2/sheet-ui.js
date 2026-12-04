@@ -1601,7 +1601,7 @@ export function createSheetUi(ctx) {
       }
       overlay.setAttribute("viewBox", `0 0 ${current.pixelWidth} ${current.pixelHeight}`);
       overlay.replaceChildren();
-      const ink = "#b2451e";
+      const ink = "#E82829";
       const dot = (p) => {
         const c = document.createElementNS(svgNS, "circle");
         c.setAttribute("cx", p.x);

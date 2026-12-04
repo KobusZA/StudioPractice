@@ -61,6 +61,7 @@ import {
   stationDisplay,
   sectionMm,
   railLabelYs,
+  overviewStack,
   sectionPartShown,
   planShowableLevels,
   levelAllowsCeiling,
@@ -69,7 +70,7 @@ import {
   parseLevelMm,
   lookDownLevelId,
   wallTopLevel,
-} from "./level-view.js?v=20261201-wall-top";
+} from "./level-view.js?v=20261204-levels-overview";
 import {
   VARIES,
   applyBaseTop,
@@ -107,11 +108,16 @@ import {
   wallMoveHasJoins,
   retypeSelection,
   rotateSelection,
+  canJoinPair,
   collinearWallJoints,
+  cutPickable,
+  mergePickable,
+  splitLinearAt,
+  splitPickKind,
   splitSelection,
   splitWallAt,
   MIN_WALL_SPLIT_M,
-} from "./modify.js?v=20261111-annot4";
+} from "./modify.js?v=20261204-op-pick";
 import { applyFillet, captureFillets, filletRadiusForPoint, planFillet, planTrimCorner, planTrimSingle, refitFillets, sharpenFillets, trimToBoundary, trimToCorner, wallCanTrim } from "./trim-extend.js?v=20261111-fillet-tangent";
 import { applyCircleTrim, planCircleTrim } from "./circle-trim.js?v=20261108-joinery";
 import {
@@ -380,10 +386,10 @@ import {
 } from "./visualize-prompts.js?v=20261107-viz-refs";
 import { drawLookPlan, lookPlanCaption } from "./look-plan.js";
 import { sectionLevelLines, suggestLevelName } from "./section-levels.js?v=20261201-section-levels";
-import { hitSectionHead, renameSection, sectionDepthAt, sectionDepthHit, sectionHeadLabel, sectionMarkerGeometry, setSectionCutOnly, setSectionDepth, validateSectionDepth, validateSectionName } from "./section-marker.js?v=20261203-section-marker";
-import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261203-section-marker";
+import { hitSectionHead, renameSection, sectionDepthAt, sectionDepthHit, sectionHeadLabel, sectionMarkerGeometry, setSectionCutOnly, setSectionDepth, setSectionLine, validateSectionDepth, validateSectionName } from "./section-marker.js?v=20261204-section-edit";
+import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261204-section-edit";
 import { ELEVATION_DIRECTIONS, elevationDirectionLabel, createElevation, ensureElevations, elevationById } from "./elevation.js";
-import { calloutFromClicks, createCallout, ensureCallouts, calloutById, calloutExtent } from "./callout.js";
+import { calloutFromClicks, createCallout, ensureCallouts, calloutById, calloutExtent, calloutHeadLabel, calloutMarkerGeometry, hitCalloutHead, renameCallout, removeCallout, validateCalloutName } from "./callout.js";
 import {
   revisionCloudFromClicks,
   createRevisionCloud,
@@ -395,15 +401,29 @@ import {
 } from "./revision.js";
 import {
   SHEET_SIZES,
+  SHEET_TEXT_MM,
   STANDARD_SCALES,
+  VIEWPORT_MARGIN_MM,
+  formatScale,
   addRevision,
+  addSheetLine,
+  addSheetText,
+  addViewport,
   createSheet,
+  ensureAnnotations,
   ensureSheets,
+  ensureViewports,
+  freeSpotMm,
   removeSheet,
-  setSheetView,
+  removeSheetAnnotation,
+  removeViewport,
+  resolveView,
   sheetById,
-  sheetScale,
-  sheetView,
+  sheetScaleText,
+  viewportById,
+  viewportCentreMm,
+  viewportScale,
+  viewportSizeMm,
   planFormsForLevel,
   scaleBarMetres,
   titleBlockFields,
@@ -413,6 +433,10 @@ import {
   AuthRequiredError, DocSync, docSignature, httpTransport, syncStateLabel,
 } from "./sync.js";
 import { CloudError, createCloud, importLocalDocument } from "./cloud.js";
+import {
+  DEFAULT_FAVOURITES, MAX_FAVOURITES, readLocalFavourites, renderFavouriteButtons,
+  renderFavouritePicker, sanitizeFavourites, writeLocalFavourites,
+} from "./favourites.js?v=20261205-rail-favourites";
 import {
   NavigationBlocked, createJob, duplicateJob, flushForNavigation, jobRowFields, openJob, renameJob, splitLibrary,
 } from "./library.js";
@@ -934,11 +958,14 @@ const el = {
   sheetList: document.getElementById("v2-sheet-list"),
   sheetFields: document.getElementById("v2-sheet-fields"),
   sheetEmptyFields: document.getElementById("v2-sheet-empty-fields"),
-  sheetView: document.getElementById("v2-sheet-viewport"),
-  sheetLevel: document.getElementById("v2-sheet-level"),
+  sheetViews: document.getElementById("v2-sheet-views"),
+  sheetViewList: document.getElementById("v2-sheet-view-list"),
+  sheetViewPick: document.getElementById("v2-sheet-view-pick"),
+  sheetViewAdd: document.getElementById("v2-sheet-view-add"),
+  sheetTools: document.getElementById("v2-sheet-tools"),
+  sheetToolHint: document.getElementById("v2-sheet-tool-hint"),
   sheetSize: document.getElementById("v2-sheet-size"),
   sheetTitle: document.getElementById("v2-sheet-title"),
-  sheetScale: document.getElementById("v2-sheet-scale"),
   sheetDate: document.getElementById("v2-sheet-date"),
   sheetDrawn: document.getElementById("v2-sheet-drawn"),
   sheetChecked: document.getElementById("v2-sheet-checked"),
@@ -1005,6 +1032,15 @@ store.persist = () => {
   persistDoc();
 };
 const cloud = createCloud();
+
+// The rail's favourites: this person's choice of one-click shortcuts, on top
+// of the always-there Practice ops / Jobs / New job. Seeded from localStorage
+// so the rail is never empty on first paint; reconciled against the signed-in
+// account's own copy once restoreSession() knows who that is (see
+// syncFavouritesFromAccount()). sync() is swallow-and-retry-next-write, not
+// queued: a favourite is not work that can be lost, so there is nothing here
+// that needs sync.js's offline ceremony.
+let railFavourites = readLocalFavourites() || DEFAULT_FAVOURITES.slice();
 
 // The job currently open, as the server described it. Null until sign-in.
 let openProject = null;
@@ -1394,6 +1430,9 @@ let snapGuide = null;
 // Snap or split armed on the one selected wall. Snap picks an end, then a
 // point from the same magnets a new wall uses. Split takes a point on the wall.
 let wallEdit = null;
+// Split, Cut, Join and Merge, once the command is chosen and before a target
+// is. Picks stay off the selection, so the inspector does not follow them.
+let opPick = null;
 // Trim to corner and Trim single share one pick state: { mode, first }.
 // `mode` is "corner" (both walls move) or "single" (the first wall is the
 // boundary and stays; only the second moves).
@@ -1620,6 +1659,17 @@ function syncLookPlan(cam, payload, info) {
 // Output > Print > Sheets. The id of the sheet currently shown/edited in the
 // Sheets panel; null once the last sheet is deleted or before any exists.
 let activeSheetId = null;
+// The Sheets canvas: what is picked ({ kind: "viewport" | "note", id }), the
+// tool (select, text, line), a line's first click, the pointer in paper mm,
+// a drag in progress, and the hit boxes the last draw left behind.
+let sheetPick = null;
+let sheetTool = "select";
+let sheetLineStart = null;
+let sheetHover = null;
+let sheetDrag = null;
+let sheetHits = null;
+// The sheet a view was opened from, so "Back to sheet" can return to it.
+let sheetReturnId = null;
 
 // --- bootstrap --------------------------------------------------------
 
@@ -1750,6 +1800,7 @@ async function boot() {
   wireCanvas();
   wireKeyboard();
   wireHistory();
+  wireFavouritesRail();
   wireHintChrome();
   wireMassing();
   wireTypeDetail();
@@ -1760,6 +1811,7 @@ async function boot() {
   wireSheets();
   wireProjectInfo();
   wireElevationPicker();
+  wireCalloutBar();
   wireJobName();
   wireAuth();
   wireLibrary();
@@ -1833,6 +1885,7 @@ async function restoreSession() {
     return;
   }
   currentSession = session;
+  syncFavouritesFromAccount();
   await enterApp();
 }
 
@@ -2174,6 +2227,7 @@ function wireAuth() {
       // Not kept anywhere: the session is an httpOnly cookie, and this field
       // is the only place the password ever existed.
       el.authPassword.value = "";
+      syncFavouritesFromAccount();
       await enterApp();
     } catch (error) {
       setAuthError(error instanceof CloudError
@@ -3950,6 +4004,7 @@ let levelsEditing = null;
 let levelsFocus = null;
 let levelsCardKey = "";
 let sectionFind = "";
+let calloutFind = "";
 try { levelsSmall = window.localStorage.getItem("v2-levels-size") === "small"; } catch { /* private mode */ }
 
 function svgEl(name, attrs) {
@@ -4039,8 +4094,11 @@ function renderLevelsPanel() {
     sizeBtn.setAttribute("aria-label", title);
   }
   const sections = store.doc?.sections || [];
+  const callouts = store.doc?.callouts || [];
   const count = document.getElementById("v2-sections-count");
   if (count) count.textContent = String(sections.length);
+  const calloutCount = document.getElementById("v2-callouts-count");
+  if (calloutCount) calloutCount.textContent = String(callouts.length);
   widget.querySelectorAll("[data-levels-tab]").forEach((b) => {
     b.setAttribute("aria-selected", String(b.dataset.levelsTab === levelsTab));
   });
@@ -4065,6 +4123,11 @@ function renderLevelsPanel() {
     parkSlabBlock(false);
     return;
   }
+  if (levelsTab === "callouts") {
+    renderCalloutsPane(pane, callouts);
+    parkSlabBlock(false);
+    return;
+  }
   renderLevelRows(pane);
 }
 
@@ -4078,7 +4141,7 @@ function renderLevelsMini(mini) {
     const d = levelDisplayName(l);
     return `<li><button type="button" data-pick="${escapeHtml(l.id)}" class="${l.id === activeLevel ? "is-editing" : ""}" title="${escapeHtml(d.name)}"><span>${escapeHtml(d.code || d.name.slice(0, 3))}</span><span class="mini-mm">${sectionMm(l.elevation, true)}</span></button></li>`;
   }).join("");
-  mini.innerHTML = `<div class="levels-mini-seg">${plan("floor", "Floor")}${plan("ceiling", "Ceiling")}</div><ul class="levels-mini">${rows}</ul><button type="button" class="levels-mini-sec" data-levels-open="sections">Sections<br><span class="levels-count">${(store.doc?.sections || []).length}</span></button>`;
+  mini.innerHTML = `<div class="levels-mini-seg">${plan("floor", "Floor")}${plan("ceiling", "Ceiling")}</div><ul class="levels-mini">${rows}</ul><div class="levels-mini-views"><button type="button" class="levels-mini-sec" data-levels-open="sections">Sections<br><span class="levels-count">${(store.doc?.sections || []).length}</span></button><button type="button" class="levels-mini-sec" data-levels-open="callouts">Callouts<br><span class="levels-count">${(store.doc?.callouts || []).length}</span></button></div>`;
 }
 
 function renderLevelRows(pane) {
@@ -4211,14 +4274,40 @@ function parkSlabBlock(intoRow) {
   }
 }
 
+function overviewLabel(level) {
+  const d = levelDisplayName(level);
+  const mm = sectionMm(level.elevation, true);
+  const named = `${d.code ? `${d.code} ` : ""}${d.name}`.trim();
+  return named.length <= 18 ? `${named} ${mm}` : `${d.code || d.name} ${mm}`;
+}
+
 function levelsOverview() {
-  const storeys = widgetLevels.filter((l) => !isReferenceLevel(l) && !l.parentId);
-  const lines = storeys.map((l) => {
-    const y = 130 - ((l.elevation - (storeys[0]?.elevation ?? 0)) / 3) * 26;
-    const d = levelDisplayName(l);
-    return `<text x="150" y="${Math.max(14, Math.min(140, y))}" class="levels-ov-text">${escapeHtml(d.code || d.name)} ${sectionMm(l.elevation, true)}</text>`;
+  const storeys = widgetLevels.filter((l) => !isReferenceLevel(l) && !l.parentId && Number.isFinite(l.elevation));
+  const stack = overviewStack(storeys, activeLevel);
+  if (!stack) return "";
+  const n = (v) => Math.round(v * 10) / 10;
+  const byId = new Map(storeys.map((l) => [l.id, l]));
+  const earthW = stack.labelX - 8;
+  const earth = `<rect class="levels-ov-earth" x="0" y="${n(stack.earthY)}" width="${earthW}" height="${n(Math.max(0, stack.height - stack.earthY))}" />`;
+  const grade = stack.grade
+    ? `<line class="levels-ov-grade" x1="0" y1="${n(stack.earthY)}" x2="${earthW}" y2="${n(stack.earthY)}" />`
+    : "";
+  const wall = stack.wallBot - stack.wallTop > 2
+    ? `<line class="levels-ov-wall" x1="${stack.x1}" y1="${n(stack.wallTop)}" x2="${stack.x1}" y2="${n(stack.wallBot)}" />`
+    : "";
+  const ceiling = stack.ceilingY == null
+    ? ""
+    : `<line class="levels-ov-ceil" x1="${stack.x1}" y1="${n(stack.ceilingY)}" x2="${stack.x2}" y2="${n(stack.ceilingY)}" />`;
+  const floors = stack.floors.map((f) => {
+    const level = byId.get(f.id);
+    const on = f.active ? " is-on" : "";
+    const found = levelIsFoundation(level) ? " is-found" : "";
+    const leader = Math.abs(f.labelY - f.y) > 1
+      ? `<path class="levels-ov-leader" d="M ${stack.x2} ${n(f.y)} H ${stack.x2 + 6} L ${stack.labelX - 4} ${n(f.labelY)}" />`
+      : "";
+    return `<line class="levels-ov-floor${on}${found}" x1="${stack.x1}" y1="${n(f.y)}" x2="${stack.x2}" y2="${n(f.y)}" />${leader}<text class="levels-ov-text${on}" x="${stack.labelX}" y="${n(f.labelY)}">${escapeHtml(overviewLabel(level))}</text>`;
   }).join("");
-  return `<svg viewBox="0 0 250 150" class="levels-ov" role="img" aria-label="The levels, from the foundation up"><rect x="0" y="112" width="250" height="38" class="levels-ov-earth" /><line x1="30" y1="112" x2="140" y2="112" />${lines}</svg>`;
+  return `<svg viewBox="0 0 ${stack.width} ${stack.height}" class="levels-ov" role="img" aria-label="The levels, from the foundation up">${earth}${grade}${wall}${ceiling}${floors}</svg>`;
 }
 
 function renderSectionsPane(pane, sections) {
@@ -4232,6 +4321,37 @@ function renderSectionsPane(pane, sections) {
     <ul class="levels-sections">${rows}</ul>
     <div class="levels-actions"><button type="button" id="v2-new-section">New section</button><button type="button" class="levels-link" id="v2-sections-window">Sections window</button></div>
     <p class="levels-note">Newest first. Numbers are kept after a delete. Double-click a numbered head on the plan to open it.</p>`;
+}
+
+function calloutLevelLabel(levelId) {
+  if (!levelId) return "";
+  const level = (widgetLevels || []).find((l) => l.id === levelId);
+  if (!level) return "";
+  const d = levelDisplayName(level);
+  return (d.code ? `${d.code} ` : "") + d.name;
+}
+
+function renderCalloutsPane(pane, callouts) {
+  const q = calloutFind.trim().toLowerCase();
+  const list = [...callouts].reverse().filter((c) => {
+    if (!q) return true;
+    const level = calloutLevelLabel(c.level).toLowerCase();
+    return c.name.toLowerCase().includes(q) || level.includes(q) || (calloutHeadLabel(c) || "") === q;
+  });
+  const rows = list.map((c) => {
+    const where = c.level && c.level !== activeLevel ? calloutLevelLabel(c.level) : "";
+    return `<li><span class="levels-head-no">${escapeHtml(calloutHeadLabel(c) || "–")}</span><span class="levels-sname"><span class="levels-callout-name">${escapeHtml(c.name)}</span>${where ? `<span class="levels-callout-where">${escapeHtml(where)}</span>` : ""}</span><button type="button" class="levels-quiet" data-open-callout="${escapeHtml(c.id)}">Open</button></li>`;
+  }).join("");
+  const body = list.length
+    ? `<ul class="levels-sections levels-callouts">${rows}</ul>`
+    : `<div class="levels-callout-empty">${q
+      ? `<p>No callout matches “${escapeHtml(calloutFind)}”.</p>`
+      : `<p class="levels-callout-empty-title">No callouts yet</p><p class="levels-note">Call out, on the Document tab, boxes a detail. It is listed here.</p>`}</div>`;
+  pane.innerHTML = `
+    ${callouts.length > 6 ? `<input type="search" class="levels-find" id="v2-callout-find" placeholder="Find a callout by name or number" value="${escapeHtml(calloutFind)}" />` : ""}
+    ${body}
+    <div class="levels-actions"><button type="button" id="v2-new-callout">New callout</button></div>
+    ${list.length ? `<p class="levels-note">Newest first. Double-click a number on the plan to open it.</p>` : ""}`;
 }
 
 /** Switch the plan between the level's floor and its ceiling. */
@@ -4565,7 +4685,7 @@ function onLevelsClick(e) {
   const openTab = t.closest("[data-levels-open]");
   if (openTab) {
     levelsSmall = false;
-    levelsTab = "sections";
+    levelsTab = openTab.dataset.levelsOpen === "callouts" ? "callouts" : "sections";
     try { window.localStorage.setItem("v2-levels-size", "full"); } catch { /* private mode */ }
     renderLevelsPanel();
     return;
@@ -4577,9 +4697,12 @@ function onLevelsClick(e) {
   if (t.closest("#v2-add-level")) { openLevelInsert(); return; }
   if (t.closest("#v2-only-level")) { onlyThisLevel(); return; }
   if (t.closest("#v2-new-section")) { startSectionCut(); return; }
+  if (t.closest("#v2-new-callout")) { startCalloutCrop(); return; }
   if (t.closest("#v2-sections-window")) { openSectionsWindow(); return; }
   const open = t.closest("[data-open-section]");
   if (open) { openSectionFromPlan(open.dataset.openSection); return; }
+  const openCallout = t.closest("[data-open-callout]");
+  if (openCallout) { openCalloutView(openCallout.dataset.openCallout); return; }
   const pick = t.closest("[data-pick]");
   if (pick) {
     const idx = houseStations.findIndex((s) => s.levelId === pick.dataset.pick && s.kind !== "ceiling");
@@ -4630,11 +4753,13 @@ function onLevelsChange(e) {
 }
 
 function onLevelsInput(e) {
-  if (e.target.id !== "v2-section-find") return;
-  sectionFind = e.target.value;
+  const find = e.target.id === "v2-section-find" ? "section" : e.target.id === "v2-callout-find" ? "callout" : "";
+  if (!find) return;
+  if (find === "section") sectionFind = e.target.value;
+  else calloutFind = e.target.value;
   const pos = e.target.selectionStart;
   renderLevelsPanel();
-  const again = document.getElementById("v2-section-find");
+  const again = document.getElementById(find === "section" ? "v2-section-find" : "v2-callout-find");
   if (again) { again.focus(); again.setSelectionRange(pos, pos); }
 }
 
@@ -4933,13 +5058,13 @@ function resizeCanvas() {
 
 const COLOUR = {
   existing: "#8a8074",
-  planned: "#b2451e",
+  planned: "#E82829",
   mixed: "#3a5f7a",
   wall: "#1a1612",
-  door: "#b2451e",
+  door: "#E82829",
   window: "#3a5f7a",
   selection: "#243044",
-  hover: "#8d3416",
+  hover: "#C01819",
   slab: "rgba(58, 95, 122, 0.14)",
   roof: "rgba(154, 107, 31, 0.10)",
   // Site: distinct from every drawable category above, since a property
@@ -4992,7 +5117,7 @@ function draw() {
   // While picking an attach target, everything that cannot be picked fades and
   // the candidates are re-drawn on top: the wrong thing is never clickable
   // rather than clickable-and-then-refused.
-  if (attachPick) ctx.globalAlpha = 0.3;
+  if (attachPick || opPick) ctx.globalAlpha = 0.3;
   for (const faded of fadedPlanLevels(pack.levels, activeLevel, { isolate: isolateCurrentLevel, shown: planShownLevels })) {
     drawPlanLevel(faded.levelId, walls, { ghost: true, look: faded.look });
   }
@@ -5014,6 +5139,7 @@ function draw() {
 
   if (wallTopsShown) drawWallTops(levelWalls);
   drawSelectionHighlights(levelWalls);
+  if (opPick) drawOpCandidates();
   drawWallSplitJoints();
   const serviceRefs = refsToDraw().filter((r) => (r.kind === "serviceNode" || r.kind === "serviceEdge") && refShownOnPlan(r));
   if (serviceRefs.length) {
@@ -5035,7 +5161,7 @@ function draw() {
       const rel = offWall ? null : runWallRelation(serviceWalls(), from, to, routeRadius() || null);
       drawServiceDraft(ctx, {
         from, to,
-        colour: offWall ? "#b2451e" : (SERVICE_SYSTEM_INFO[serviceUi.system]?.colour || "#2675b8"),
+        colour: offWall ? "#E82829" : (SERVICE_SYSTEM_INFO[serviceUi.system]?.colour || "#2675b8"),
         worldToScreen,
         note: offWall ? "not in a wall" : clearanceText(rel),
         width: servicePlanWidth(pack, serviceUi.sku, cam.scale),
@@ -5092,7 +5218,7 @@ function draw() {
     drawEditingFinishRegion();
     drawShapeEdgeLengths();
   }
-  if (tool === "room" && roomDraft?.length) drawPolyDraft(roomDraft, "#b2451e");
+  if (tool === "room" && roomDraft?.length) drawPolyDraft(roomDraft, "#E82829");
   if ((tool === "slab" || tool === "roof") && boundaryDraft?.length) {
     if (tool === "roof" && roofPlaceMode === "walls") drawRoofAnchorDraft(boundaryDraft);
     else if (tool === "slab") drawSlabSketch(boundaryDraft);
@@ -5105,6 +5231,7 @@ function draw() {
   if (tool === "sg-ref" && sgPick) drawSgPick();
   if (tool === "camera" && cameraDraft?.a) drawCameraDraft();
   drawSectionMarkers();
+  if (sectionEdit) drawSectionLineEdit();
   if (tool === "section" && sectionDraft?.a) drawSectionDraft();
   if (tool === "callout" && calloutDraft?.a) drawCalloutDraft();
   if (tool === "revision" && revisionCloudDraft?.a) drawRevisionCloudDraft();
@@ -5130,6 +5257,8 @@ function draw() {
   drawJoineryHandles();
   if (isSatelliteUnderlay(store.doc) && underlayIsVisible()) drawSatelliteAttribution(rect);
   if (store.doc.sheetSet && underlayIsVisible()) drawSheetCaption(rect);
+  drawCalloutViewShade();
+  drawCalloutMarkers();
   refreshSpaceNow();
   drawSpaceReadout();
 
@@ -5240,7 +5369,7 @@ function drawCalibration() {
 function drawPdfSnapMarker(wx, wy, kind) {
   const [sx, sy] = worldToScreen(wx, wy);
   ctx.save();
-  ctx.strokeStyle = "#b2451e";
+  ctx.strokeStyle = "#E82829";
   ctx.fillStyle = "#fffdf8";
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -5292,13 +5421,16 @@ function drawCameraDraft() {
 // A section cuts the whole building, so every floor plan carries its marker: a
 // numbered head, the line, a tick at the far end and an arrow to the side it
 // looks toward. Click the head to edit it. The box stays beside the head as
-// the plan moves, and Open section shows the view.
+// the plan moves, and Open section shows the view. Edit line redraws the cut;
+// Space flips the side it looks toward.
 
 const SECTION_HEAD_PX = 11;
 /** The section whose head was clicked, or null. */
 let sectionMarkerSel = null;
 /** The small editor next to the selected head, or null. */
 let sectionMarkerPop = null;
+/** Redrawing one saved section's line. Space flips the look; Enter keeps it. */
+let sectionEdit = null;
 
 function drawSectionMarkers() {
   const sections = store.doc?.sections || [];
@@ -5313,8 +5445,11 @@ function drawSectionMarkers() {
   for (const section of sections) {
     const g = sectionMarkerGeometry(section, headR);
     if (!g) continue;
+    if (sectionEdit?.id === section.id) continue;
     const selected = section.id === sectionMarkerSel;
-    const ink = selected ? "#b2451e" : "#3a3a3a";
+    // Dark ink, not the brand red: a selected cut used to paint the plan red
+    // and the property card disappeared into it.
+    const ink = selected ? "#01203C" : "#3a3a3a";
     const [ax, ay] = worldToScreen(g.a[0], g.a[1]);
     const [bx, by] = worldToScreen(g.b[0], g.b[1]);
     const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
@@ -5328,7 +5463,7 @@ function drawSectionMarkers() {
       ctx.save();
       ctx.lineWidth = 1;
       ctx.setLineDash([6, 5]);
-      ctx.globalAlpha = 0.7;
+      ctx.globalAlpha = 0.4;
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(f1x, f1y);
@@ -5383,6 +5518,7 @@ function drawSectionMarkers() {
 /** Close the editor and drop the selection. */
 function closeSectionMarkerPop() {
   sectionMarkerSel = null;
+  sectionEdit = null;
   if (sectionMarkerPop) {
     sectionMarkerPop.remove();
     sectionMarkerPop = null;
@@ -5394,6 +5530,7 @@ function selectSectionMarker(id) {
   const section = sectionById(store.doc, id);
   if (!section) return;
   closeSectionMarkerPop();
+  closeCalloutMarkerPop();
   store.clearSelection();
   underlaySelected = false;
   sectionMarkerSel = id;
@@ -5403,10 +5540,14 @@ function selectSectionMarker(id) {
     const pop = document.createElement("div");
     pop.className = "section-marker-pop";
     pop.innerHTML = `
+      <div class="smp-bar"><span>Section</span><button type="button" class="smp-close" aria-label="Close" title="Close (Esc)">×</button></div>
       <label>Name <input type="text" class="smp-name" maxlength="40" /></label>
       <label>Depth <input type="text" class="smp-depth" inputmode="decimal" title="How far past the line this section shows, in millimetres. You can also drag the dashed line." /> <span>mm</span></label>
       <label class="smp-cut"><input type="checkbox" class="smp-cut-only" /> Cut only</label>
-      <button type="button" class="smp-open">Open section</button>`;
+      <div class="smp-actions">
+        <button type="button" class="smp-open">Open section</button>
+        <button type="button" class="smp-open smp-edit" title="Click the two ends of the cut. Space flips which way it looks.">Edit line</button>
+      </div>`;
     const nameIn = pop.querySelector(".smp-name");
     const depthIn = pop.querySelector(".smp-depth");
     const cutOnlyIn = pop.querySelector(".smp-cut-only");
@@ -5426,10 +5567,102 @@ function selectSectionMarker(id) {
     nameIn.addEventListener("change", () => commitSectionName(id, nameIn));
     depthIn.addEventListener("change", () => commitSectionDepth(id, depthIn));
     cutOnlyIn.addEventListener("change", () => commitSectionCutOnly(id, cutOnlyIn.checked));
+    pop.querySelector(".smp-close").addEventListener("click", () => {
+      closeSectionMarkerPop();
+      render();
+    });
     pop.querySelector(".smp-open").addEventListener("click", () => openSectionFromPlan(id));
+    pop.querySelector(".smp-edit").addEventListener("click", () => startSectionLineEdit(id));
     host.append(pop);
     sectionMarkerPop = pop;
   }
+  render();
+}
+
+/** Hide the card and let the next clicks replace this section's line. Space flips the look. */
+function startSectionLineEdit(id) {
+  const section = sectionById(store.doc, id);
+  const g = section ? sectionMarkerGeometry(section, SECTION_HEAD_PX / cam.scale) : null;
+  if (!section || !g) return;
+  if (sectionMarkerPop) {
+    sectionMarkerPop.remove();
+    sectionMarkerPop = null;
+  }
+  sectionMarkerSel = id;
+  sectionEdit = {
+    id,
+    a: { x: g.a[0], y: g.a[1] },
+    b: { x: g.b[0], y: g.b[1] },
+    flipped: false,
+    replacing: false,
+  };
+  if (tool !== "select") {
+    tool = "select";
+    syncToolButtons();
+  }
+  if (activeFunction) {
+    activeFunction = null;
+    renderPalette();
+  }
+  drawRibbon();
+  setStatusMessage("Click the two ends to move the line. Space flips the view. Enter keeps it. Esc cancels.", "ok");
+  updateRibbonHint();
+  render();
+}
+
+/** The cut the line edit is showing, or null until both ends exist. */
+function sectionEditPreviewCut() {
+  const edit = sectionEdit;
+  if (!edit?.a) return null;
+  const end = edit.b || (edit.replacing ? hoverPoint : null);
+  if (!end) return null;
+  const saved = sectionById(store.doc, edit.id);
+  let cut = sectionFromClicks(edit.a, end, saved?.cut?.far);
+  if (cut && edit.flipped && edit.b) cut = flipSectionCut(cut);
+  return cut;
+}
+
+/** Put the edited line back on the section and reopen its card. */
+function commitSectionLineEdit() {
+  const edit = sectionEdit;
+  if (!edit?.a || !edit.b) return;
+  const saved = sectionById(store.doc, edit.id);
+  if (!saved) {
+    sectionEdit = null;
+    closeSectionMarkerPop();
+    render();
+    return;
+  }
+  if (!edit.replacing && !edit.flipped) {
+    sectionEdit = null;
+    selectSectionMarker(edit.id);
+    return;
+  }
+  let cut = sectionFromClicks(edit.a, edit.b, saved.cut.far);
+  if (!cut) {
+    setStatusMessage("The two ends of the cut need to be different points.", "warn");
+    return;
+  }
+  if (edit.flipped) cut = flipSectionCut(cut);
+  if (!cut) return;
+  if (saved.cut.cutOnly) cut.cutOnly = true;
+  store.pushUndo(edit.replacing ? `Moved the line of ${saved.name}` : `Flipped the look of ${saved.name}`);
+  setSectionLine(store.doc, edit.id, cut);
+  store.persist();
+  sectionEdit = null;
+  setStatusMessage(edit.replacing ? `${saved.name} line updated.` : `${saved.name} looks the other way.`, "ok");
+  selectSectionMarker(edit.id);
+  afterSectionEdited(edit.id);
+}
+
+/** Drop the line edit and bring the card back. */
+function cancelSectionLineEdit() {
+  const id = sectionEdit?.id;
+  sectionEdit = null;
+  if (id && sectionById(store.doc, id)) selectSectionMarker(id);
+  else closeSectionMarkerPop();
+  setStatusMessage("Line edit cancelled.", "ok");
+  updateRibbonHint();
   render();
 }
 
@@ -5630,6 +5863,66 @@ function drawSectionDraft() {
   ctx.restore();
 }
 
+/** The line being edited: both ends, and an arrow on the side Space last chose. */
+function drawSectionLineEdit() {
+  const edit = sectionEdit;
+  if (!edit?.a) return;
+  const cut = sectionEditPreviewCut();
+  ctx.save();
+  ctx.strokeStyle = "#01203C";
+  ctx.fillStyle = "#01203C";
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = "round";
+  if (!cut) {
+    const [ax, ay] = worldToScreen(edit.a.x, edit.a.y);
+    ctx.beginPath();
+    ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  const end = [cut.origin[0] + cut.along[0] * cut.length, cut.origin[1] + cut.along[1] * cut.length];
+  const [ax, ay] = worldToScreen(cut.origin[0], cut.origin[1]);
+  const [bx, by] = worldToScreen(end[0], end[1]);
+  ctx.setLineDash([14, 4, 2, 4]);
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(bx, by, 4, 0, Math.PI * 2);
+  ctx.fill();
+  if (edit.b) {
+    const [px, py] = worldToScreen(cut.origin[0] + cut.look[0], cut.origin[1] + cut.look[1]);
+    const [ox, oy] = worldToScreen(cut.origin[0], cut.origin[1]);
+    const nx = px - ox;
+    const ny = py - oy;
+    const len = Math.hypot(nx, ny) || 1;
+    const ux = nx / len;
+    const uy = ny / len;
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(mx + ux * 28, my + uy * 28);
+    ctx.stroke();
+    const tx = mx + ux * 28;
+    const ty = my + uy * 28;
+    const ang = Math.atan2(uy, ux);
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - 12 * Math.cos(ang - 0.45), ty - 12 * Math.sin(ang - 0.45));
+    ctx.lineTo(tx - 12 * Math.cos(ang + 0.45), ty - 12 * Math.sin(ang + 0.45));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** Rubber-band crop box while the second corner is still being chosen - a
  * rectangle preview, not a line, because a callout boxes an area rather than
  * cutting along one. */
@@ -5640,7 +5933,7 @@ function drawCalloutDraft() {
   const [bx, by] = worldToScreen(target.x, target.y);
   ctx.save();
   ctx.strokeStyle = COLOUR.hover;
-  ctx.fillStyle = "rgba(180, 69, 30, 0.06)";
+  ctx.fillStyle = "rgba(232, 40, 41, 0.06)";
   ctx.lineWidth = 1.6;
   ctx.setLineDash([6, 4]);
   const x = Math.min(ax, bx);
@@ -5648,6 +5941,260 @@ function drawCalloutDraft() {
   ctx.fillRect(x, y, Math.abs(bx - ax), Math.abs(by - ay));
   ctx.strokeRect(x, y, Math.abs(bx - ax), Math.abs(by - ay));
   ctx.restore();
+}
+
+// --- saved callouts on the plan ---------------------------------------------
+//
+// A callout is the plan, boxed and opened larger. The crop stays on the plan
+// as a rectangle with a numbered head. Click the head to rename it or open
+// it; double-click the head, or Open in Levels → Callouts, frames that crop.
+// Back to plan puts the camera where it was.
+
+const CALLOUT_HEAD_PX = 11;
+/** The callout whose head was clicked, or null. */
+let calloutMarkerSel = null;
+/** The small editor next to the selected head, or null. */
+let calloutMarkerPop = null;
+/** The callout the plan is framed to, or null when the whole plan is showing. */
+let openCalloutId = null;
+/** Camera to restore when leaving a callout. Kept across opening a second one. */
+let calloutReturnCam = null;
+
+/** Callouts drawn on the plan that is open. One with no level shows on every plan. */
+function planCallouts() {
+  return (store.doc?.callouts || []).filter((c) => !c.level || c.level === activeLevel);
+}
+
+function drawCalloutMarkers() {
+  const callouts = planCallouts();
+  if (calloutMarkerSel && !callouts.some((c) => c.id === calloutMarkerSel)) closeCalloutMarkerPop();
+  if (!callouts.length) return;
+  const headR = CALLOUT_HEAD_PX / cam.scale;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "600 11px system-ui, sans-serif";
+  for (const callout of callouts) {
+    const g = calloutMarkerGeometry(callout, headR);
+    if (!g) continue;
+    const open = callout.id === openCalloutId;
+    const selected = callout.id === calloutMarkerSel || open;
+    const ink = selected ? "#E82829" : "#3a3a3a";
+    const [x0, y0] = worldToScreen(g.rect.minX, g.rect.minY);
+    const [x1, y1] = worldToScreen(g.rect.maxX, g.rect.maxY);
+    const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = open ? 2.2 : 1.4;
+    ctx.setLineDash(open ? [] : [7, 4]);
+    ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(hx, hy, CALLOUT_HEAD_PX, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.lineWidth = selected ? 2.2 : 1.6;
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.fillText(calloutHeadLabel(callout) ?? "–", hx, hy + 0.5);
+  }
+  ctx.restore();
+}
+
+/** Dim everything outside the open callout so the crop reads as its own view. */
+function drawCalloutViewShade() {
+  if (!openCalloutId) return;
+  const callout = calloutById(store.doc, openCalloutId);
+  if (!callout) return;
+  const rect = el.canvasWrap.getBoundingClientRect();
+  const [x0, y0] = worldToScreen(callout.rect.minX, callout.rect.minY);
+  const [x1, y1] = worldToScreen(callout.rect.maxX, callout.rect.maxY);
+  ctx.save();
+  ctx.fillStyle = "rgba(238, 240, 244, 0.72)";
+  ctx.beginPath();
+  ctx.rect(0, 0, rect.width, rect.height);
+  ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+  ctx.fill("evenodd");
+  ctx.restore();
+}
+
+function closeCalloutMarkerPop() {
+  calloutMarkerSel = null;
+  if (calloutMarkerPop) {
+    calloutMarkerPop.remove();
+    calloutMarkerPop = null;
+  }
+}
+
+function selectCalloutMarker(id) {
+  const callout = calloutById(store.doc, id);
+  if (!callout) return;
+  closeCalloutMarkerPop();
+  closeSectionMarkerPop();
+  store.clearSelection();
+  underlaySelected = false;
+  calloutMarkerSel = id;
+  const host = el.canvasWrap || el.canvas.parentElement;
+  const g = calloutMarkerGeometry(callout, CALLOUT_HEAD_PX / cam.scale);
+  if (host && g) {
+    const pop = document.createElement("div");
+    pop.className = "section-marker-pop callout-marker-pop";
+    pop.innerHTML = `
+      <div class="smp-bar"><span>Callout</span><button type="button" class="smp-close" aria-label="Close" title="Close (Esc)">×</button></div>
+      <label>Name <input type="text" class="smp-name" maxlength="40" /></label>
+      <div class="smp-actions">
+        <button type="button" class="smp-open">Open callout</button>
+        <button type="button" class="smp-delete" data-callout-delete>Delete</button>
+      </div>`;
+    const nameIn = pop.querySelector(".smp-name");
+    nameIn.value = callout.name;
+    pop.addEventListener("pointerdown", (e) => e.stopPropagation());
+    nameIn.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") nameIn.blur();
+      else if (e.key === "Escape") { closeCalloutMarkerPop(); render(); }
+    });
+    nameIn.addEventListener("change", () => commitCalloutName(id, nameIn));
+    pop.querySelector(".smp-close").addEventListener("click", () => {
+      closeCalloutMarkerPop();
+      render();
+    });
+    pop.querySelector(".smp-open").addEventListener("click", () => openCalloutView(id));
+    pop.querySelector("[data-callout-delete]").addEventListener("click", () => deleteCallout(id));
+    host.append(pop);
+    calloutMarkerPop = pop;
+  }
+  render();
+}
+
+function placeCalloutMarkerPop() {
+  const pop = calloutMarkerPop;
+  if (!pop || !calloutMarkerSel) return;
+  const callout = calloutById(store.doc, calloutMarkerSel);
+  const host = el.canvasWrap || el.canvas.parentElement;
+  if (!callout || !host || (callout.level && callout.level !== activeLevel)) {
+    pop.hidden = true;
+    return;
+  }
+  const g = calloutMarkerGeometry(callout, CALLOUT_HEAD_PX / cam.scale);
+  if (!g) return;
+  const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
+  const margin = 8;
+  pop.hidden = false;
+  const w = pop.offsetWidth || 180;
+  const h = pop.offsetHeight || 96;
+  const viewW = host.clientWidth;
+  const viewH = host.clientHeight;
+  const headIn = hx >= -CALLOUT_HEAD_PX && hy >= -CALLOUT_HEAD_PX
+    && hx <= viewW + CALLOUT_HEAD_PX && hy <= viewH + CALLOUT_HEAD_PX;
+  if (!headIn) {
+    pop.hidden = true;
+    return;
+  }
+  let left = hx + CALLOUT_HEAD_PX + margin;
+  let top = hy - CALLOUT_HEAD_PX;
+  if (left + w > viewW - margin) left = hx - CALLOUT_HEAD_PX - margin - w;
+  left = Math.max(margin, Math.min(left, Math.max(margin, viewW - w - margin)));
+  top = Math.max(margin, Math.min(top, Math.max(margin, viewH - h - margin)));
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+function commitCalloutName(id, input) {
+  const saved = calloutById(store.doc, id);
+  if (!saved) return;
+  const checked = validateCalloutName(store.doc, id, input.value);
+  if (!checked.ok) {
+    setStatusMessage(checked.message, "warn");
+    input.value = saved.name;
+    return;
+  }
+  if (checked.name === saved.name) {
+    input.value = saved.name;
+    return;
+  }
+  store.pushUndo(`Renamed ${saved.name} to ${checked.name}`);
+  renameCallout(store.doc, id, checked.name);
+  store.persist();
+  input.value = checked.name;
+  setStatusMessage(`Renamed to ${checked.name}.`, "ok");
+  syncCalloutBar();
+  renderLevelsPanel();
+  render();
+}
+
+function deleteCallout(id) {
+  const saved = calloutById(store.doc, id);
+  if (!saved) return;
+  store.pushUndo(`Deleted ${saved.name}`);
+  removeCallout(store.doc, id);
+  store.persist();
+  if (calloutMarkerSel === id) closeCalloutMarkerPop();
+  if (openCalloutId === id) closeCalloutView();
+  setStatusMessage(`${saved.name} deleted.`, "ok");
+  renderLevelsPanel();
+  render();
+}
+
+function frameCallout(callout) {
+  if (!el.canvas) return;
+  const rect = el.canvas.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) return;
+  const { minX, minY, maxX, maxY, w, h } = calloutExtent(callout);
+  const pad = 72;
+  cam.scale = Math.min(MAX_VIEW_SCALE, Math.max(MIN_VIEW_SCALE, Math.min((rect.width - pad * 2) / w, (rect.height - pad * 2) / h)));
+  cam.ox = rect.width / 2 - ((minX + maxX) / 2) * cam.scale;
+  cam.oy = rect.height / 2 - ((minY + maxY) / 2) * cam.scale;
+}
+
+function syncCalloutBar() {
+  const bar = document.getElementById("v2-callout-bar");
+  if (!bar) return;
+  const callout = openCalloutId ? calloutById(store.doc, openCalloutId) : null;
+  if (openCalloutId && !callout) {
+    openCalloutId = null;
+    calloutReturnCam = null;
+  }
+  bar.hidden = !callout;
+  const name = document.getElementById("v2-callout-bar-name");
+  if (name) name.textContent = callout ? callout.name : "";
+}
+
+/** Frame the plan on this callout. The camera from before the first open is what Back restores. */
+function openCalloutView(id) {
+  const callout = calloutById(store.doc, id);
+  if (!callout) return;
+  closeCalloutMarkerPop();
+  if (!openCalloutId) calloutReturnCam = { ox: cam.ox, oy: cam.oy, scale: cam.scale };
+  openCalloutId = id;
+  if (callout.level && callout.level !== activeLevel) {
+    const idx = houseStations.findIndex((s) => s.levelId === callout.level && s.kind !== "ceiling");
+    if (idx >= 0) selectStationIndex(idx);
+  }
+  frameCallout(callout);
+  syncCalloutBar();
+  renderLevelsPanel();
+  setStatusMessage(`${callout.name}. Back to plan leaves this detail.`, "ok");
+  render();
+}
+
+function closeCalloutView() {
+  if (calloutReturnCam) {
+    cam.ox = calloutReturnCam.ox;
+    cam.oy = calloutReturnCam.oy;
+    cam.scale = calloutReturnCam.scale;
+  }
+  openCalloutId = null;
+  calloutReturnCam = null;
+  syncCalloutBar();
+  render();
+}
+
+function wireCalloutBar() {
+  document.getElementById("v2-callout-back")?.addEventListener("click", () => {
+    closeCalloutView();
+    setStatusMessage("Back on the plan. The callout is still listed under Levels, Callouts.", "ok");
+  });
 }
 
 /** Rubber-band cloud box while the second corner is still being chosen -
@@ -5846,7 +6393,8 @@ function ribbonStateKey() {
     store.selected.length,
     placeStatus,
     sharedSelectionStatus(),
-    wallEdit ? `${wallEdit.mode}${wallEdit.end ? 1 : 0}` : "",
+    wallEdit ? `${wallEdit.mode}${wallEdit.end ? 1 : 0}${wallEdit.free ? "f" : ""}` : "",
+    opPick ? `${opPick.op}:${opPick.picks.length}` : "",
     elevationOpen ? 1 : 0,
     floorPicture ? `${floorPicture.kind}:${floorPicture.id}` : "",
     elevationFace ? `${elevationFace.wallId}:${elevationFace.side}` : "",
@@ -5881,6 +6429,8 @@ function render() {
   syncTempDim();
   placeNoteEditor();
   placeSectionMarkerPop();
+  placeCalloutMarkerPop();
+  syncCalloutBar();
   syncSizeHud();
   // The green tab is settled before the tool settings, so the location line
   // appears with Modify | Walls in the same frame the tab opens.
@@ -6795,7 +7345,7 @@ function drawPolyOutline(poly, stroke, dashed, width = 1.4, halo = false) {
 function drawRoom(room) {
   const poly = roomPolygon(room);
   if (poly.length < 3) return;
-  drawPolyFill(poly, "rgba(180, 69, 30, 0.06)", statusStroke(objectStatus(room)));
+  drawPolyFill(poly, "rgba(232, 40, 41, 0.06)", statusStroke(objectStatus(room)));
   const [cx, cy] = worldToScreen(...centroidOf(poly));
   const { title, subtitle } = roomTagLines(room);
   const rows = [{ text: title, strong: true }];
@@ -7008,7 +7558,7 @@ function drawWall(wall, { marker = false } = {}) {
   ctx.save();
   if (marker) {
     if (arc) {
-      ctx.strokeStyle = "#b2451e";
+      ctx.strokeStyle = "#E82829";
       ctx.lineWidth = 1.6;
       ctx.setLineDash([6, 4]);
       ctx.globalAlpha = 0.7;
@@ -7356,7 +7906,7 @@ function drawAboveMarker(ax, ay, bx, by) {
   const len = Math.hypot(dx, dy) || 1;
   const tx = (-dy / len) * 5;
   const ty = (dx / len) * 5;
-  ctx.strokeStyle = "#b2451e";
+  ctx.strokeStyle = "#E82829";
   ctx.lineWidth = 1.6;
   ctx.lineCap = "butt";
   ctx.setLineDash([6, 4]);
@@ -8040,7 +8590,7 @@ function paintRegion(c, pts, look, { pxPerMm, plan = false }) {
 
 function drawCloudMark(rect, label) {
   ctx.save();
-  ctx.strokeStyle = "#b2451e";
+  ctx.strokeStyle = "#E82829";
   ctx.lineWidth = 1.4;
   ctx.setLineDash([]);
   for (const arc of cloudArcs(rect)) {
@@ -8052,7 +8602,7 @@ function drawCloudMark(rect, label) {
   if (label) {
     const [tx, ty] = worldToScreen(rect.maxX, rect.minY);
     ctx.font = "600 11px Source Sans 3, sans-serif";
-    ctx.fillStyle = "#b2451e";
+    ctx.fillStyle = "#E82829";
     ctx.fillText(label, tx + 4, ty - 4);
   }
   ctx.restore();
@@ -8145,7 +8695,7 @@ function drawItem(item) {
     const [sx, sy] = worldToScreen(box.x, box.y);
     const [ex, ey] = worldToScreen(box.x + box.w, box.y + box.h);
     ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = "#b2451e";
+    ctx.strokeStyle = "#E82829";
     ctx.lineWidth = 1;
     ctx.strokeRect(sx, sy, ex - sx, ey - sy);
   }
@@ -8341,6 +8891,47 @@ function drawAttachCandidates() {
   ctx.restore();
 }
 
+/** Rooms, floors, roofs, walls, beams and lines the armed command can take, drawn over the faded plan. */
+function drawOpCandidates() {
+  if (!opPick) return;
+  const hoverKey = opPick.hover ? `${opPick.hover.kind}:${opPick.hover.id}` : "";
+  const picked = new Set(opPick.picks.map((ref) => `${ref.kind}:${ref.id}`));
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const ref of opCandidateRefs()) {
+    const key = `${ref.kind}:${ref.id}`;
+    paintOpMark(ref, picked.has(key) || key === hoverKey);
+  }
+  for (const ref of opPick.picks) paintOpMark(ref, true);
+  ctx.restore();
+}
+
+function paintOpMark(ref, strong) {
+  const obj = objByRef(ref);
+  if (!obj) return;
+  ctx.strokeStyle = strong ? COLOUR.hover : COLOUR.selection;
+  ctx.lineWidth = strong ? 3.5 : 2.2;
+  ctx.setLineDash([]);
+  if (ref.kind === "room" || ref.kind === "slab" || ref.kind === "roof") {
+    const poly = ref.kind === "room" ? roomPolygon(obj) : shapePolygon(obj.shape);
+    pathForPoly(poly);
+    ctx.save();
+    ctx.globalAlpha = strong ? 0.18 : 0.1;
+    ctx.fillStyle = COLOUR.selection;
+    ctx.fill();
+    ctx.restore();
+    ctx.stroke();
+    return;
+  }
+  const [ax, ay] = worldToScreen(obj.x1, obj.y1);
+  const [bx, by] = worldToScreen(obj.x2, obj.y2);
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
+  ctx.stroke();
+}
+
 function drawHover(ref) {
   const obj = objByRef(ref);
   if (!obj) return;
@@ -8388,7 +8979,7 @@ function drawMarquee() {
   const [sx, sy] = worldToScreen(box.x, box.y);
   const [ex, ey] = worldToScreen(box.x + box.w, box.y + box.h);
   ctx.save();
-  ctx.strokeStyle = box.crossing ? "#8d3416" : "#243044";
+  ctx.strokeStyle = box.crossing ? "#C01819" : "#243044";
   ctx.setLineDash(box.crossing ? [5, 4] : []);
   ctx.lineWidth = 1;
   ctx.fillStyle = "rgba(36, 48, 68, 0.06)";
@@ -8407,7 +8998,7 @@ function drawShapeDraft() {
   const [ex, ey] = worldToScreen(r.x + r.w, r.y + r.h);
   const isRoof = shapeDraft.kind === "roof-new";
   ctx.save();
-  ctx.fillStyle = isRoof ? COLOUR.roof : shapeDraft.kind === "slab-new" ? COLOUR.slab : "rgba(180, 69, 30, 0.08)";
+  ctx.fillStyle = isRoof ? COLOUR.roof : shapeDraft.kind === "slab-new" ? COLOUR.slab : "rgba(232, 40, 41, 0.08)";
   ctx.strokeStyle = isRoof ? "#3a5f7a" : statusStroke(placementStatus());
   ctx.lineWidth = 1.4;
   ctx.setLineDash([5, 4]);
@@ -8757,7 +9348,7 @@ function strokeWallPlacement(center, thickness, x1, y1, x2, y2, location, quiet 
   const face = isFaceLocation(location);
   ctx.save();
   ctx.globalAlpha = quiet ? 0.45 : 1;
-  ctx.strokeStyle = "#8d3416";
+  ctx.strokeStyle = "#C01819";
   ctx.lineWidth = quiet ? 1 : (face ? 2.4 : 1.5);
   ctx.setLineDash(face ? [] : [6, 4]);
   strokeWorldLine(x1, y1, x2, y2);
@@ -9056,7 +9647,7 @@ function drawPickPreview() {
   const int = locationLineOf(center, thickness, "interior");
   const corners = [[ext.x1, ext.y1], [ext.x2, ext.y2], [int.x2, int.y2], [int.x1, int.y1]].map(([x, y]) => worldToScreen(x, y));
   ctx.save();
-  ctx.fillStyle = "rgba(178, 69, 30, 0.18)";
+  ctx.fillStyle = "rgba(232, 40, 41, 0.18)";
   ctx.beginPath();
   corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
@@ -10304,16 +10895,16 @@ function drawTrimCornerAngle(plan, cx, cy) {
 function drawWallEditPreview() {
   if (!wallEdit || !snapGuide) return;
   if (drag && drag.kind !== "wall-split") return;
-  const sel = selectedWall();
-  if (!sel || sel.obj.id !== wallEdit.id) return;
-  const seg = sel.obj;
+  const target = wallEditTarget();
+  if (!target) return;
+  const seg = target.obj;
   ctx.save();
   if (wallEdit.mode === "split") {
     const [sx, sy] = worldToScreen(snapGuide.x, snapGuide.y);
     const [ax, ay] = worldToScreen(seg.x1, seg.y1);
     const [bx, by] = worldToScreen(seg.x2, seg.y2);
     const span = Math.hypot(bx - ax, by - ay) || 1;
-    strokeWallTick(sx, sy, -(by - ay) / span, (bx - ax) / span, wallTickReach(seg), "#b2451e");
+    strokeWallTick(sx, sy, -(by - ay) / span, (bx - ax) / span, wallTickReach(seg), "#E82829");
     drawSplitLengths(seg, snapGuide);
   } else if (wallEdit.end) {
     const line = locationLineOf(seg, segmentThickness(seg));
@@ -11255,7 +11846,7 @@ function drawSnapGuide(rect) {
   // draw its marker *first* - the dot then covered it almost entirely).
   const pdfSnap = g.guideXPoint?.kind === "pdf-end" || g.guideXPoint?.kind === "pdf-cross"
     || g.guideYPoint?.kind === "pdf-end" || g.guideYPoint?.kind === "pdf-cross";
-  const ink = pdfSnap ? "#b2451e" : "#3a5f7a";
+  const ink = pdfSnap ? "#E82829" : "#3a5f7a";
   const [px, py] = worldToScreen(g.x, g.y);
   ctx.fillStyle = g.snapped ? ink : "rgba(58, 95, 122, 0.7)";
   ctx.strokeStyle = ink;
@@ -11473,8 +12064,8 @@ function drawPropertyDraft() {
 function drawSgPick() {
   const [sx, sy] = worldToScreen(sgPick.x, sgPick.y);
   ctx.save();
-  ctx.strokeStyle = "#8d3416";
-  ctx.fillStyle = "#8d3416";
+  ctx.strokeStyle = "#C01819";
+  ctx.fillStyle = "#C01819";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(sx - 7, sy);
@@ -11492,13 +12083,13 @@ function drawBeamStart() {
   const end = snapGuide ? { x: snapGuide.x, y: snapGuide.y } : hoverPoint;
   const [sx, sy] = worldToScreen(beamStart.x, beamStart.y);
   ctx.save();
-  ctx.fillStyle = "#8d3416";
+  ctx.fillStyle = "#C01819";
   ctx.beginPath();
   ctx.arc(sx, sy, 4, 0, Math.PI * 2);
   ctx.fill();
   if (end && lineLength(beamStart, end) >= 0.05) {
     const [ex, ey] = worldToScreen(end.x, end.y);
-    ctx.strokeStyle = "#8d3416";
+    ctx.strokeStyle = "#C01819";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -11523,8 +12114,8 @@ function drawFinishHost() {
     else ctx.lineTo(sx, sy);
   });
   ctx.closePath();
-  ctx.fillStyle = "rgba(178, 69, 30, 0.07)";
-  ctx.strokeStyle = "#b2451e";
+  ctx.fillStyle = "rgba(232, 40, 41, 0.07)";
+  ctx.strokeStyle = "#E82829";
   ctx.lineWidth = 2;
   ctx.setLineDash([]);
   ctx.fill();
@@ -13306,9 +13897,9 @@ function readHintOpen() {
   try { return localStorage.getItem(HINT_OPEN_KEY) !== "0"; } catch { return true; }
 }
 
-/** The plan toolbar is floated over the canvas and changes width (History,
- * a loaded sheet, the status pair). Measure it and keep the hint clear of
- * that edge. When the canvas is too narrow to sit beside it, drop below. */
+/** The plan toolbar is floated over the canvas and changes width (a loaded
+ * sheet, the status pair). Measure it and keep the hint clear of that edge.
+ * When the canvas is too narrow to sit beside it, drop below. */
 function syncPlanHintInset() {
   const tools = el.planTools;
   const status = el.canvasStatus;
@@ -13382,6 +13973,14 @@ function updateRibbonHint() {
   if (!el.ribbonHint) return;
   if (panMode) {
     setRibbonHint("Drag to move the plan. Esc or Pan again goes back to the tool you were using.");
+    return;
+  }
+  if (opPick) {
+    setRibbonHint(opHint());
+    return;
+  }
+  if (wallEdit?.mode === "split") {
+    setRibbonHint("Drag along this line. Release to split. Esc cancels.");
     return;
   }
   if (leaderPick) {
@@ -13460,6 +14059,12 @@ function updateRibbonHint() {
   }
   if (tool === "camera") {
     setRibbonHint(cameraDraft?.a ? "Click what you look at." : HINTS["view-camera"]);
+    return;
+  }
+  if (sectionEdit) {
+    setRibbonHint(sectionEdit.b
+      ? "Space flips the view. Enter keeps this line. Esc cancels."
+      : "Click the other end of the cut. Esc cancels.");
     return;
   }
   if (tool === "section") {
@@ -13706,6 +14311,11 @@ function ribbonCommandState(item) {
   }
   if (item.id === "flip-hinge") return { title: "Flip which end the door hinges from" };
   if (item.id === "flip-swing") return { title: "Flip which side of the wall the door opens to" };
+  if (item.id === "split" || item.id === "cut" || item.id === "join" || item.id === "merge") {
+    const dragging = item.id === "split" && wallEdit?.free && wallEdit.mode === "split";
+    const active = opPick?.op === item.id || dragging;
+    return { active, title: active ? opHint() : undefined };
+  }
   if (item.id === "split-wall") {
     if (!selectedWall()) return { disabled: true, title: "Select one wall first." };
     return { active: wallEdit?.mode === "split", title: "Drag along this wall. Release to split it." };
@@ -13928,6 +14538,11 @@ function onRibbonFunction(item) {
     runCommand(item.command);
     return;
   }
+  if (opPick) opPick = null;
+  if (wallEdit?.free) {
+    wallEdit = null;
+    snapGuide = null;
+  }
   abandonMove();
   abandonCopy();
   setPanMode(false);
@@ -13988,6 +14603,11 @@ function stepHistory(dir) {
 }
 
 function afterHistoryStep() {
+  opPick = null;
+  if (wallEdit?.free) {
+    wallEdit = null;
+    snapGuide = null;
+  }
   // A thickness typed into Floor build-up is only a preview until it is
   // committed. Undo restores the document; the preview must not keep painting
   // the number that was just undone.
@@ -13998,6 +14618,12 @@ function afterHistoryStep() {
   render();
   refreshBom();
   renderJobSettings();
+  if (el.sheetOverlay && !el.sheetOverlay.hidden) {
+    sheetPick = null;
+    sheetDrag = null;
+    renderSheets();
+    drawActiveSheet();
+  }
 }
 
 /** Leave an in-progress move or copy so a multi-step undo is about the list. */
@@ -14111,7 +14737,7 @@ function undoMenuHandlesKey(ev) {
   return false;
 }
 
-let historyOpen = true;
+let historyOpen = false;
 let lastHistoryKey = "";
 
 function syncHistoryPanel() {
@@ -14156,26 +14782,119 @@ function syncHistoryPanel() {
   if (notice) setStatusMessage(notice);
 }
 
-// "v2-history-shown": closed unless the user opened it. A new key, so a panel
-// left open under the old one starts closed too.
-function setHistoryOpen(open) {
-  historyOpen = Boolean(open);
-  try { localStorage.setItem("v2-history-shown", historyOpen ? "1" : "0"); } catch { /* private mode */ }
+// The history list has no use on the plan. It stays closed, including when a
+// previous session had stored it as shown.
+function setHistoryOpen() {
+  historyOpen = false;
   const panel = document.getElementById("v2-history");
-  if (panel) panel.hidden = !historyOpen;
+  if (panel) panel.hidden = true;
   const toggle = document.getElementById("v2-history-toggle");
   if (toggle) {
-    toggle.setAttribute("aria-pressed", historyOpen ? "true" : "false");
-    toggle.classList.toggle("active", historyOpen);
+    toggle.hidden = true;
+    toggle.setAttribute("aria-pressed", "false");
+    toggle.classList.remove("active");
   }
 }
 
+// --- rail favourites --------------------------------------------------
+
+let railPickerOpen = false;
+
+function drawFavouritesRail() {
+  const rail = document.getElementById("v2-rail-favourites");
+  if (rail) rail.innerHTML = renderFavouriteButtons(railFavourites);
+  const add = document.getElementById("v2-rail-add");
+  if (add) add.disabled = railFavourites.length >= MAX_FAVOURITES && !railPickerOpen;
+  if (railPickerOpen) drawFavouritesPicker();
+}
+
+function drawFavouritesPicker() {
+  const picker = document.getElementById("v2-rail-picker");
+  if (picker) picker.innerHTML = renderFavouritePicker(railFavourites);
+}
+
+function setFavouritesPickerOpen(open) {
+  railPickerOpen = open;
+  const picker = document.getElementById("v2-rail-picker");
+  const add = document.getElementById("v2-rail-add");
+  if (picker) {
+    picker.hidden = !open;
+    if (open) drawFavouritesPicker();
+  }
+  if (add) add.setAttribute("aria-expanded", String(open));
+}
+
+/** Click a tile in the picker: on the rail already, it comes off; not on the
+ * rail, it goes on (silently refused past MAX_FAVOURITES - the tile is
+ * disabled by then, so this only runs for a tile that can actually change). */
+function toggleFavourite(id) {
+  const at = railFavourites.indexOf(id);
+  if (at >= 0) railFavourites.splice(at, 1);
+  else if (railFavourites.length < MAX_FAVOURITES) railFavourites.push(id);
+  else return;
+  persistFavourites();
+  drawFavouritesRail();
+}
+
+function persistFavourites() {
+  writeLocalFavourites(railFavourites);
+  // Best effort: the local copy is already saved, so a dropped connection
+  // loses nothing but the sync to other devices, and that catches up the
+  // next time this person changes a favourite anywhere online.
+  if (currentSession) {
+    cloud.setUserSettings({ railFavourites: railFavourites.slice() }).catch(() => {});
+  }
+}
+
+/** Called once restoreSession() knows who is signed in. Adopts that person's
+ * own saved rail if they have one; otherwise leaves whatever is already
+ * showing (the local default, or a local choice made signed out) and that
+ * becomes their first save next time they change something. */
+async function syncFavouritesFromAccount() {
+  if (!currentSession) return;
+  let settings;
+  try {
+    settings = await cloud.getUserSettings();
+  } catch {
+    return; // Offline or unreachable: the local/default rail stands.
+  }
+  const saved = sanitizeFavourites(settings?.railFavourites);
+  if (saved && saved.length) {
+    railFavourites = saved;
+    writeLocalFavourites(railFavourites);
+    drawFavouritesRail();
+  }
+}
+
+function wireFavouritesRail() {
+  drawFavouritesRail();
+  document.getElementById("v2-rail-add")?.addEventListener("click", () => {
+    setFavouritesPickerOpen(!railPickerOpen);
+  });
+  document.getElementById("v2-rail-picker")?.addEventListener("click", (ev) => {
+    const tile = ev.target instanceof Element ? ev.target.closest("[data-favourite-toggle]") : null;
+    if (tile && !tile.disabled) toggleFavourite(tile.dataset.favouriteToggle);
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    if (!railPickerOpen) return;
+    if (ev.target instanceof Element && ev.target.closest("#v2-rail-picker, #v2-rail-add")) return;
+    setFavouritesPickerOpen(false);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (railPickerOpen && ev.key === "Escape") setFavouritesPickerOpen(false);
+  });
+}
+
 function wireHistory() {
-  try { historyOpen = localStorage.getItem("v2-history-shown") === "1"; } catch { historyOpen = false; }
-  setHistoryOpen(historyOpen);
-  document.getElementById("v2-history-hide")?.addEventListener("click", () => setHistoryOpen(false));
-  document.getElementById("v2-history-toggle")?.addEventListener("click", () => setHistoryOpen(!historyOpen));
+  setHistoryOpen();
+  document.getElementById("v2-history-hide")?.addEventListener("click", () => setHistoryOpen());
   document.getElementById("v2-redo")?.addEventListener("click", () => runCommand("redo"));
+  // The rail's shortcuts to the views used most: the same commands as the
+  // ribbon items, so they behave exactly as those do.
+  document.querySelector(".app-rail")?.addEventListener("click", (ev) => {
+    const item = ev.target instanceof Element ? ev.target.closest("[data-rail-command]") : null;
+    if (item) runCommand(item.dataset.railCommand);
+  });
   document.getElementById("v2-undo-menu")?.addEventListener("click", () => {
     if (!store.canUndo()) return;
     toggleUndoMenu();
@@ -14193,6 +14912,12 @@ function runCommand(name) {
   setPanMode(false);
   if (name !== "move" && name !== "undo") abandonMove();
   if (name !== "copy" && name !== "undo") abandonCopy();
+  if (opPick && name !== opPick.op) opPick = null;
+  if (wallEdit?.free && name !== "split-wall") {
+    wallEdit = null;
+    snapGuide = null;
+    if (drag?.kind === "wall-split") drag = null;
+  }
   switch (name) {
     // Undo can restore a document with a different level stack (an inserted
     // level, or one that had not been inserted yet), so the merged pack has to
@@ -14300,9 +15025,11 @@ function runCommand(name) {
       if (!flipDoors("swing")) modifySelection("mirror");
       break;
     case "align":
-    case "merge": case "split": case "cut": case "join":
       modifySelection(name);
       break;
+    case "merge": case "split": case "cut": case "join":
+      beginOpPick(name);
+      return;
     default: return;
   }
   render();
@@ -14323,6 +15050,187 @@ const MODIFY_OPS = {
  * the undo stack untouched, so the snapshot is taken first and popped back if
  * the operation declines.
  */
+function opHint() {
+  if (wallEdit?.mode === "split") return "Drag along this line. Release to split. Esc cancels.";
+  if (!opPick) return "";
+  const n = opPick.picks.length;
+  if (opPick.op === "split") return "Click a highlighted room, floor, roof, wall, beam or line. Esc cancels.";
+  if (opPick.op === "cut") return "Click a highlighted wall, beam or line. It is cut at its midpoint. Esc cancels.";
+  if (opPick.op === "join") {
+    return n
+      ? "Click the second wall, beam or line, where it meets the first. Esc cancels."
+      : "Click the first wall, beam or line. Esc cancels.";
+  }
+  if (n >= 2) return `Click Merge again, or press Enter, to merge these ${n}. Esc cancels.`;
+  if (n === 1) return "Click another of the same kind. Then click Merge again, or press Enter. Esc cancels.";
+  return "Click the rooms, floors or roofs to merge. One kind only. Esc cancels.";
+}
+
+/** Arm Split, Cut, Join or Merge. The same button again cancels, except Merge with two or more picks, which commits. */
+function beginOpPick(op) {
+  if (wallEdit?.mode === "split") {
+    wallEdit = null;
+    snapGuide = null;
+    if (drag?.kind === "wall-split") drag = null;
+  }
+  if (opPick?.op === op) {
+    if (op === "merge" && opPick.picks.length >= 2) {
+      commitOp(op, opPick.picks.slice());
+      return;
+    }
+    if (op === "merge") {
+      setStatusMessage("Click at least two highlighted rooms, floors or roofs.", "warn");
+      return;
+    }
+    opPick = null;
+    const word = op === "split" ? "Split" : op === "cut" ? "Cut" : "Join";
+    setStatusMessage(`${word} cancelled.`, "ok");
+    drawRibbon();
+    render();
+    return;
+  }
+  if (tool !== "select") {
+    tool = "select";
+    activeFunction = null;
+  }
+  opPick = { op, picks: [], hover: null };
+  setStatusMessage(opHint(), "ok");
+  drawRibbon();
+  render();
+}
+
+function commitOp(op, refs) {
+  const run = MODIFY_OPS[op];
+  if (!run) return;
+  const refusal = modifyRefusal(refs);
+  if (refusal) {
+    setStatusMessage(refusal, "warn");
+    return;
+  }
+  const verb = { merge: "Merged", split: "Split", cut: "Cut", join: "Joined" }[op] || "Edited";
+  store.pushUndo(historyDid(verb, refs));
+  const result = run(store.doc, refs, { anchorRef: refs[0] });
+  if (!result.ok) {
+    store.dropUndo();
+    setStatusMessage(result.message, "warn");
+    render();
+    return;
+  }
+  opPick = null;
+  if (result.refs) store.setSelection(result.refs, result.refs[0]);
+  store.persist();
+  setStatusMessage(result.message, "ok");
+  drawRibbon();
+  render();
+}
+
+function opCandidateRefs() {
+  if (!opPick) return [];
+  const kindLock = opPick.op === "merge" && opPick.picks[0] ? opPick.picks[0].kind : null;
+  const first = opPick.op === "join" ? opPick.picks[0] : null;
+  const out = [];
+  const take = (kind, obj, role) => {
+    if (!obj || !planObjectVisible(obj) || !onActiveLevel(obj) || !keptByCut(obj, role)) return;
+    if (kind === "slab" && skuById(obj.sku)?.category === "ceiling") return;
+    const ref = { kind, id: obj.id };
+    if (opPick.op === "split" && !splitPickKind(store.doc, ref)) return;
+    if (opPick.op === "cut" && !cutPickable(store.doc, ref)) return;
+    if (opPick.op === "join" && !(first ? canJoinPair(store.doc, first, ref) : cutPickable(store.doc, ref))) return;
+    if (opPick.op === "merge" && !mergePickable(store.doc, ref, kindLock)) return;
+    out.push(ref);
+  };
+  if (opPick.op === "split" || opPick.op === "cut" || opPick.op === "join") {
+    for (const obj of store.doc.beams || []) take("beam", obj, "beam");
+    for (const obj of store.doc.segments || []) take("segment", obj, "wall");
+    for (const obj of store.doc.lines || []) take("line", obj, "line");
+  }
+  if (opPick.op === "split" || opPick.op === "merge") {
+    for (const obj of store.doc.rooms || []) take("room", obj, "room");
+    for (const obj of store.doc.slabs || []) take("slab", obj, "slab");
+    for (const obj of store.doc.roofs || []) take("roof", obj, "roof");
+  }
+  return out;
+}
+
+function opHitAt(wx, wy) {
+  let best = null;
+  let bestD = Infinity;
+  for (const ref of opCandidateRefs()) {
+    if (ref.kind !== "segment" && ref.kind !== "beam" && ref.kind !== "line") continue;
+    const obj = objByRef(ref);
+    if (!obj) continue;
+    const tol = ref.kind === "segment"
+      ? wallHitTol(skuById(obj.sku))
+      : ref.kind === "beam"
+        ? Math.max(0.15, (skuById(obj.sku)?.geometry?.width || 0.11) / 2 + 0.05)
+        : 0.15;
+    const d = ref.kind === "segment"
+      ? distToWallLine(obj, wx, wy)
+      : distToSeg(obj.x1, obj.y1, obj.x2, obj.y2, wx, wy);
+    if (d < tol && d < bestD) {
+      best = ref;
+      bestD = d;
+    }
+  }
+  if (best) return best;
+  for (const kind of ["room", "slab", "roof"]) {
+    const hits = opCandidateRefs().filter((ref) => ref.kind === kind);
+    for (let i = hits.length - 1; i >= 0; i -= 1) {
+      const obj = objByRef(hits[i]);
+      if (!obj) continue;
+      const poly = kind === "room" ? roomPolygon(obj) : shapePolygon(obj.shape);
+      if (pointInPoly(wx, wy, poly)) return hits[i];
+    }
+  }
+  return null;
+}
+
+function sameOpRef(a, b) {
+  return Boolean(a && b && a.kind === b.kind && a.id === b.id);
+}
+
+/** The click chooses a highlighted target. It does not select it. */
+function takeOpClick(ref, wx, wy, ev) {
+  if (!ref) return;
+  if (opPick.op === "split") {
+    if (splitPickKind(store.doc, ref) === "linear") {
+      opPick = null;
+      wallEdit = { id: ref.id, kind: ref.kind, mode: "split", free: true, end: null, fixed: null };
+      snapGuide = null;
+      drag = { kind: "wall-split", id: ref.id };
+      try { el.canvas.setPointerCapture(ev.pointerId); } catch { /* capture can fail if the pointer already ended */ }
+      previewWallEdit(wx, wy);
+      setStatusMessage("Drag along this line. Release to split. Esc cancels.", "ok");
+      drawRibbon();
+      render();
+      return;
+    }
+    commitOp("split", [ref]);
+    return;
+  }
+  if (opPick.op === "cut") {
+    commitOp("cut", [ref]);
+    return;
+  }
+  if (opPick.op === "join") {
+    if (!opPick.picks.length) {
+      opPick.picks = [ref];
+      setStatusMessage(opHint(), "ok");
+      drawRibbon();
+      render();
+      return;
+    }
+    commitOp("join", [opPick.picks[0], ref]);
+    return;
+  }
+  const at = opPick.picks.findIndex((pick) => sameOpRef(pick, ref));
+  if (at >= 0) opPick.picks.splice(at, 1);
+  else opPick.picks.push(ref);
+  setStatusMessage(opHint(), "ok");
+  drawRibbon();
+  render();
+}
+
 function modifySelection(op) {
   const run = MODIFY_OPS[op];
   if (!run) return;
@@ -16277,10 +17185,9 @@ function wireElevationPicker() {
 // Click-click, the same shape as Section's cut, because a crop box needs two
 // opposite corners exactly as a cut needs two endpoints - see callout.js's
 // header for why this is not the u/v-projection shape section/elevation
-// share instead. Unlike Section/Elevation there is no massing view to jump
-// into afterwards: a callout is a plan crop, not a new viewing direction, so
-// committing one just saves it and leaves the user on the plan, ready to
-// send it to a sheet via the Sheets panel's view chooser.
+// share instead. Committing one saves it and opens that crop on the plan.
+// The head stays on the plan, and Levels → Callouts lists every one, so it
+// can be opened again. Sheets still places the same crop on a drawing.
 
 function startCalloutCrop() {
   calloutDraft = { a: null };
@@ -16307,10 +17214,13 @@ function finishCalloutCrop(target) {
   drawRibbon();
   // Every crop becomes its own saved view immediately, the same permanence
   // rule `finishSectionCut`/`pickElevation` follow - see callout.js's header.
-  const { callout } = createCallout(store.doc, rect);
+  const made = createCallout(store.doc, rect, { level: activeLevel });
+  if (!made.ok) {
+    setStatusMessage(made.reason || "That crop could not be saved.", "warn");
+    return;
+  }
   store.persist();
-  setStatusMessage(`${callout.name} saved. Assign it to a sheet from the Sheets panel.`, "ok");
-  render();
+  openCalloutView(made.callout.id);
 }
 
 // --- revision cloud (Document > Annotate > Revision cloud) ------------------
@@ -17018,7 +17928,7 @@ function paintDimension(c, dim, project, pxPerM, scale, { selected = false, line
   const look = textLook("dimension", dim);
   const label = dimensionLabel(dim);
   const ink = selected ? COLOUR.selection : "#1a1612";
-  const textInk = selected ? COLOUR.selection : label.replaced ? "#b2451e" : look.colour;
+  const textInk = selected ? COLOUR.selection : label.replaced ? "#E82829" : look.colour;
   const [ax, ay] = project(g.a.x, g.a.y);
   const [bx, by] = project(g.b.x, g.b.y);
   const len = Math.hypot(bx - ax, by - ay);
@@ -17889,16 +18799,14 @@ function wireMassing() {
 
 // --- sheets ---------------------------------------------------------------
 //
-// Output > Print > Sheets. sheets.js owns the title block data (paper size,
-// scale, revisions); this section is only the panel that lists a document's
-// sheets, edits the active one's fields, and draws it. The drawn plan is a
-// schematic - wall centrelines and room outlines only, no openings, no
-// dimensions, no per-level split - because the point of this panel is the
-// title block. A callout view reuses this exact same schematic drawing,
-// just windowed to the crop rectangle and drawn at the callout's own scale
-// (see the "callout" branch below) rather than a separately drafted detail
-// view with openings and dimensions of its own - that stays a scheduling
-// gap, not an integrity one.
+// Output > Print > Sheets. sheets.js owns the sheet data (paper size,
+// viewports, sheet annotations, revisions); this section is the panel that
+// lists a document's sheets, edits the active one, and draws it. Each
+// viewport is drawn by `drawViewport()` - a schematic of the plan, section,
+// elevation or callout at that viewport's scale, not the editing canvas's
+// own renderer. A callout reuses the plan drawing windowed to its crop.
+// Double-clicking a viewport opens that view for editing; "Back to sheet"
+// returns here.
 
 function activeSheet() {
   return activeSheetId ? sheetById(store.doc, activeSheetId) : null;
@@ -17907,6 +18815,8 @@ function activeSheet() {
 function openSheets() {
   ensureSheets(store.doc);
   if (!activeSheet() && store.doc.sheets.length) activeSheetId = store.doc.sheets[0].id;
+  sheetReturnId = null;
+  syncSheetReturn();
   el.sheetOverlay.hidden = false;
   renderSheets();
   requestAnimationFrame(drawActiveSheet);
@@ -17927,6 +18837,8 @@ function renderSheetList() {
   el.sheetList.querySelectorAll("[data-sheet-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeSheetId = btn.dataset.sheetId;
+      sheetPick = null;
+      sheetLineStart = null;
       renderSheets();
       drawActiveSheet();
     });
@@ -17944,39 +18856,8 @@ function renderSheetFields() {
   if (!el.sheetSize.options.length) {
     el.sheetSize.innerHTML = SHEET_SIZES.map((s) => `<option value="${s}">${s}</option>`).join("");
   }
-  if (!el.sheetScale.options.length) {
-    el.sheetScale.innerHTML = `<option value="">Auto (fits the plan)</option>${
-      STANDARD_SCALES.map((n) => `<option value="${n}">1:${n}</option>`).join("")
-    }`;
-  }
-  if (el.sheetView) {
-    const sections = ensureSections(store.doc);
-    const elevations = ensureElevations(store.doc);
-    const callouts = ensureCallouts(store.doc);
-    el.sheetView.innerHTML = `<option value="plan">Plan</option>${
-      sections.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join("")
-    }${
-      elevations.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}</option>`).join("")
-    }${
-      callouts.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join("")
-    }`;
-    const view = sheetView(store.doc, sheet);
-    if (el.sheetLevel && pack) {
-      const planView = view.kind === "plan" || view.kind === "callout";
-      el.sheetLevel.disabled = !planView;
-      el.sheetLevel.innerHTML = `<option value="">All levels</option>${
-        (pack.levels || []).map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name || l.id)}</option>`).join("")
-      }`;
-      el.sheetLevel.value = sheet.planLevel || "";
-    }
-    el.sheetView.value = view.kind === "section" ? view.sectionId
-      : view.kind === "elevation" ? view.elevationId
-      : view.kind === "callout" ? view.calloutId
-      : "plan";
-  }
   el.sheetSize.value = sheet.size;
   el.sheetTitle.value = sheet.drawingTitle || "";
-  el.sheetScale.value = sheet.scaleOverride || "";
   el.sheetDate.value = sheet.date || "";
   el.sheetDrawn.value = sheet.drawnBy || "";
   el.sheetChecked.value = sheet.checkedBy || "";
@@ -18040,7 +18921,128 @@ function renderSheetClouds() {
 function renderSheets() {
   renderSheetList();
   renderSheetFields();
+  renderSheetViews();
   renderSheetClouds();
+}
+
+function levelLabel(levelId) {
+  const level = (pack?.levels || []).find((l) => l.id === levelId);
+  return level ? (level.name || level.id) : levelId;
+}
+
+/** "L2 Plan", "Section A", ... - what a viewport's title prints under it. */
+function viewportName(vp) {
+  const view = resolveView(store.doc, vp.view);
+  if (view.kind === "section") return sectionById(store.doc, view.sectionId)?.name || "Section";
+  if (view.kind === "elevation") return elevationById(store.doc, view.elevationId)?.name || "Elevation";
+  if (view.kind === "callout") return calloutById(store.doc, view.calloutId)?.name || "Callout";
+  return vp.level ? `${levelLabel(vp.level)} Plan` : "Plan, all levels";
+}
+
+/** Every view that can go on a sheet, as `value` -> view + level. */
+function placeableViews() {
+  const out = [];
+  for (const l of pack?.levels || []) out.push({ value: `plan:${l.id}`, label: `${l.name || l.id} Plan`, view: { kind: "plan" }, level: l.id });
+  out.push({ value: "plan:", label: "Plan, all levels", view: { kind: "plan" }, level: null });
+  for (const s of ensureSections(store.doc)) out.push({ value: `section:${s.id}`, label: s.name, view: { kind: "section", sectionId: s.id } });
+  for (const e of ensureElevations(store.doc)) out.push({ value: `elevation:${e.id}`, label: e.name, view: { kind: "elevation", elevationId: e.id } });
+  for (const c of ensureCallouts(store.doc)) out.push({ value: `callout:${c.id}`, label: c.name, view: { kind: "callout", calloutId: c.id }, level: c.level || null });
+  return out;
+}
+
+function renderSheetViews() {
+  const sheet = activeSheet();
+  if (el.sheetViews) el.sheetViews.hidden = !sheet;
+  if (el.sheetTools) el.sheetTools.hidden = !sheet;
+  if (!sheet || !el.sheetViewList) return;
+  const scaleOptions = (current) => `<option value=""${current ? "" : " selected"}>Auto</option>${
+    STANDARD_SCALES.map((n) => `<option value="${n}"${n === current ? " selected" : ""}>1:${n}</option>`).join("")
+  }`;
+  const levelOptions = (current) => `<option value=""${current ? "" : " selected"}>All levels</option>${
+    (pack?.levels || []).map((l) => `<option value="${escapeHtml(l.id)}"${l.id === current ? " selected" : ""}>${escapeHtml(l.name || l.id)}</option>`).join("")
+  }`;
+  const vps = ensureViewports(sheet);
+  el.sheetViewList.innerHTML = vps.map((vp) => {
+    const kind = resolveView(store.doc, vp.view).kind;
+    const onLevel = kind === "plan" || kind === "callout";
+    return `
+      <div class="sheet-view-row${vp.id === sheetPick?.id ? " is-picked" : ""}" data-vp="${escapeHtml(vp.id)}">
+        <strong>${escapeHtml(viewportName(vp))}</strong>
+        ${onLevel ? `<select data-vp-level aria-label="Level">${levelOptions(vp.level)}</select>` : ""}
+        <select data-vp-scale aria-label="Scale">${scaleOptions(vp.scale)}</select>
+        <button type="button" data-vp-open title="Work on this view, then come back to the sheet">Open</button>
+        <button type="button" data-vp-remove title="Take this view off the sheet" aria-label="Remove view">×</button>
+      </div>`;
+  }).join("") || '<p class="hint">No views yet. Pick one below and place it.</p>';
+  el.sheetViewList.querySelectorAll("[data-vp]").forEach((row) => {
+    const vp = viewportById(sheet, row.dataset.vp);
+    if (!vp) return;
+    row.querySelector("[data-vp-level]")?.addEventListener("change", (e) => {
+      store.pushUndo("Changed a view's level");
+      vp.level = e.target.value || null;
+      sheetChanged();
+    });
+    row.querySelector("[data-vp-scale]")?.addEventListener("change", (e) => {
+      store.pushUndo("Changed a view's scale");
+      vp.scale = e.target.value ? Number(e.target.value) : null;
+      sheetChanged();
+    });
+    row.querySelector("[data-vp-open]")?.addEventListener("click", () => openViewportView(sheet, vp));
+    row.querySelector("[data-vp-remove]")?.addEventListener("click", () => {
+      store.pushUndo("Took a view off the sheet");
+      removeViewport(sheet, vp.id);
+      if (sheetPick?.id === vp.id) sheetPick = null;
+      sheetChanged();
+    });
+  });
+  if (el.sheetViewPick) {
+    const keep = el.sheetViewPick.value;
+    const views = placeableViews();
+    el.sheetViewPick.innerHTML = views.map((v) => `<option value="${escapeHtml(v.value)}">${escapeHtml(v.label)}</option>`).join("");
+    const fallback = views.find((v) => v.value === `plan:${activeLevel}`)?.value || views[0]?.value || "";
+    el.sheetViewPick.value = views.some((v) => v.value === keep) ? keep : fallback;
+  }
+}
+
+function sheetChanged() {
+  store.persist();
+  renderSheetList();
+  renderSheetViews();
+  drawActiveSheet();
+}
+
+/**
+ * Put a view on the active sheet in the first free spot. On a sheet that
+ * already has views, the new one takes the first view's scale - drawings on
+ * one sheet usually share it - and every auto-scaled view is pinned to the
+ * scale it was showing, since auto-fit to the whole page only makes sense
+ * for a view on its own.
+ */
+function placeViewOnSheet(value) {
+  const sheet = activeSheet();
+  const choice = placeableViews().find((v) => v.value === value);
+  if (!sheet || !choice) return;
+  store.pushUndo(`Placed ${choice.label} on ${sheet.number}`);
+  const vps = ensureViewports(sheet);
+  const first = vps.length === 0;
+  const taken = [];
+  for (const vp of vps) {
+    const content = viewportContent(sheet, vp);
+    if (!content) continue;
+    if (!vp.scale && !content.preferredScale) vp.scale = content.scaleN;
+    const c = viewportCentreMm(sheet, vp);
+    taken.push({ x: c.x - content.size.w / 2, y: c.y - content.size.h / 2, w: content.size.w, h: content.size.h });
+  }
+  // A callout keeps its own blow-up scale rather than the sheet's.
+  const shared = first || choice.view.kind === "callout" ? null : vps[0]?.scale || null;
+  const vp = addViewport(sheet, choice.view, { level: choice.level ?? null, scale: shared });
+  if (!first) {
+    const spot = freeSpotMm(sheet, viewportContent(sheet, vp)?.size, taken);
+    vp.x = spot.x;
+    vp.y = spot.y;
+  }
+  sheetPick = { kind: "viewport", id: vp.id };
+  sheetChanged();
 }
 
 /** Bounding box of the forms a sheet will actually draw, plus any extra
@@ -18223,7 +19225,7 @@ function drawSheetSite(sctx, project, site) {
     }
     sctx.restore();
   };
-  drawPoly(site.propertyLine, "#8d3416");
+  drawPoly(site.propertyLine, COLOUR.propertyLine);
   drawPoly(site.buildingLine, "#1f6b45");
 }
 
@@ -18268,6 +19270,54 @@ function drawSheetNorthAndScale(sctx, areaX, areaY, areaH, pxPerM, scaleN) {
   sctx.restore();
 }
 
+/**
+ * What one viewport shows and how big it prints: the resolved view, the
+ * plan forms or section/elevation faces it draws, their extent in metres,
+ * its scale and its paper size in mm. Null when the view has nothing to
+ * draw yet. `cache` shares one compiled payload across a sheet's viewports.
+ */
+function viewportContent(sheet, vp, cache = {}) {
+  const view = resolveView(store.doc, vp.view);
+  const section = view.kind === "section" ? sectionById(store.doc, view.sectionId) : null;
+  const elevation = view.kind === "elevation" ? elevationById(store.doc, view.elevationId) : null;
+  const callout = view.kind === "callout" ? calloutById(store.doc, view.calloutId) : null;
+  const planLike = view.kind === "plan" || view.kind === "callout";
+  if (planLike && !cache.payload) cache.payload = compile(store.doc, pack) || { sketchForms: [] };
+  const payload = planLike ? cache.payload : null;
+  const planLevel = payload ? (vp.level || null) : null;
+  const forms = payload ? planFormsForLevel(payload, planLevel) : null;
+  const sitePoints = [];
+  if (view.kind === "plan") {
+    for (const shape of [store.doc.site?.propertyLine, store.doc.site?.buildingLine]) {
+      for (const p of shapePolygon(shape)) sitePoints.push(p);
+    }
+    const onLevel = (obj) => !planLevel || !obj?.level || obj.level === planLevel;
+    for (const dim of (store.doc.dimensions || []).filter(onLevel)) {
+      const g = dimensionGeometry(dim);
+      sitePoints.push([g.a.x, g.a.y], [g.b.x, g.b.y], [dim.x1, dim.y1], [dim.x2, dim.y2], [g.label.x, g.label.y]);
+    }
+    for (const note of (store.doc.notes || []).filter((n) => n.printable && onLevel(n))) {
+      sitePoints.push([note.x, note.y]);
+      if (note.leader) sitePoints.push([note.leader.x, note.leader.y]);
+    }
+  }
+  const sectionGeom = section ? sectionCutGeometry(section) : null;
+  const elevationGeom = elevation ? elevationGeometry(elevation) : null;
+  const extent = view.kind === "plan" ? planExtentFromPayload(payload, { forms, extraPoints: sitePoints })
+    : view.kind === "section" ? sectionGeom?.extent
+    : view.kind === "elevation" ? elevationGeom?.extent
+    : callout ? calloutExtent(callout) : null;
+  if (!extent || !(extent.w > 0) || !(extent.h > 0)) return null;
+  // A callout's own `scale` is its blow-up factor (callout.js's header) and
+  // wins over fitting; a scale set on the viewport itself wins over that.
+  const preferredScale = view.kind === "callout" ? callout?.scale || null : null;
+  const scaleN = viewportScale(sheet, vp, { w: extent.w, h: extent.h }, preferredScale);
+  return {
+    vp, view, section, elevation, callout, payload, planLevel, forms, sectionGeom, elevationGeom,
+    extent, preferredScale, scaleN, size: viewportSizeMm(extent, scaleN),
+  };
+}
+
 function drawActiveSheet() {
   const canvas = el.sheetCanvas;
   if (!canvas) return;
@@ -18275,6 +19325,7 @@ function drawActiveSheet() {
   const height = canvas.clientHeight;
   const sheet = activeSheet();
   if (el.sheetEmpty) el.sheetEmpty.hidden = Boolean(sheet);
+  sheetHits = null;
   if (!width || !height) return;
 
   const dpr = window.devicePixelRatio || 1;
@@ -18307,50 +19358,10 @@ function drawActiveSheet() {
   const tbH = mm(innerH);
   sctx.strokeRect(tbX, tbY, tbW, tbH);
 
-  // The chosen view decides what fills the one viewport, and what extent the
-  // scale row is computed from - a section's or elevation's own u/v box, a
-  // callout's own crop rectangle, or the whole plan's.
-  const view = sheetView(store.doc, sheet);
-  const section = view.kind === "section" ? sectionById(store.doc, view.sectionId) : null;
-  const elevation = view.kind === "elevation" ? elevationById(store.doc, view.elevationId) : null;
-  const callout = view.kind === "callout" ? calloutById(store.doc, view.calloutId) : null;
-  // A callout draws the same schematic plan a plain "plan" viewport does,
-  // windowed to its crop. Both read one compiled payload. `planLevel` keeps
-  // a plan or callout to a single storey; unset, every storey still draws.
-  const payload = (view.kind === "plan" || view.kind === "callout") ? (compile(store.doc, pack) || { sketchForms: [] }) : null;
-  const planLevel = payload ? (sheet.planLevel || null) : null;
-  const forms = payload ? planFormsForLevel(payload, planLevel) : null;
-  const sitePoints = [];
-  if (view.kind === "plan") {
-    for (const shape of [store.doc.site?.propertyLine, store.doc.site?.buildingLine]) {
-      for (const p of shapePolygon(shape)) sitePoints.push(p);
-    }
-    const onLevel = (obj) => !planLevel || !obj?.level || obj.level === planLevel;
-    for (const dim of (store.doc.dimensions || []).filter(onLevel)) {
-      const g = dimensionGeometry(dim);
-      sitePoints.push([g.a.x, g.a.y], [g.b.x, g.b.y], [dim.x1, dim.y1], [dim.x2, dim.y2], [g.label.x, g.label.y]);
-    }
-    for (const note of (store.doc.notes || []).filter((n) => n.printable && onLevel(n))) {
-      sitePoints.push([note.x, note.y]);
-      if (note.leader) sitePoints.push([note.leader.x, note.leader.y]);
-    }
-  }
-  const planExtent = forms && view.kind === "plan"
-    ? planExtentFromPayload(payload, { forms, extraPoints: sitePoints })
-    : null;
-  const sectionGeom = section ? sectionCutGeometry(section) : null;
-  const elevationGeom = elevation ? elevationGeometry(elevation) : null;
-  const calloutGeom = callout ? calloutExtent(callout) : null;
-  const extent = view.kind === "plan" ? planExtent
-    : view.kind === "section" ? sectionGeom?.extent
-    : view.kind === "elevation" ? elevationGeom?.extent
-    : calloutGeom;
-  // A callout's own `scale` is its blow-up factor - see callout.js's header -
-  // and wins over the auto-fit recommendation `sheetScale()` would otherwise
-  // compute for its (small) crop extent, though a firm's explicit
-  // `scaleOverride` on the sheet itself still wins over that.
-  const preferredScale = view.kind === "callout" ? callout?.scale : null;
-  const fields = titleBlockFields(store.doc, pack, sheet, extent && extent.w > 0 && extent.h > 0 ? extent : null, preferredScale);
+  const cache = {};
+  const placed = ensureViewports(sheet).map((vp) => viewportContent(sheet, vp, cache)).filter(Boolean);
+  const fields = titleBlockFields(store.doc, pack, sheet, null);
+  fields.scale = sheetScaleText(placed.map((c) => c.scaleN));
 
   const rowH = tbH / layout.rows.length;
   sctx.textBaseline = "middle";
@@ -18384,20 +19395,117 @@ function drawActiveSheet() {
     sctx.fillText(String(fields[row.key] ?? "—"), tbX + pad, top + labelSize + gap + valueSize / 2, inner);
   });
 
-  if (!extent || extent.w <= 0 || extent.h <= 0) return;
+  const hits = { offX, offY, pxPerMm, viewports: [], notes: [] };
+  for (const content of placed) {
+    const c = viewportCentreMm(sheet, content.vp);
+    const box = { x: c.x - content.size.w / 2, y: c.y - content.size.h / 2, w: content.size.w, h: content.size.h };
+    hits.viewports.push({ id: content.vp.id, ...box });
+    const px = { x: offX + mm(box.x), y: offY + mm(box.y), w: mm(box.w), h: mm(box.h) };
+    drawViewport(sctx, sheet, content, px, pxPerMm);
+    drawViewportTitle(sctx, content, px, pxPerMm);
+    // The outline is editor chrome, not ink: faint for every view, dashed red for the picked one.
+    const picked = sheetPick?.kind === "viewport" && sheetPick.id === content.vp.id;
+    sctx.save();
+    sctx.strokeStyle = picked ? "#E82829" : "rgba(26,22,18,0.16)";
+    sctx.lineWidth = picked ? 1.5 : 1;
+    sctx.setLineDash(picked ? [6, 4] : [2, 3]);
+    sctx.strokeRect(px.x, px.y, px.w, px.h);
+    sctx.restore();
+  }
+  drawSheetAnnotations(sctx, sheet, hits);
+  sheetHits = hits;
+}
 
-  const areaX = offX + mm(layout.border);
-  const areaY = offY + mm(layout.border);
-  const areaW = mm(innerW - layout.titleBlockWidth);
-  const areaH = mm(innerH);
-  const scaleN = sheetScale(sheet, { w: extent.w, h: extent.h }, preferredScale);
+/** "L2 Plan  1:100", underlined, below the viewport - Revit's viewport title. */
+function drawViewportTitle(sctx, content, box, pxPerMm) {
+  const name = viewportName(content.vp);
+  const scale = formatScale(content.scaleN);
+  const size = Math.max(7, Math.min(14, 3.5 * pxPerMm));
+  const x = box.x + VIEWPORT_MARGIN_MM * pxPerMm;
+  const y = box.y + box.h + size * 1.1;
+  sctx.save();
+  sctx.textAlign = "left";
+  sctx.textBaseline = "alphabetic";
+  sctx.fillStyle = "#1a1612";
+  sctx.font = `600 ${size}px "Source Sans 3", sans-serif`;
+  sctx.fillText(name, x, y);
+  const nameW = sctx.measureText(name).width;
+  sctx.font = `${size * 0.8}px "Source Sans 3", sans-serif`;
+  sctx.fillText(scale, x + nameW + size * 0.6, y);
+  const total = nameW + size * 0.6 + sctx.measureText(scale).width;
+  sctx.strokeStyle = "#1a1612";
+  sctx.lineWidth = 1;
+  sctx.beginPath();
+  sctx.moveTo(x, y + size * 0.35);
+  sctx.lineTo(x + total, y + size * 0.35);
+  sctx.stroke();
+  sctx.restore();
+}
+
+/** Text and lines that belong to this sheet only, in paper mm. Records hit boxes in `hits.notes`. */
+function drawSheetAnnotations(sctx, sheet, hits) {
+  const { offX, offY, pxPerMm } = hits;
+  const at = (x, y) => [offX + x * pxPerMm, offY + y * pxPerMm];
+  sctx.save();
+  sctx.setLineDash([]);
+  sctx.textAlign = "left";
+  sctx.textBaseline = "alphabetic";
+  for (const a of ensureAnnotations(sheet)) {
+    const picked = sheetPick?.kind === "note" && sheetPick.id === a.id;
+    const ink = picked ? "#E82829" : "#1a1612";
+    if (a.kind === "line") {
+      const [x1, y1] = at(a.x1, a.y1);
+      const [x2, y2] = at(a.x2, a.y2);
+      sctx.strokeStyle = ink;
+      sctx.lineWidth = Math.max(1, 0.35 * pxPerMm);
+      sctx.beginPath();
+      sctx.moveTo(x1, y1);
+      sctx.lineTo(x2, y2);
+      sctx.stroke();
+      hits.notes.push({ id: a.id, kind: "line", x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2 });
+    } else if (a.kind === "text") {
+      const size = a.size || SHEET_TEXT_MM;
+      const fontPx = Math.max(5, size * pxPerMm);
+      sctx.font = `${fontPx}px "Source Sans 3", sans-serif`;
+      sctx.fillStyle = ink;
+      const rows = String(a.text).split("\n");
+      let w = 0;
+      rows.forEach((t, i) => {
+        const [tx, ty] = at(a.x, a.y + i * size * 1.3);
+        sctx.fillText(t, tx, ty);
+        w = Math.max(w, sctx.measureText(t).width);
+      });
+      const hMm = fontPx / pxPerMm;
+      hits.notes.push({ id: a.id, kind: "text", x: a.x, y: a.y - hMm, w: w / pxPerMm, h: hMm * 1.3 * rows.length });
+    }
+  }
+  if (sheetTool === "line" && sheetLineStart && sheetHover) {
+    const [x1, y1] = at(sheetLineStart.x, sheetLineStart.y);
+    const [x2, y2] = at(sheetHover.x, sheetHover.y);
+    sctx.strokeStyle = "#E82829";
+    sctx.lineWidth = 1;
+    sctx.setLineDash([4, 3]);
+    sctx.beginPath();
+    sctx.moveTo(x1, y1);
+    sctx.lineTo(x2, y2);
+    sctx.stroke();
+  }
+  sctx.restore();
+}
+
+/** One viewport's drawing, clipped to `box` (px) and centred in it. */
+function drawViewport(sctx, sheet, content, box, pxPerMm) {
+  const { view, payload, forms, planLevel, extent, scaleN, section, elevation, sectionGeom, elevationGeom } = content;
   const pxPerM = pxPerMm * (1000 / scaleN);
-  const cx = areaX + areaW / 2;
-  const cy = areaY + areaH / 2;
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const areaX = box.x;
+  const areaY = box.y;
+  const areaH = box.h;
 
   sctx.save();
   sctx.beginPath();
-  sctx.rect(areaX, areaY, areaW, areaH);
+  sctx.rect(box.x, box.y, box.w, box.h);
   sctx.clip();
 
   if (view.kind === "plan" || view.kind === "callout") {
@@ -18415,7 +19523,7 @@ function drawActiveSheet() {
           sctx.beginPath();
           pts.forEach((p, i) => (i ? sctx.lineTo(p[0], p[1]) : sctx.moveTo(p[0], p[1])));
           sctx.closePath();
-          sctx.fillStyle = "rgba(178,69,30,0.08)";
+          sctx.fillStyle = "rgba(232,40,41,0.08)";
           sctx.fill();
         }
         const ring = (form.profileLoops?.[0]?.curves || []).map((c) => c.start).filter(Boolean);
@@ -18534,7 +19642,7 @@ function drawActiveSheet() {
     }
     // Revision clouds linked to this sheet, and only this storey.
     for (const cloud of revisionCloudsForSheet(store.doc, sheet.id).filter(onSheetLevel)) {
-      sctx.strokeStyle = "#b2451e";
+      sctx.strokeStyle = "#E82829";
       sctx.lineWidth = 1.2;
       for (const arc of cloudArcs(cloud.rect)) {
         const [ax, ay] = project(arc.cx, arc.cy);
@@ -18544,7 +19652,7 @@ function drawActiveSheet() {
       }
       const [tx, ty] = project(cloud.rect.maxX, cloud.rect.minY);
       sctx.font = `600 ${Math.max(9, pxPerM * 0.12)}px "Source Sans 3", sans-serif`;
-      sctx.fillStyle = "#b2451e";
+      sctx.fillStyle = "#E82829";
       sctx.fillText(cloud.rev || "?", tx + 3, ty - 3);
     }
     drawSheetNorthAndScale(sctx, areaX, areaY, areaH, pxPerM, scaleN);
@@ -18588,7 +19696,7 @@ function drawActiveSheet() {
       const box = revisionCloudViewBox(cloud.rect, cut, z0, z1);
       if (!box) continue;
       const flipped = { minX: box.minU, minY: -box.maxV, maxX: box.maxU, maxY: -box.minV };
-      sctx.strokeStyle = "#b2451e";
+      sctx.strokeStyle = "#E82829";
       sctx.lineWidth = 1.2;
       for (const arc of cloudArcs(flipped)) {
         const [sx, sy] = projectUV(arc.cx, -arc.cy);
@@ -18598,7 +19706,7 @@ function drawActiveSheet() {
       }
       const [tx, ty] = projectUV(box.maxU, box.maxV);
       sctx.font = `600 ${Math.max(9, pxPerM * 0.12)}px "Source Sans 3", sans-serif`;
-      sctx.fillStyle = "#b2451e";
+      sctx.fillStyle = "#E82829";
       sctx.fillText(cloud.rev || "?", tx + 3, ty - 3);
     }
   }
@@ -18696,36 +19804,13 @@ function wireSheets() {
       drawActiveSheet();
     });
   };
-  el.sheetView?.addEventListener("change", () => {
-    const sheet = activeSheet();
-    if (!sheet) return;
-    const value = el.sheetView.value;
-    let view = { kind: "plan" };
-    if (value !== "plan") {
-      // The option's own value is a bare section/elevation/callout id, not
-      // a "kind:id" pair, so which union member it picks is whichever list
-      // actually contains it - the same lookup `sheetView()` already does
-      // to fall back safely when a referenced view has been deleted.
-      if (sectionById(store.doc, value)) view = { kind: "section", sectionId: value };
-      else if (elevationById(store.doc, value)) view = { kind: "elevation", elevationId: value };
-      else if (calloutById(store.doc, value)) view = { kind: "callout", calloutId: value };
-    }
-    setSheetView(sheet, view);
-    store.persist();
-    renderSheetList();
-    renderSheetFields();
-    drawActiveSheet();
+  el.sheetViewAdd?.addEventListener("click", () => placeViewOnSheet(el.sheetViewPick?.value));
+  el.sheetTools?.querySelectorAll("[data-sheet-tool]").forEach((btn) => {
+    btn.addEventListener("click", () => setSheetTool(btn.dataset.sheetTool));
   });
-  el.sheetLevel?.addEventListener("change", () => {
-    const sheet = activeSheet();
-    if (!sheet) return;
-    sheet.planLevel = el.sheetLevel.value || null;
-    store.persist();
-    drawActiveSheet();
-  });
+  wireSheetCanvas();
   field(el.sheetSize, (sheet, value) => { sheet.size = value; });
   field(el.sheetTitle, (sheet, value) => { sheet.drawingTitle = value; });
-  field(el.sheetScale, (sheet, value) => { sheet.scaleOverride = value ? Number(value) : null; });
   field(el.sheetDate, (sheet, value) => { sheet.date = value; });
   field(el.sheetDrawn, (sheet, value) => { sheet.drawnBy = value; });
   field(el.sheetChecked, (sheet, value) => { sheet.checkedBy = value; });
@@ -18741,6 +19826,299 @@ function wireSheets() {
     drawActiveSheet();
   });
   new ResizeObserver(drawActiveSheet).observe(el.sheetCanvas);
+}
+
+const SHEET_TOOL_HINTS = {
+  select: "Drag a view to move it. Double-click a view to work on it. Delete removes what is picked.",
+  text: "Click on the sheet to type a note. It belongs to this sheet only.",
+  line: "Click the start, then the end. Esc stops.",
+};
+
+function setSheetTool(next) {
+  sheetTool = SHEET_TOOL_HINTS[next] ? next : "select";
+  sheetLineStart = null;
+  el.sheetTools?.querySelectorAll("[data-sheet-tool]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.sheetTool === sheetTool));
+  });
+  if (el.sheetToolHint) el.sheetToolHint.textContent = SHEET_TOOL_HINTS[sheetTool];
+  if (el.sheetCanvas) el.sheetCanvas.style.cursor = sheetTool === "text" ? "text" : sheetTool === "line" ? "crosshair" : "";
+  drawActiveSheet();
+}
+
+/** Pointer position on the paper, in mm from its top-left. */
+function sheetPointMm(event) {
+  if (!sheetHits) return null;
+  const r = el.sheetCanvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - r.left - sheetHits.offX) / sheetHits.pxPerMm,
+    y: (event.clientY - r.top - sheetHits.offY) / sheetHits.pxPerMm,
+  };
+}
+
+/** Sheet notes first (they sit on top), then viewports, topmost first. */
+function sheetHitAt(p) {
+  if (!sheetHits || !p) return null;
+  const reach = Math.max(1.5, 5 / sheetHits.pxPerMm);
+  for (const n of [...sheetHits.notes].reverse()) {
+    if (n.kind === "text") {
+      if (p.x >= n.x - 1 && p.x <= n.x + n.w + 1 && p.y >= n.y - 1 && p.y <= n.y + n.h + 1) return { kind: "note", id: n.id };
+    } else {
+      const dx = n.x2 - n.x1;
+      const dy = n.y2 - n.y1;
+      const t = Math.max(0, Math.min(1, ((p.x - n.x1) * dx + (p.y - n.y1) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(p.x - (n.x1 + t * dx), p.y - (n.y1 + t * dy)) <= reach) return { kind: "note", id: n.id };
+    }
+  }
+  for (const b of [...sheetHits.viewports].reverse()) {
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return { kind: "viewport", id: b.id };
+  }
+  return null;
+}
+
+function sheetAnnotationById(sheet, id) {
+  return ensureAnnotations(sheet).find((a) => a.id === id) || null;
+}
+
+function wireSheetCanvas() {
+  const canvas = el.sheetCanvas;
+  if (!canvas) return;
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    const sheet = activeSheet();
+    const p = sheetPointMm(event);
+    if (!sheet || !p) return;
+    // Focus is moved by hand: the default would pull it back off a text box opened below.
+    event.preventDefault();
+    canvas.focus();
+    if (sheetTool === "text") {
+      openSheetTextEditor(sheet, { x: p.x, y: p.y });
+      return;
+    }
+    if (sheetTool === "line") {
+      if (!sheetLineStart) {
+        sheetLineStart = p;
+      } else if (Math.hypot(p.x - sheetLineStart.x, p.y - sheetLineStart.y) >= 1) {
+        store.pushUndo(`Drew a line on ${sheet.number}`);
+        addSheetLine(sheet, { x1: sheetLineStart.x, y1: sheetLineStart.y, x2: p.x, y2: p.y });
+        store.persist();
+        sheetLineStart = null;
+      }
+      drawActiveSheet();
+      return;
+    }
+    const hit = sheetHitAt(p);
+    sheetPick = hit;
+    sheetDrag = null;
+    if (hit) {
+      const vp = hit.kind === "viewport" ? viewportById(sheet, hit.id) : null;
+      const note = hit.kind === "note" ? sheetAnnotationById(sheet, hit.id) : null;
+      const box = hit.kind === "viewport" ? sheetHits.viewports.find((b) => b.id === hit.id) : null;
+      sheetDrag = {
+        from: p,
+        moved: false,
+        vp,
+        note,
+        start: vp ? { x: box.x + box.w / 2, y: box.y + box.h / 2 } : { ...note },
+      };
+      canvas.setPointerCapture(event.pointerId);
+    }
+    renderSheetViews();
+    drawActiveSheet();
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    const p = sheetPointMm(event);
+    if (!p) return;
+    sheetHover = p;
+    if (sheetDrag) {
+      const dx = p.x - sheetDrag.from.x;
+      const dy = p.y - sheetDrag.from.y;
+      if (!sheetDrag.moved) {
+        if (Math.hypot(dx, dy) * sheetHits.pxPerMm < 3) return;
+        sheetDrag.moved = true;
+        store.pushUndo(sheetDrag.vp ? `Moved ${viewportName(sheetDrag.vp)}` : "Moved a sheet note");
+      }
+      const s = sheetDrag.start;
+      if (sheetDrag.vp) {
+        sheetDrag.vp.x = s.x + dx;
+        sheetDrag.vp.y = s.y + dy;
+      } else if (sheetDrag.note?.kind === "text") {
+        sheetDrag.note.x = s.x + dx;
+        sheetDrag.note.y = s.y + dy;
+      } else if (sheetDrag.note) {
+        Object.assign(sheetDrag.note, { x1: s.x1 + dx, y1: s.y1 + dy, x2: s.x2 + dx, y2: s.y2 + dy });
+      }
+      drawActiveSheet();
+      return;
+    }
+    if (sheetTool === "line") {
+      if (sheetLineStart) drawActiveSheet();
+      return;
+    }
+    if (sheetTool === "select") canvas.style.cursor = sheetHitAt(p) ? "move" : "";
+  });
+  const endDrag = () => {
+    if (sheetDrag?.moved) store.persist();
+    sheetDrag = null;
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("dblclick", (event) => {
+    const sheet = activeSheet();
+    if (!sheet || sheetTool !== "select") return;
+    const hit = sheetHitAt(sheetPointMm(event));
+    if (hit?.kind === "viewport") {
+      const vp = viewportById(sheet, hit.id);
+      if (vp) openViewportView(sheet, vp);
+    } else if (hit?.kind === "note") {
+      const note = sheetAnnotationById(sheet, hit.id);
+      if (note?.kind === "text") openSheetTextEditor(sheet, note, note);
+    }
+  });
+  // The plan's own keys (Delete, Escape, shortcuts) must not act on the plan behind the panel.
+  canvas.addEventListener("keydown", (event) => {
+    const sheet = activeSheet();
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      if (sheetLineStart) {
+        sheetLineStart = null;
+        drawActiveSheet();
+      } else if (sheetTool !== "select") {
+        setSheetTool("select");
+      } else if (sheetPick) {
+        sheetPick = null;
+        renderSheetViews();
+        drawActiveSheet();
+      }
+    } else if ((event.key === "Delete" || event.key === "Backspace") && sheet && sheetPick) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (sheetPick.kind === "viewport") {
+        store.pushUndo("Took a view off the sheet");
+        removeViewport(sheet, sheetPick.id);
+      } else {
+        store.pushUndo("Deleted a sheet note");
+        removeSheetAnnotation(sheet, sheetPick.id);
+      }
+      sheetPick = null;
+      sheetChanged();
+    }
+  });
+}
+
+/** A text box over the sheet at `at` (paper mm). With `note`, edits that note; emptied, it deletes it. */
+function openSheetTextEditor(sheet, at, note = null) {
+  const wrap = el.sheetCanvas?.parentElement;
+  if (!wrap || !sheetHits) return;
+  wrap.querySelector(".sheet-text-edit")?.remove();
+  const size = note?.size || SHEET_TEXT_MM;
+  const fontPx = Math.max(10, size * sheetHits.pxPerMm);
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "sheet-text-edit";
+  input.value = note?.text || "";
+  input.style.left = `${sheetHits.offX + at.x * sheetHits.pxPerMm}px`;
+  input.style.top = `${sheetHits.offY + at.y * sheetHits.pxPerMm - fontPx * 1.1}px`;
+  input.style.fontSize = `${fontPx}px`;
+  wrap.append(input);
+  input.focus();
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    input.remove();
+    const text = input.value.trim();
+    if (keep && note && text !== note.text) {
+      store.pushUndo(text ? "Edited a sheet note" : "Deleted a sheet note");
+      if (text) note.text = text;
+      else removeSheetAnnotation(sheet, note.id);
+      store.persist();
+    } else if (keep && !note && text) {
+      store.pushUndo(`Added a note on ${sheet.number}`);
+      addSheetText(sheet, { x: at.x, y: at.y, text });
+      store.persist();
+    }
+    drawActiveSheet();
+    el.sheetCanvas?.focus();
+  };
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") finish(true);
+    else if (e.key === "Escape") finish(false);
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
+/**
+ * Leave the sheet for the view a viewport shows, framed the way the sheet
+ * frames it: a plan or callout switches to its level and zooms to its
+ * extent, a section or elevation opens in its own view. "Back to sheet"
+ * comes back here.
+ */
+function openViewportView(sheet, vp) {
+  const view = resolveView(store.doc, vp.view);
+  const content = viewportContent(sheet, vp);
+  sheetReturnId = sheet.id;
+  closeSheets();
+  if (view.kind === "section") {
+    const section = sectionById(store.doc, view.sectionId);
+    if (section) showSection(section.cut, { name: section.name, id: section.id });
+  } else if (view.kind === "elevation") {
+    const elevation = elevationById(store.doc, view.elevationId);
+    if (elevation) openMassing(elevation.cut);
+  } else {
+    if (vp.level) goToLevelId(vp.level);
+    const ext = content?.extent;
+    if (ext) fitWorldBox(ext.minX, ext.minY, ext.maxX, ext.maxY);
+  }
+  syncSheetReturn();
+  setStatusMessage(`Working on ${viewportName(vp)}. Back to sheet returns to ${sheet.number}.`, "ok");
+}
+
+let sheetReturnButton = null;
+
+function syncSheetReturn() {
+  const sheet = sheetReturnId ? sheetById(store.doc, sheetReturnId) : null;
+  if (!sheet) sheetReturnId = null;
+  if (!sheet && !sheetReturnButton) return;
+  if (!sheetReturnButton) {
+    sheetReturnButton = document.createElement("button");
+    sheetReturnButton.type = "button";
+    sheetReturnButton.className = "sheet-return";
+    sheetReturnButton.addEventListener("click", backToSheet);
+    document.body.append(sheetReturnButton);
+  }
+  sheetReturnButton.hidden = !sheet;
+  if (sheet) sheetReturnButton.textContent = `← Back to sheet ${sheet.number}`;
+}
+
+function backToSheet() {
+  const id = sheetReturnId;
+  if (el.massOverlay && !el.massOverlay.hidden) closeMassing();
+  if (id && sheetById(store.doc, id)) activeSheetId = id;
+  openSheets();
+}
+
+/** Zoom and centre the plan on a box in world metres. */
+function fitWorldBox(minX, minY, maxX, maxY) {
+  if (!el.canvas) return;
+  const rect = el.canvas.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) return;
+  const w = Math.max(maxX - minX, 0.5);
+  const h = Math.max(maxY - minY, 0.5);
+  cam.scale = Math.min(MAX_VIEW_SCALE, Math.max(MIN_VIEW_SCALE, Math.min((rect.width - 48) / w, (rect.height - 48) / h)));
+  cam.ox = rect.width / 2 - ((minX + maxX) / 2) * cam.scale;
+  cam.oy = rect.height / 2 - ((minY + maxY) / 2) * cam.scale;
+  render();
+}
+
+function goToLevelId(id) {
+  if (!id || id === activeLevel) return;
+  const idx = houseStations.findIndex((s) => s.id === `${id}::floor`);
+  if (idx >= 0) selectStationIndex(idx);
+  else {
+    activeLevel = id;
+    drawLevelSwitcher();
+  }
 }
 
 // --- project information ---------------------------------------------------
@@ -19027,15 +20405,7 @@ const sheetUi = createSheetUi({
   },
   addFloor: () => addFloor(),
   canAddFloor: () => true,
-  goToLevel: (id) => {
-    if (!id || id === activeLevel) return;
-    const idx = houseStations.findIndex((s) => s.id === `${id}::floor`);
-    if (idx >= 0) selectStationIndex(idx);
-    else {
-      activeLevel = id;
-      drawLevelSwitcher();
-    }
-  },
+  goToLevel: (id) => goToLevelId(id),
   fitSheet: () => {
     if (tool === "align") return;
     fitUnderlayView();
@@ -19607,7 +20977,7 @@ function drawAlignmentMarks() {
     if (!w) continue;
     const [sx, sy] = worldToScreen(w.x, w.y);
     ctx.save();
-    ctx.strokeStyle = page === showing ? "#b2451e" : "rgba(178, 69, 30, 0.55)";
+    ctx.strokeStyle = page === showing ? "#E82829" : "rgba(232, 40, 41, 0.55)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(sx - 9, sy);
@@ -19623,7 +20993,7 @@ function drawAlignmentMarks() {
   if (tool === "align" && hoverPoint) {
     const [hx, hy] = worldToScreen(hoverPoint.x, hoverPoint.y);
     ctx.save();
-    ctx.strokeStyle = "#b2451e";
+    ctx.strokeStyle = "#E82829";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(hx - 14, hy);
@@ -21209,6 +22579,14 @@ function cancelDrawing() {
     render();
     return;
   }
+  if (opPick) {
+    const word = { split: "Split", cut: "Cut", join: "Join", merge: "Merge" }[opPick.op] || "Edit";
+    opPick = null;
+    setStatusMessage(`${word} cancelled.`, "ok");
+    drawRibbon();
+    render();
+    return;
+  }
   if (wallEdit) {
     if (drag?.kind === "wall-split") drag = null;
     if (wallEdit.mode === "snap" && wallEdit.end) {
@@ -21657,6 +23035,32 @@ function onPointerDown(ev) {
   hoverPoint = { x: wx, y: wy };
   orthoHeld = ev.shiftKey;
 
+  if (sectionEdit && tool !== "select") sectionEdit = null;
+  else if (sectionEdit && ev.button === 0) {
+    const p = applySnap(wx, wy);
+    if (!sectionEdit.replacing || sectionEdit.b) {
+      sectionEdit = { ...sectionEdit, a: p, b: null, replacing: true, flipped: false };
+      updateRibbonHint();
+      setStatusMessage("Click the other end of the cut.", "ok");
+      render();
+      return;
+    }
+    if (!sectionFromClicks(sectionEdit.a, p)) {
+      setStatusMessage("The two ends of the cut need to be different points.", "warn");
+      return;
+    }
+    sectionEdit = { ...sectionEdit, b: p };
+    updateRibbonHint();
+    setStatusMessage("Space flips the view. Enter keeps this line.", "ok");
+    render();
+    return;
+  }
+
+  if (opPick && ev.button === 0) {
+    takeOpClick(opHitAt(wx, wy), wx, wy, ev);
+    return;
+  }
+
   // A click away from the words being typed keeps them. That click is the
   // whole press: it does not also start the next note.
   if (noteEdit && ev.button === 0) {
@@ -21701,6 +23105,14 @@ function onPointerDown(ev) {
       return;
     }
     if (sectionMarkerSel) closeSectionMarkerPop();
+    const callId = hitCalloutHead(planCallouts(), wx, wy, CALLOUT_HEAD_PX / cam.scale);
+    if (callId) {
+      drag = null;
+      if (ev.detail >= 2) openCalloutView(callId);
+      else selectCalloutMarker(callId);
+      return;
+    }
+    if (calloutMarkerSel) closeCalloutMarkerPop();
   }
 
   // Double-click a note to change its words, or a dimension to replace its number.
@@ -21741,9 +23153,9 @@ function onPointerDown(ev) {
   }
 
   if (tool === "select" && wallEdit?.mode === "split" && !attachPick && !ev.shiftKey && ev.button === 0) {
-    const sel = selectedWall();
-    if (sel && wallEdit.id === sel.obj.id) {
-      drag = { kind: "wall-split", id: sel.obj.id };
+    const target = wallEditTarget();
+    if (target) {
+      drag = { kind: "wall-split", id: target.obj.id };
       try { el.canvas.setPointerCapture(ev.pointerId); } catch { /* capture can fail if the pointer already ended */ }
       previewWallEdit(wx, wy);
       render();
@@ -23489,10 +24901,23 @@ function syncWallEdit() {
   // the split and wiped the line before the mouse was released.
   const splitting = drag?.kind === "wall-split";
   const sel = tool === "select" && !attachPick && !drag ? selectedWall() : null;
-  if (!splitting && wallEdit && (!sel || wallEdit.id !== sel.obj.id)) {
+  if (!splitting && wallEdit && !wallEdit.free && (!sel || wallEdit.id !== sel.obj.id)) {
     wallEdit = null;
     snapGuide = null;
   }
+}
+
+/** The wall, beam or line Snap or Split is acting on. A command-first split keeps no selection. */
+function wallEditTarget() {
+  if (!wallEdit) return null;
+  if (wallEdit.free) {
+    const kind = wallEdit.kind || "segment";
+    const obj = objByRef({ kind, id: wallEdit.id });
+    return obj ? { kind, obj } : null;
+  }
+  const sel = selectedWall();
+  if (!sel || sel.obj.id !== wallEdit.id) return null;
+  return { kind: "segment", obj: sel.obj };
 }
 
 /** Arm Snap end or Split on the selected wall, or disarm it if it is already armed. */
@@ -23633,13 +25058,13 @@ function applyDraggedWallEnd(drag, wx, wy, shiftKey) {
 }
 
 function previewWallEdit(wx, wy) {
-  const sel = selectedWall();
-  if (!sel || sel.obj.id !== wallEdit?.id) {
+  const target = wallEditTarget();
+  if (!target) {
     snapGuide = null;
     return;
   }
-  if (wallEdit.mode === "split") snapSplitPoint(sel.obj, wx, wy);
-  else if (wallEdit.end) snapWallEndPoint(sel.obj, wx, wy);
+  if (wallEdit.mode === "split") snapSplitPoint(target.obj, wx, wy);
+  else if (wallEdit.end) snapWallEndPoint(target.obj, wx, wy);
   else snapGuide = null;
 }
 
@@ -23838,7 +25263,7 @@ function drawCircleTrim() {
   const [sx, sy] = worldToScreen(hoverPoint.x, hoverPoint.y);
   ctx.beginPath();
   ctx.arc(sx, sy, trimCirclePx, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(178, 69, 30, 0.06)";
+  ctx.fillStyle = "rgba(232, 40, 41, 0.06)";
   ctx.fill();
   ctx.strokeStyle = "rgba(26, 22, 18, 0.55)";
   ctx.lineWidth = 1.25;
@@ -23906,9 +25331,10 @@ function pickTrimWall(wx, wy) {
   commitTrimCorner(seg, wx, wy);
 }
 
-function commitWallSplit(seg, point) {
-  store.pushUndo(historyDid("Split"));
-  const result = splitWallAt(store.doc, { kind: "segment", id: seg.id }, point, { skuById });
+function commitWallSplit(target, point) {
+  const ref = { kind: target.kind, id: target.obj.id };
+  store.pushUndo(historyDid("Split", [ref]));
+  const result = splitLinearAt(store.doc, ref, point, { skuById });
   if (!result.ok) {
     store.dropUndo();
     setStatusMessage(result.message, "warn");
@@ -23962,6 +25388,8 @@ function handleWallEditClick(wx, wy) {
 function planSelectCursor(wx, wy, uHandle) {
   const depthSection = sectionDepthUnderPointer(wx, wy);
   if (depthSection) return sectionDepthCursor(depthSection);
+  if (hitCalloutHead(planCallouts(), wx, wy, CALLOUT_HEAD_PX / cam.scale)) return "pointer";
+  if (hitSectionHead(store.doc.sections, wx, wy, SECTION_HEAD_PX / cam.scale)) return "pointer";
   const joineryGrab = joineryHandleHit(wx, wy);
   if (joineryGrab) return joineryGrab.end === "depth" ? "ns-resize" : "ew-resize";
   if (endpointHandleHit(wx, wy)) return "ew-resize";
@@ -24107,6 +25535,22 @@ function onPointerMove(ev) {
   const [wx, wy] = pointerWorld(ev);
   hoverPoint = { x: wx, y: wy };
   orthoHeld = ev.shiftKey;
+
+  if (sectionEdit && drag?.kind !== "pan") {
+    const p = applySnap(wx, wy);
+    hoverPoint = { x: p.x, y: p.y };
+    el.canvas.style.cursor = "crosshair";
+    if (sectionEdit.replacing && !sectionEdit.b) render();
+    return;
+  }
+
+  if (opPick && drag?.kind !== "pan") {
+    opPick.hover = opHitAt(wx, wy);
+    el.canvas.style.cursor = opPick.hover ? "pointer" : "crosshair";
+    updateRibbonHint();
+    render();
+    return;
+  }
 
   if (tool === "wall" && wallDraw === "fillet" && drag?.kind !== "pan") {
     el.canvas.style.cursor = "crosshair";
@@ -24636,10 +26080,10 @@ function onPointerUp(ev) {
     return;
   }
   if (drag?.kind === "wall-split") {
-    const sel = selectedWall();
+    const target = wallEditTarget();
     const point = snapGuide ? { x: snapGuide.x, y: snapGuide.y } : null;
     drag = null;
-    if (sel && wallEdit?.mode === "split" && wallEdit.id === sel.obj.id && point) commitWallSplit(sel.obj, point);
+    if (target && wallEdit?.mode === "split" && point) commitWallSplit(target, point);
     render();
     return;
   }
@@ -25155,11 +26599,6 @@ function wireKeyboard() {
       syncElevEdgeCursors(true);
       setOrthoHeld(true);
     }
-    if (ev.key === "F6") {
-      ev.preventDefault();
-      setHistoryOpen(!historyOpen);
-      return;
-    }
     const tag = activeEl()?.tagName;
     const typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
     if (!typing && undoMenuHandlesKey(ev)) return;
@@ -25238,6 +26677,25 @@ function wireKeyboard() {
         setPanMode(false);
         return;
       }
+      if (sectionEdit) {
+        cancelSectionLineEdit();
+        return;
+      }
+      if (sectionMarkerSel) {
+        closeSectionMarkerPop();
+        render();
+        return;
+      }
+      if (calloutMarkerSel) {
+        closeCalloutMarkerPop();
+        render();
+        return;
+      }
+      if (openCalloutId) {
+        closeCalloutView();
+        setStatusMessage("Back on the plan. The callout is still listed under Levels, Callouts.", "ok");
+        return;
+      }
       // The open face takes one step: drawing, a finish waiting to be placed,
       // a typed gap, a held corner, then the wall, then the face closes.
       // It does not fall through into cancelling a plan drawing.
@@ -25310,6 +26768,16 @@ function wireKeyboard() {
       // Both lengths, the inside one only, the outside one only, the centre only.
       ev.preventDefault();
       cycleWallLengthShow(ev.shiftKey ? -1 : 1);
+    } else if (ev.key === "Enter" && sectionEdit?.b) {
+      ev.preventDefault();
+      commitSectionLineEdit();
+    } else if (ev.key === " " && sectionEdit?.b && !typing) {
+      ev.preventDefault();
+      sectionEdit.flipped = !sectionEdit.flipped;
+      setStatusMessage(sectionEdit.flipped
+        ? "Looking the other way. Enter keeps it."
+        : "Looking the first way. Enter keeps it.");
+      render();
     } else if (ev.key === " " && selectedDoor()) {
       ev.preventDefault();
       if (flipDoors("hinge")) render();
@@ -25360,6 +26828,10 @@ function wireKeyboard() {
       }
       updateRibbonHint();
       render();
+    } else if (ev.key === "Enter" && opPick?.op === "merge") {
+      ev.preventDefault();
+      if (opPick.picks.length >= 2) commitOp("merge", opPick.picks.slice());
+      else setStatusMessage("Click at least two highlighted rooms, floors or roofs.", "warn");
     } else if (ev.key === "Enter" && tool === "move" && moveSession?.base) {
       ev.preventDefault();
       finishMove();
@@ -29470,7 +30942,7 @@ function drawFloorPlanMark() {
   ctx.lineJoin = "miter";
   ctx.lineCap = "square";
   ctx.setLineDash([]);
-  ctx.strokeStyle = "#b2451e";
+  ctx.strokeStyle = "#E82829";
   ctx.lineWidth = 3;
   if (floorFlash && !floorFlash.reduced) {
     const elapsed = performance.now() - floorFlash.start;

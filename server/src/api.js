@@ -8,7 +8,8 @@ import {
 } from "./admin.js";
 import {
   AuthError, RateLimiter, SESSION_COOKIE, SESSION_TTL_MS,
-  enterCompany, inviteMember, refreshOfflineLease, resolveSession, revokeSession, setSessionCompany, signIn, signUp,
+  enterCompany, getUserSettings, inviteMember, refreshOfflineLease, resolveSession, revokeSession,
+  setSessionCompany, signIn, signUp, updateUserSettings,
   platformAdminEmailsFrom,
 } from "./auth.js";
 import {
@@ -55,6 +56,11 @@ export function createApi(pool, options = {}, env = process.env) {
     ["POST", "/api/auth/sign-out", handleSignOut],
     ["GET", "/api/auth/session", handleSession],
     ["POST", "/api/auth/company", handleSetCompany],
+
+    // Personal, not the firm's: follows the person's sign-in, not their
+    // company. See getUserSettings/updateUserSettings in auth.js.
+    ["GET", "/api/user/settings", handleGetUserSettings],
+    ["PUT", "/api/user/settings", handlePutUserSettings],
 
     // Across every firm. The caller's own membership is irrelevant here; the
     // gate is platform_admin, checked in requirePlatformAdmin.
@@ -253,6 +259,18 @@ async function handleSession({ req, res, pool }) {
   // Being here, online, is what renews the offline lease (§6).
   const offlineUntil = await refreshOfflineLease(pool, session.sessionId);
   sendJson(res, 200, { signedIn: true, ...sessionPayload({ ...session, offlineUntil }) });
+}
+
+async function handleGetUserSettings({ req, res, pool }) {
+  const session = await requireSession(pool, req);
+  sendJson(res, 200, { settings: await getUserSettings(pool, session.userId) });
+}
+
+async function handlePutUserSettings({ req, res, pool }) {
+  const session = await requireSession(pool, req);
+  const body = (await readJsonBody(req)) || {};
+  const settings = await updateUserSettings(pool, session.userId, body);
+  sendJson(res, 200, { settings });
 }
 
 // --- platform admin ----------------------------------------------------

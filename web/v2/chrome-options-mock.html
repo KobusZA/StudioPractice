@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Build Operating System — chrome options</title>
+  <link rel="icon" href="../shared/brand/app-icon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #01203c;
+      --navy-raised: #1d2950;
+      --red: #e82829;
+      --paper: #f6f7f9;
+      --white: #ffffff;
+      --ink: #01203c;
+      --muted: #5c6d80;
+      --line: #d5dae0;
+      --page: #e4e7eb;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--page);
+      color: var(--ink);
+      font-family: "Source Sans 3", "Segoe UI", sans-serif;
+      font-size: 16px;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    .page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+    header.site {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-family: Fraunces, Georgia, serif;
+      font-weight: 500;
+      font-size: 1.7rem;
+    }
+    .lede { margin: 0; max-width: 62ch; color: var(--muted); line-height: 1.4; }
+    .chooser { display: flex; gap: 6px; flex-shrink: 0; }
+    .chooser button {
+      border: 1px solid #c5ccd4;
+      background: var(--white);
+      border-radius: 4px;
+      padding: 7px 12px;
+    }
+    .chooser button[aria-pressed="true"] {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: white;
+    }
+    .chooser button:focus-visible, .mock button:focus-visible {
+      outline: 2px solid var(--red);
+      outline-offset: 2px;
+    }
+    .gallery { display: grid; gap: 28px; }
+    body[data-view="one"] .option { display: none; }
+    body[data-view="a"] .option:not([data-option="a"]),
+    body[data-view="b"] .option:not([data-option="b"]),
+    body[data-view="c"] .option:not([data-option="c"]) { display: none; }
+    .option-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .option-head h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .option-head p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .pick { color: var(--red); font-weight: 700; }
+    .window {
+      overflow: hidden;
+      border: 1px solid #c5ccd4;
+      border-radius: 10px;
+      background: var(--white);
+      box-shadow: 0 10px 28px rgba(1, 32, 60, 0.08);
+    }
+    .shell { display: grid; grid-template-columns: 52px minmax(0, 1fr); min-height: 430px; }
+    .rail {
+      grid-row: 1 / span 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding-top: 12px;
+      background: var(--navy);
+    }
+    .rail button {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #f6f7f9;
+    }
+    .rail button[aria-pressed="true"], .rail button:hover { background: var(--red); }
+    .rail svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .main { min-width: 0; display: flex; flex-direction: column; }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 46px;
+      padding: 0 14px;
+      background: var(--navy);
+      color: white;
+      white-space: nowrap;
+    }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border: 1.5px solid white;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .wordmark { font-weight: 700; }
+    .redbar { width: 2px; height: 22px; background: var(--red); }
+    .qat { display: flex; gap: 2px; }
+    .qat button, .ghost {
+      border: 0;
+      background: transparent;
+      color: #d5dee6;
+      padding: 4px 6px;
+      border-radius: 4px;
+    }
+    .qat button:hover, .ghost:hover { background: var(--navy-raised); color: white; }
+    .job {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+    .saved { margin-left: auto; color: #c5d0da; font-size: 0.86rem; }
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--line);
+      background: white;
+      color: var(--ink);
+      font-size: 0.92rem;
+    }
+    .crumb .sep { color: var(--muted); }
+    .code {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--red);
+      color: white;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .tabs {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 42px;
+      padding: 6px 12px 0;
+      border-bottom: 2px solid var(--red);
+      background: white;
+    }
+    .tabs button {
+      border: 0;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 4px 4px 0 0;
+      font-weight: 600;
+    }
+    .tabs button[aria-selected="true"] { background: var(--red); color: white; }
+    .tabs button:hover:not([aria-selected="true"]) { background: #eef1f4; }
+    .ribbon {
+      display: flex;
+      height: 104px;
+      background: #f3f5f7;
+      border-bottom: 1px solid var(--line);
+    }
+    .group {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      min-width: 150px;
+      padding: 10px 16px 22px;
+      border-right: 1px solid var(--line);
+    }
+    .group[hidden] { display: none; }
+    .tool {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 72px;
+      padding: 6px 8px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      font-size: 0.78rem;
+    }
+    .tool:hover, .tool[aria-pressed="true"] { background: white; box-shadow: 0 1px 2px rgba(1, 32, 60, 0.12); }
+    .tool svg { width: 22px; height: 22px; fill: none; stroke: var(--navy); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .glabel {
+      position: absolute;
+      left: 0; right: 0; bottom: 6px;
+      text-align: center;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .stage { position: relative; flex: 1; min-height: 196px; background: #fbfcfd; }
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(#e7ebef 1px, transparent 1px), linear-gradient(90deg, #e7ebef 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .cut, .chip {
+      position: absolute;
+      z-index: 1;
+      top: 14px;
+      left: 14px;
+      width: 280px;
+      background: white;
+      border: 1px solid #cfd6dd;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(1, 32, 60, 0.08);
+    }
+    .chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: auto;
+      padding: 8px 10px;
+      font-weight: 700;
+    }
+    .cut-head { padding: 10px 12px 9px; background: var(--navy); color: white; }
+    .cut-head span { display: block; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.8; }
+    .cut-head strong { font-size: 1.02rem; }
+    .cut-meta { padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.86rem; }
+    .cut label { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px 12px; font-size: 0.9rem; }
+    .cut small { display: block; color: var(--muted); font-size: 0.78rem; }
+    .option[data-option="a"] .mark, .option[data-option="a"] .wordmark, .option[data-option="a"] .redbar { display: none; }
+    .option[data-option="c"] .qat, .option[data-option="c"] .job, .option[data-option="c"] .saved { display: none; }
+    .option[data-option="b"] .job { padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.28); }
+    body[data-view="d"] .option:not([data-option="d"]),
+    body[data-view="e"] .option:not([data-option="e"]),
+    body[data-view="f"] .option:not([data-option="f"]),
+    body[data-view="g"] .option:not([data-option="g"]) { display: none; }
+    body[data-view="a"] .set-proposal, body[data-view="b"] .set-proposal, body[data-view="c"] .set-proposal,
+    body[data-view="d"] .set-earlier, body[data-view="e"] .set-earlier, body[data-view="f"] .set-earlier, body[data-view="g"] .set-earlier { display: none; }
+    .set { display: grid; gap: 28px; }
+    .set-title { margin: 8px 0 -14px; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+    .pr { display: grid; grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: var(--navy); min-height: 470px; }
+    .pr-title { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; height: 58px; padding: 0 16px 0 12px; color: white; }
+    .pr-title .logo { width: 34px; height: 34px; flex: 0 0 34px; }
+    .pr-title .logo svg { width: 100%; height: 100%; fill: none; stroke: white; stroke-width: 1.6; stroke-linejoin: round; }
+    .pr-title .bar { width: 2px; height: 26px; background: var(--red); }
+    .pr-title .name { font-size: 1.32rem; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; }
+    .pr-title .spacer { flex: 1; }
+    .pr-title .avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--navy-raised); font-size: 0.8rem; font-weight: 700; }
+    .pr-rail { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 14px; }
+    .pr-rail button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: white; }
+    .pr-rail button:hover { background: var(--navy-raised); }
+    .pr-rail button[aria-pressed="true"] { background: var(--red); }
+    .pr-rail svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .pr-sheet { min-width: 0; display: flex; flex-direction: column; background: white; border-top-left-radius: 18px; overflow: hidden; }
+    .pr-crumb { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 18px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .pr-crumb .home { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; }
+    .pr-crumb .home:hover { background: #eef1f4; }
+    .pr-crumb .home svg { width: 20px; height: 20px; fill: none; stroke: var(--navy); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .pr-crumb .sep { color: var(--muted); }
+    .pr-crumb .projects { font-weight: 600; }
+    .pr-crumb .code { padding: 3px 9px; font-size: 0.86rem; }
+    .pr-crumb .job { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .pr-crumb .tools { display: none; align-items: center; gap: 4px; margin-left: auto; padding-left: 12px; }
+    .pr-crumb .tools button { border: 0; background: transparent; padding: 5px 8px; border-radius: 4px; }
+    .pr-crumb .tools button:hover { background: #eef1f4; }
+    .pr-crumb .tools .saved { margin: 0 8px 0 4px; color: var(--muted); font-size: 0.86rem; }
+    .pr-crumb .tools .primary { background: var(--red); color: white; font-weight: 600; padding: 6px 12px; }
+    .pr-crumb .tools .primary:hover { background: #c01819; }
+    .pr-tabs { display: flex; align-items: flex-end; gap: 4px; height: 44px; padding: 7px 14px 0; background: #e9ecef; }
+    .pr-tabs button { border: 0; background: transparent; padding: 9px 18px; border-radius: 5px 5px 0 0; font-weight: 600; font-size: 0.98rem; }
+    .pr-tabs button:hover:not([aria-selected="true"]) { background: #dde1e6; }
+    .pr-tabs button[aria-selected="true"] { background: var(--red); color: white; }
+    .pr-ribbon { display: flex; height: 100px; border-bottom: 1px solid var(--line); background: white; }
+    .pr-group { display: flex; flex-direction: column; padding: 8px 18px 6px; border-right: 1px solid var(--line); }
+    .pr-group[hidden] { display: none; }
+    .pr-items { flex: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 23px); gap: 0 14px; }
+    .pr-items button { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0 6px; border-radius: 4px; font-size: 0.88rem; white-space: nowrap; }
+    .pr-items button:hover:not(:disabled) { background: #eef1f4; }
+    .pr-items button[aria-pressed="true"] { background: white; box-shadow: 0 0 0 1px rgba(1, 32, 60, 0.14), 0 1px 2px rgba(1, 32, 60, 0.12); }
+    .pr-items button:disabled { color: #9aa6b2; cursor: default; }
+    .pr-items svg { width: 16px; height: 16px; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .pr-glabel { text-align: center; font-size: 0.7rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    .pr-body { position: relative; flex: 1; display: flex; min-height: 200px; }
+    .pr-drawer { width: 290px; flex: 0 0 290px; border-right: 1px solid var(--line); background: white; }
+    .pr-drawer[hidden] { display: none; }
+    .pr-cut-head { padding: 10px 14px 11px; background: var(--navy); color: white; }
+    .pr-cut-head i { font-style: normal; }
+    .pr-cut-head > span { display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+    .pr-cut-head strong { display: block; margin-top: 3px; font-size: 1.12rem; }
+    .pr-cut-head b { margin-right: 8px; }
+    .pr-meta { padding: 9px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+    .pr-only { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px 13px; font-size: 0.94rem; font-weight: 600; }
+    .pr-only input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--red); }
+    .pr-only small { display: block; margin-top: 1px; color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+    .pr-levels { display: none; border-top: 1px solid var(--line); }
+    .pr-levels h3 { margin: 0; padding: 10px 14px 6px; font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    .pr-levels button { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 7px 14px; border: 0; background: transparent; text-align: left; font-size: 0.92rem; }
+    .pr-levels button:hover { background: #f3f5f7; }
+    .pr-levels button[aria-current="true"] { color: var(--red); font-weight: 700; box-shadow: inset 3px 0 0 var(--red); }
+    .pr-levels .code-n { width: 22px; font-weight: 700; }
+    .pr-levels .elev { margin-left: auto; color: var(--muted); font-size: 0.82rem; font-weight: 400; }
+    .pr-canvas { position: relative; flex: 1; background: #fbfcfd; }
+    .pr-canvas::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(#e7ebef 1px, transparent 1px), linear-gradient(90deg, #e7ebef 1px, transparent 1px); background-size: 28px 28px; }
+
+    .option[data-option="e"] .pr-crumb .tools,
+    .option[data-option="f"] .pr-crumb .tools { display: flex; }
+    .option[data-option="f"] .pr { min-height: 520px; }
+    .option[data-option="f"] .pr-title { height: 48px; }
+    .option[data-option="f"] .pr-title .name { font-size: 1.15rem; }
+    .option[data-option="f"] .pr-crumb { height: 44px; }
+    .option[data-option="f"] .pr-tabs { height: 40px; padding-top: 5px; }
+    .option[data-option="f"] .pr-tabs button { padding: 8px 16px; }
+    .option[data-option="f"] .pr-levels { display: block; }
+    .option[data-option="d"] .pr-title .avatar { display: none; }
+
+    /* G: one header row instead of two. The wordmark drops, same as the
+       real app's title bar, which carries only the mark once a job is
+       open; the breadcrumb and the undo/redo/Saved/Take off group move up
+       into that row, and .pr-crumb is removed rather than hidden. */
+    .option[data-option="g"] .pr-title { height: 50px; gap: 10px; }
+    .option[data-option="g"] .pr-title .name { display: none; }
+    .option[data-option="g"] .pr-title .crumb-bit { white-space: nowrap; }
+    .option[data-option="g"] .pr-title .projects { color: #c5d0da; font-weight: 400; }
+    .option[data-option="g"] .pr-title .job { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .option[data-option="g"] .pr-title .sep { color: #8fa0b2; }
+    .option[data-option="g"] .pr-title .code { padding: 2px 7px; font-size: 0.78rem; }
+    .option[data-option="g"] .pr-title .tools { display: flex; align-items: center; gap: 4px; }
+    .option[data-option="g"] .pr-title .tools button { border: 0; background: transparent; color: #d5dee6; padding: 5px 7px; border-radius: 4px; }
+    .option[data-option="g"] .pr-title .tools button:hover { background: var(--navy-raised); color: white; }
+    .option[data-option="g"] .pr-title .tools .saved { margin: 0 4px; color: #c5d0da; font-size: 0.86rem; }
+    .option[data-option="g"] .pr-title .tools .primary { background: var(--red); color: white; font-weight: 600; padding: 6px 12px; }
+    .option[data-option="g"] .pr-title .tools .primary:hover { background: #c01819; }
+
+    @media (max-width: 760px) {
+      .pr { grid-template-columns: 46px minmax(0, 1fr); }
+      .pr-title .name { font-size: 1rem; }
+      .pr-crumb .job { display: none; }
+      .pr-drawer { width: 200px; flex-basis: 200px; }
+      .pr-tabs button { padding: 8px 9px; font-size: 0.86rem; }
+    }
+    @media (max-width: 760px) {
+      header.site { flex-direction: column; align-items: flex-start; }
+      .shell { grid-template-columns: 44px minmax(0, 1fr); }
+      .group { min-width: 0; }
+      .tool span { display: none; }
+      .cut { width: min(280px, calc(100% - 28px)); }
+    }
+  </style>
+</head>
+<body data-view="all">
+  <div class="page">
+    <header class="site">
+      <div>
+        <h1>Upper-left chrome</h1>
+        <p class="lede">D to F keep the customer’s proposal in full, with a title bar above the project row. G folds those two rows into one, the way the real app’s title bar already carries the brand mark and the open job together. A to C are earlier, more compact options.</p>
+      </div>
+      <div class="chooser" role="group" aria-label="Which option to show">
+        <button type="button" data-view="all" aria-pressed="true">All</button>
+        <button type="button" data-view="d" aria-pressed="false">D</button>
+        <button type="button" data-view="e" aria-pressed="false">E</button>
+        <button type="button" data-view="f" aria-pressed="false">F</button>
+        <button type="button" data-view="g" aria-pressed="false">G</button>
+        <button type="button" data-view="a" aria-pressed="false">A</button>
+        <button type="button" data-view="b" aria-pressed="false">B</button>
+        <button type="button" data-view="c" aria-pressed="false">C</button>
+      </div>
+    </header>
+    <div class="gallery">
+    <div class="set set-proposal">
+      <p class="set-title">Following the proposal</p>
+      <section class="option" data-option="d">
+        <div class="option-head">
+          <h2>D · As proposed</h2>
+          <p>The customer’s layout as drawn. Undo, Saved and Take off have no place yet.</p>
+        </div>
+        <div class="window" data-proposal></div>
+      </section>
+      <section class="option" data-option="e">
+        <div class="option-head">
+          <h2>E · As proposed, working <span class="pick">Recommended</span></h2>
+          <p>Same layout. Undo, Saved and Take off sit at the right end of the project row, and the account sits in the title bar.</p>
+        </div>
+        <div class="window" data-proposal></div>
+      </section>
+      <section class="option" data-option="f">
+        <div class="option-head">
+          <h2>F · As proposed, with levels</h2>
+          <p>Same as E with slightly shorter rows. The levels list continues below the active cut, and the layers button in the rail opens or closes that column.</p>
+        </div>
+        <div class="window" data-proposal></div>
+      </section>
+      <section class="option" data-option="g">
+        <div class="option-head">
+          <h2>G · One header row <span class="pick">Suggested</span></h2>
+          <p>Same project path, same Undo/Saved/Take off, same tabs and ribbon below — but on one row instead of two. The wordmark drops; the mark alone already says which app this is, as it does today.</p>
+        </div>
+        <div class="window" data-proposal></div>
+      </section>
+    </div>
+    <div class="set set-earlier">
+      <p class="set-title">Earlier options</p>
+      <section class="option" data-option="a">
+        <div class="option-head">
+          <h2>A · Compact</h2>
+          <p>Current header. The active cut collapses to a chip.</p>
+        </div>
+        <div class="window" data-mock></div>
+      </section>
+      <section class="option" data-option="b">
+        <div class="option-head">
+          <h2>B · Integrated <span class="pick">Best balance</span></h2>
+          <p>Project path in the navy bar, and the active-cut card on the drawing.</p>
+        </div>
+        <div class="window" data-mock></div>
+      </section>
+      <section class="option" data-option="c">
+        <div class="option-head">
+          <h2>C · Context first</h2>
+          <p>The proposal’s identity and breadcrumb, above the current ribbon.</p>
+        </div>
+        <div class="window" data-mock></div>
+      </section>
+    </div>
+    </div>
+  </div>
+  <template id="proposal">
+    <div class="pr">
+      <div class="pr-title">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 2.5 28 9.5v13L16 29.5 4 22.5v-13z"/><path d="M9 13.5 16 9.5l7 4v8l-7 4-7-4z"/><path d="M16 17.5v8M9 13.5l7 4 7-4"/></svg></span>
+        <span class="bar" aria-hidden="true"></span>
+        <span class="name">Build Operating System</span>
+        <span class="spacer"></span>
+        <span class="avatar" aria-label="Account">GR</span>
+      </div>
+      <nav class="pr-rail" aria-label="Go to">
+        <button type="button" aria-label="Practice operations" title="Practice operations"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h5v-6h4v6h5V9"/></svg></button>
+        <button type="button" data-layers aria-pressed="false" aria-label="Levels and cuts" title="Levels and cuts"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg></button>
+        <button type="button" aria-pressed="true" aria-label="Jobs" title="Jobs"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M3 12h18"/></svg></button>
+        <button type="button" aria-label="New job" title="New job"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      </nav>
+      <div class="pr-sheet">
+        <div class="pr-crumb">
+          <button type="button" class="home" aria-label="Practice operations"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h5v-6h4v6h5V9"/></svg></button>
+          <span class="projects">Projects</span><span class="sep">›</span>
+          <span class="code">PRJ-0134</span><span class="sep">›</span>
+          <span class="job">StudioPractice – Part 3 (Core preparation)</span>
+          <span class="tools">
+            <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
+            <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
+            <span class="saved">Saved</span>
+            <button type="button" class="primary">Take off</button>
+          </span>
+        </div>
+        <div class="pr-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="build" aria-selected="true">Build</button>
+          <button type="button" role="tab" data-tab="document" aria-selected="false">Document</button>
+          <button type="button" role="tab" data-tab="modify" aria-selected="false">Modify</button>
+          <button type="button" role="tab" data-tab="output" aria-selected="false">Output</button>
+          <button type="button" role="tab" data-tab="check" aria-selected="false">Check</button>
+        </div>
+        <div class="pr-ribbon">
+          <div class="pr-group" data-for="build">
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4M5 19h14"/></svg>PDF / image</button>
+              <button type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16M12 4c-2.5 2.6-2.5 13.4 0 16"/></svg>Satellite</button>
+            </div>
+            <span class="pr-glabel">Underlay</span>
+          </div>
+          <div class="pr-group" data-for="build">
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h11M19 4v6M16 7h6"/></svg>Add level</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h11M16 7h6"/></svg>Remove level</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Colour by level</button>
+            </div>
+            <span class="pr-glabel">Levels</span>
+          </div>
+          <div class="pr-group" data-for="build">
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6"/></svg>Walls</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M6 20V4h12v16M14 12h.01"/></svg>Doors</button>
+              <button type="button"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/><path d="M12 5v14M5 12h14"/></svg>Windows</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 18V8M10 18V8M15 18V8M20 18V8"/></svg>Boundary</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M6 4v10M18 4v10M3 14h18v6H3z"/></svg>Foundations</button>
+            </div>
+            <span class="pr-glabel">Walls</span>
+          </div>
+          <div class="pr-group" data-for="document" hidden>
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg>Text</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 12h16M4 8v8M20 8v8"/></svg>Dimensions</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg>Line</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 20 20 4M4 14 14 4M10 20 20 10"/></svg>Fill</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M5 15a3 3 0 0 1 2-5 4 4 0 0 1 7-2 3.5 3.5 0 0 1 5 3 3 3 0 0 1-1 6H7a3 3 0 0 1-2-2z"/></svg>Revision cloud</button>
+            </div>
+            <span class="pr-glabel">Annotate</span>
+          </div>
+          <div class="pr-group" data-for="document" hidden>
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M6 4l12 16M4 8l4-4M16 20l4-4"/></svg>Section</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11zM10 20v-6h4v6"/></svg>Elevation</button>
+              <button type="button"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg>Call out</button>
+              <button type="button" disabled title="Not available yet"><svg viewBox="0 0 24 24"><path d="M8 3v18M16 3v18M3 8h18M3 16h18"/></svg>Grids</button>
+            </div>
+            <span class="pr-glabel">Views</span>
+          </div>
+          <div class="pr-group" data-for="modify" hidden>
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>Join</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M6 4l12 16M18 4 6 20"/></svg>Cut</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 6h7v12H4zM13 6h7v12h-7z"/></svg>Merge</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 12h6M14 12h6M12 4v16"/></svg>Split</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M4 4v16M8 8h12M8 16h8"/></svg>Align</button>
+            </div>
+            <span class="pr-glabel">Modify</span>
+          </div>
+          <div class="pr-group" data-for="output" hidden>
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M7 4h8l4 4v12H7zM15 4v4h4"/></svg>Sheets</button>
+              <button type="button"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14"/><path d="M4 10h16M10 10v9"/></svg>Schedules</button>
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H4v-8h16v8h-2M7 14h10v7H7z"/></svg>Print</button>
+            </div>
+            <span class="pr-glabel">Output</span>
+          </div>
+          <div class="pr-group" data-for="check" hidden>
+            <div class="pr-items">
+              <button type="button"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Compliance</button>
+              <button type="button"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3 3 7 3s7-1.3 7-3V6"/></svg>Data</button>
+            </div>
+            <span class="pr-glabel">Check</span>
+          </div>
+        </div>
+        <div class="pr-body">
+          <aside class="pr-drawer" aria-label="Active cut">
+            <div class="pr-cut-head"><span>Active cut</span><strong><b data-cut-code>01</b><i data-cut-name>Ground floor – floor</i></strong></div>
+            <div class="pr-meta" data-cut-meta>Floor plan · 0 mm</div>
+            <label class="pr-only"><input type="checkbox" checked /><span>Show only this cut in the plan<small>On the plan hides the rest. The section fades it.</small></span></label>
+            <div class="pr-levels">
+              <h3>Levels</h3>
+              <button type="button" data-level="02" data-name="First floor – floor" data-elev="3 000 mm"><span class="code-n">02</span>First floor<span class="elev">3 000</span></button>
+              <button type="button" data-level="01" data-name="Ground floor – floor" data-elev="0 mm" aria-current="true"><span class="code-n">01</span>Ground floor<span class="elev">0</span></button>
+              <button type="button" data-level="00" data-name="Foundation" data-elev="−450 mm"><span class="code-n">00</span>Foundation<span class="elev">−450</span></button>
+            </div>
+          </aside>
+          <div class="pr-canvas" aria-label="Drawing"></div>
+        </div>
+      </div>
+    </div>
+  </template>
+  <template id="shell">
+    <div class="shell">
+      <nav class="rail" aria-label="Go to">
+        <button type="button" aria-label="Practice operations" title="Practice operations"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h5v-6h4v6h5V9"/></svg></button>
+        <button type="button" aria-pressed="true" aria-label="Jobs" title="Jobs"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M3 12h18"/></svg></button>
+        <button type="button" aria-label="New job" title="New job"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      </nav>
+      <div class="main">
+        <div class="top">
+          <span class="mark" aria-hidden="true">B</span>
+          <span class="wordmark">Build Operating System</span>
+          <span class="redbar" aria-hidden="true"></span>
+          <span class="qat">
+            <button type="button" aria-label="Undo">↶</button>
+            <button type="button" aria-label="Redo">↷</button>
+          </span>
+          <span class="job">Projects › PRJ-0134 › First House</span>
+          <span class="saved">Saved</span>
+        </div>
+        <div class="crumb">
+          <button type="button" class="ghost" aria-label="Practice operations">⌂</button>
+          <span>Projects</span><span class="sep">›</span>
+          <span class="code">PRJ-0134</span><span class="sep">›</span>
+          <span>StudioPractice – Part 3 (Core preparation)</span>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="build" aria-selected="true">Build</button>
+          <button type="button" role="tab" data-tab="document" aria-selected="false">Document</button>
+          <button type="button" role="tab" data-tab="modify" aria-selected="false">Modify</button>
+          <button type="button" role="tab" data-tab="output" aria-selected="false">Output</button>
+          <button type="button" role="tab" data-tab="check" aria-selected="false">Check</button>
+        </div>
+        <div class="ribbon">
+          <div class="group" data-for="build">
+            <button type="button" class="tool" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 18h14"/></svg><span>PDF / image</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16M12 4c-2.5 2.6-2.5 13.4 0 16"/></svg><span>Satellite</span></button>
+            <span class="glabel">Underlay</span>
+          </div>
+          <div class="group" data-for="build">
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span>Add level</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M6 7h12M9 7v12M15 7v12"/></svg><span>Remove</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M5 16c2-6 4-6 6 0s4 6 8 0"/><path d="M7 19h10"/></svg><span>Colour</span></button>
+            <span class="glabel">Levels</span>
+          </div>
+          <div class="group" data-for="document" hidden>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M6 6h8M6 10h12M6 14h10M6 18h7"/></svg><span>Text</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg><span>Line</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M5 17h14M8 17V9h8v8"/></svg><span>Dimensions</span></button>
+            <span class="glabel">Annotate</span>
+          </div>
+          <div class="group" data-for="document" hidden>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M4 16V6h16v10"/><path d="M8 16v3M16 16v3"/></svg><span>Section</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M5 19V8l7-4 7 4v11"/><path d="M10 19v-6h4v6"/></svg><span>Elevation</span></button>
+            <span class="glabel">Views</span>
+          </div>
+          <div class="group" data-for="modify" hidden>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M5 16l8-8 3 3-8 8H5z"/><path d="M13 8l3-3 3 3-3 3"/></svg><span>Move</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/><path d="M4 12h3M17 12h3M12 4v3M12 17v3"/></svg><span>Align</span></button>
+            <span class="glabel">Edit</span>
+          </div>
+          <div class="group" data-for="output" hidden>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M7 4h8l4 4v12H7z"/><path d="M15 4v4h4"/></svg><span>Sheets</span></button>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M6 18V8M12 18V5M18 18v-7"/></svg><span>Take off</span></button>
+            <span class="glabel">Issue</span>
+          </div>
+          <div class="group" data-for="check" hidden>
+            <button type="button" class="tool"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Review</span></button>
+            <span class="glabel">Check</span>
+          </div>
+        </div>
+        <div class="stage">
+          <aside class="cut">
+            <div class="cut-head"><span>Active cut</span><strong>01 Ground floor – floor</strong></div>
+            <div class="cut-meta">Floor plan · 0 mm</div>
+            <label><input type="checkbox" checked /> <span>Show only this cut in the plan<small>On the plan hides the rest. The section fades it.</small></span></label>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </template>
+  <script>
+    const template = document.getElementById("shell");
+    document.querySelectorAll("[data-mock]").forEach((host) => {
+      host.append(template.content.cloneNode(true));
+      const option = host.closest(".option").dataset.option;
+      if (option === "a") {
+        host.querySelector(".crumb").remove();
+        const cut = host.querySelector(".cut");
+        cut.className = "chip";
+        cut.replaceChildren();
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = true;
+        box.setAttribute("aria-label", "Show only this cut");
+        const name = document.createElement("span");
+        name.textContent = "01 Ground floor";
+        cut.append(box, name);
+      }
+      if (option === "b") host.querySelector(".crumb").remove();
+      if (option === "c") host.querySelector(".wordmark").textContent = "Build Operating System";
+      host.querySelectorAll("[data-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const name = tab.dataset.tab;
+          host.querySelectorAll("[data-tab]").forEach((item) => item.setAttribute("aria-selected", String(item === tab)));
+          host.querySelectorAll(".group").forEach((group) => { group.hidden = group.dataset.for !== name; });
+        });
+      });
+      host.querySelectorAll(".tool").forEach((tool) => {
+        tool.addEventListener("click", () => {
+          const on = tool.getAttribute("aria-pressed") === "true";
+          tool.setAttribute("aria-pressed", String(!on));
+        });
+      });
+    });
+    const proposal = document.getElementById("proposal");
+    document.querySelectorAll("[data-proposal]").forEach((host) => {
+      host.append(proposal.content.cloneNode(true));
+      const option = host.closest(".option").dataset.option;
+      if (option === "g") {
+        const title = host.querySelector(".pr-title");
+        const crumb = host.querySelector(".pr-crumb");
+        const spacer = title.querySelector(".spacer");
+        [...crumb.querySelectorAll(".projects, .sep, .code, .job")].forEach((bit) => {
+          bit.classList.add("crumb-bit");
+          title.insertBefore(bit, spacer);
+        });
+        title.insertBefore(crumb.querySelector(".tools"), spacer.nextSibling);
+        crumb.remove();
+      }
+      const drawer = host.querySelector(".pr-drawer");
+      const layers = host.querySelector("[data-layers]");
+      layers.setAttribute("aria-pressed", "true");
+      layers.addEventListener("click", () => {
+        drawer.hidden = !drawer.hidden;
+        layers.setAttribute("aria-pressed", String(!drawer.hidden));
+      });
+      host.querySelectorAll("[data-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          host.querySelectorAll("[data-tab]").forEach((item) => item.setAttribute("aria-selected", String(item === tab)));
+          host.querySelectorAll(".pr-group").forEach((group) => { group.hidden = group.dataset.for !== tab.dataset.tab; });
+        });
+      });
+      host.querySelectorAll(".pr-items button:not(:disabled)").forEach((item) => {
+        item.addEventListener("click", () => {
+          const on = item.getAttribute("aria-pressed") === "true";
+          host.querySelectorAll(".pr-items button[aria-pressed]").forEach((other) => other.removeAttribute("aria-pressed"));
+          if (!on) item.setAttribute("aria-pressed", "true");
+        });
+      });
+      host.querySelectorAll("[data-level]").forEach((level) => {
+        level.addEventListener("click", () => {
+          host.querySelectorAll("[data-level]").forEach((item) => item.setAttribute("aria-current", String(item === level)));
+          host.querySelector("[data-cut-code]").textContent = level.dataset.level;
+          host.querySelector("[data-cut-name]").textContent = level.dataset.name;
+          host.querySelector("[data-cut-meta]").textContent = `Floor plan · ${level.dataset.elev}`;
+        });
+      });
+    });
+    document.querySelector(".chooser").addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      document.body.dataset.view = button.dataset.view;
+      document.querySelectorAll(".chooser button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    });
+  </script>
+</body>
+</html>

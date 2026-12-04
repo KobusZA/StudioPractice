@@ -65,6 +65,15 @@ create unique index if not exists app_user_email_live
 -- and sign-in does the same for an account created after that boot.
 alter table app_user add column if not exists platform_admin boolean not null default false;
 
+-- The drawing app's rail favourites: which shortcuts this person has chosen to
+-- keep one click away, in the order they chose them. Opaque to the server on
+-- purpose - a plain array of ids the client already knows how to interpret,
+-- the same way a drawing's own document is opaque jsonb (SCHEMA.md). Stored on
+-- the person, not the firm or the job, so it is the same rail wherever they
+-- sign in. Null until they pick their first one; the client supplies its own
+-- default in that case rather than this column seeding one.
+alter table app_user add column if not exists rail_favourites jsonb;
+
 -- One person, several companies. Each row is their role in one firm. Nothing
 -- in src/ reads an org from a column on the user; the company a request is
 -- working in is the session's choice among these rows.

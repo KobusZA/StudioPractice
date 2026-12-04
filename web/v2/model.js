@@ -1492,6 +1492,7 @@ export function normalizeDoc(raw) {
         name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : "Callout",
         rect: { minX, minY, maxX, maxY },
         scale: Number.isFinite(scale) && scale > 0 ? scale : null,
+        level: typeof c.level === "string" && c.level.trim() ? c.level.trim() : null,
       };
     })
     .filter(Boolean);
