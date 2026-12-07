@@ -11,6 +11,7 @@ import {
   frameCamera,
   orbitReferenceCameras,
   plateCallouts,
+  paintLevelLines,
   groundFacesFromBounds,
   massingLayer,
   clipServiceSegment,
@@ -290,7 +291,7 @@ test("a zero-length look is refused rather than invented", () => {
 test("faceStyle colours a planned wall copper and an existing one grey", () => {
   const planned = faceStyle({ kind: "wall", status: "planned" });
   const existing = faceStyle({ kind: "wall", status: "existing" });
-  assert.equal(planned.stroke, "#E82829");
+  assert.equal(planned.stroke, "#941519");
   assert.equal(existing.stroke, "#5c5348");
 });
 
@@ -684,4 +685,40 @@ test("a plate step is named on the higher roof, and a storey is not", () => {
     { id: "storey", eaveZ: 5.6 },
   ]), []);
   assert.deepEqual(plateCallouts([{ id: "only", eaveZ: 2.8 }]), []);
+});
+
+test("a level above the framed cut still gets a head on the right", () => {
+  const texts = [];
+  const ctx = {
+    save() {},
+    restore() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    fill() {},
+    arc() {},
+    closePath() {},
+    setLineDash() {},
+    fillText(text) { texts.push(text); },
+    measureText(text) { return { width: String(text).length * 6 }; },
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    strokeStyle: "",
+    fillStyle: "",
+    lineWidth: 1,
+  };
+  // originV 1.5 and scale 40 put 0 mm near the middle of a 400px picture
+  // and +9 000 mm above the top edge.
+  const frame = { cy: 200, originV: 1.5, scale: 40 };
+  const lines = [
+    { id: "L0", elevation: 0, name: "L0", height: "0", kind: "storey" },
+    { id: "L2", elevation: 9, name: "L2", height: "+9 000", kind: "storey" },
+  ];
+  const heads = paintLevelLines(ctx, lines, frame, 500, 400);
+  assert.deepEqual(heads.map((h) => h.id), ["L0", "L2"]);
+  assert.ok(texts.includes("L2"));
+  const l2 = heads.find((h) => h.id === "L2");
+  assert.ok(l2.y0 >= 0 && l2.y1 <= 400);
 });

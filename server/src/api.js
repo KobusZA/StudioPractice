@@ -428,7 +428,7 @@ async function handleCreateProject({ req, res, pool }) {
 async function handleOpenProject({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const project = await store.getProject(params.id);
-  if (!project) throw new HttpError(404, "No such job");
+  if (!project) throw new HttpError(404, "No such project");
   // `drawing: null` rather than a 404. Most of the disciplines this practice
   // works in never produce one, and a register job that 404s on open is a job
   // the rest of the application cannot reach at all. The planner reads this
@@ -451,7 +451,7 @@ async function handleAttachDrawing({ req, res, pool, params }) {
       drawingId: typeof doc.id === "string" && doc.id ? doc.id : undefined,
     })
   ));
-  if (!drawing) throw new HttpError(404, "No such job");
+  if (!drawing) throw new HttpError(404, "No such project");
   sendJson(res, 201, { drawing }, { ETag: revisionTag(drawing.revision) });
 }
 
@@ -462,7 +462,7 @@ async function handleRenameProject({ req, res, pool, params }) {
   const renamed = await withTransaction(pool, (client) => (
     openStore(client, session).renameProject(params.id, body.name)
   ));
-  if (!renamed) throw new HttpError(404, "No such job");
+  if (!renamed) throw new HttpError(404, "No such project");
   // The drawing's revision moved, because doc.name lives in the document. The
   // client adopts the one returned here or its next autosave collides with its
   // own rename.
@@ -474,7 +474,7 @@ async function handleDuplicateProject({ req, res, pool, params }) {
   const copy = await withTransaction(pool, (client) => (
     openStore(client, session).duplicateProject(params.id)
   ));
-  if (!copy) throw new HttpError(404, "No such job");
+  if (!copy) throw new HttpError(404, "No such project");
   sendJson(res, 201, { project: copy });
 }
 
@@ -488,7 +488,7 @@ async function handleDeleteProject({ req, res, pool, params }) {
   const deleted = await withTransaction(pool, (client) => (
     openStore(client, session).deleteProject(params.id)
   ));
-  if (!deleted) throw new HttpError(404, "No such job");
+  if (!deleted) throw new HttpError(404, "No such project");
   sendJson(res, 200, { deleted: deleted.id, restore: `/api/projects/${deleted.id}/restore` });
 }
 
@@ -497,7 +497,7 @@ async function handleRestoreProject({ req, res, pool, params }) {
   const restored = await withTransaction(pool, (client) => (
     openStore(client, session).restoreProject(params.id)
   ));
-  if (!restored) throw new HttpError(404, "No such deleted job");
+  if (!restored) throw new HttpError(404, "No such deleted project");
   sendJson(res, 200, { project: restored });
 }
 
@@ -520,7 +520,7 @@ async function handlePutUnderlay({ req, res, pool, params }) {
       bytes,
     })
   ));
-  if (!asset) throw new HttpError(404, "No such job");
+  if (!asset) throw new HttpError(404, "No such project");
   sendJson(res, 201, { asset });
 }
 
@@ -610,7 +610,7 @@ async function handleListRegister({ req, res, pool, url }) {
 async function handleGetRegisterProject({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const project = await store.getRegisterProject(params.id);
-  if (!project) throw new HttpError(404, "No such job");
+  if (!project) throw new HttpError(404, "No such project");
   sendJson(res, 200, { project });
 }
 
@@ -629,21 +629,21 @@ async function handleUpdateRegisterProject({ req, res, pool, params }) {
   const project = await withTransaction(pool, (client) => (
     openStore(client, session).updateRegisterProject(params.id, body)
   ));
-  if (!project) throw new HttpError(404, "No such job");
+  if (!project) throw new HttpError(404, "No such project");
   sendJson(res, 200, { project });
 }
 
 async function handleFinancials({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const financials = await store.projectFinancials(params.id);
-  if (!financials) throw new HttpError(404, "No such job");
+  if (!financials) throw new HttpError(404, "No such project");
   sendJson(res, 200, { financials });
 }
 
 async function handleGetFeeSchedule({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const project = await store.getProject(params.id);
-  if (!project) throw new HttpError(404, "No such job");
+  if (!project) throw new HttpError(404, "No such project");
   sendJson(res, 200, { feeSchedule: await store.listFeeSchedule(params.id) });
 }
 
@@ -667,7 +667,7 @@ async function handleSetFeeSchedule({ req, res, pool, params }) {
   const feeSchedule = await withTransaction(pool, (client) => (
     openStore(client, session).setFeeSchedule(params.id, body.lines)
   ));
-  if (!feeSchedule) throw new HttpError(404, "No such job");
+  if (!feeSchedule) throw new HttpError(404, "No such project");
   sendJson(res, 200, { feeSchedule });
 }
 
@@ -685,7 +685,7 @@ async function handleDrawingPreviews({ req, res, pool }) {
 async function handleListProjectPhases({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const phases = await store.listProjectPhases(params.id);
-  if (!phases) throw new HttpError(404, "No such job");
+  if (!phases) throw new HttpError(404, "No such project");
   sendJson(res, 200, phases);
 }
 
@@ -701,14 +701,14 @@ async function handleSetProjectPhase({ req, res, pool, params }) {
   const phases = await withTransaction(pool, (client) => (
     openStore(client, session).setProjectPhase(params.id, body)
   ));
-  if (!phases) throw new HttpError(404, "No such job");
+  if (!phases) throw new HttpError(404, "No such project");
   sendJson(res, 201, phases);
 }
 
 async function handleListProjectTasks({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const project = await store.getProject(params.id);
-  if (!project) throw new HttpError(404, "No such job");
+  if (!project) throw new HttpError(404, "No such project");
   sendJson(res, 200, { tasks: await store.listProjectTasks(params.id) });
 }
 
@@ -718,7 +718,7 @@ async function handleAddProjectTask({ req, res, pool, params }) {
   const tasks = await withTransaction(pool, (client) => (
     openStore(client, session).addProjectTask(params.id, body)
   ));
-  if (!tasks) throw new HttpError(404, "No such job");
+  if (!tasks) throw new HttpError(404, "No such project");
   sendJson(res, 201, { tasks });
 }
 
@@ -883,7 +883,7 @@ async function handleCreateTimeEntry({ req, res, pool }) {
     if (!entry) return null;
     return { entry, financials: await store.projectFinancials(entry.projectId) };
   });
-  if (!result) throw new HttpError(404, "No such job");
+  if (!result) throw new HttpError(404, "No such project");
   sendJson(res, 201, result);
 }
 
@@ -901,7 +901,7 @@ async function handleDeleteTimeEntry({ req, res, pool, params }) {
 async function handleListCertificates({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const project = await store.getProject(params.id);
-  if (!project) throw new HttpError(404, "No such job");
+  if (!project) throw new HttpError(404, "No such project");
   sendJson(res, 200, { certificates: await store.listCertificates(params.id) });
 }
 
@@ -914,7 +914,7 @@ async function handleCreateCertificate({ req, res, pool, params }) {
       periodEnd: blankToNull(body.periodEnd),
     })
   ));
-  if (!certificate) throw new HttpError(404, "No such job");
+  if (!certificate) throw new HttpError(404, "No such project");
   sendJson(res, 201, { certificate });
 }
 
@@ -988,7 +988,7 @@ async function handleIssueCertificate({ req, res, pool, params }) {
 async function handleListVisualizations({ req, res, pool, params }) {
   const store = await requireStore(pool, req);
   const visualizations = await store.listVisualizations(params.id);
-  if (!visualizations) throw new HttpError(404, "No such job");
+  if (!visualizations) throw new HttpError(404, "No such project");
   sendJson(res, 200, { visualizations });
 }
 
@@ -1007,7 +1007,7 @@ async function handlePutVisualization({ req, res, pool, params }) {
   const kept = await withTransaction(pool, (client) => (
     openStore(client, session).putVisualization(params.id, { bytes, note })
   ));
-  if (!kept) throw new HttpError(404, "No such job");
+  if (!kept) throw new HttpError(404, "No such project");
   sendJson(res, kept.alreadyKept ? 200 : 201, kept);
 }
 

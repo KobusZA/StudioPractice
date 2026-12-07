@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Active cut panel — redesign mock</title>
+  <title>Active cut panel — level rail mock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
@@ -35,7 +35,7 @@
     }
     .lede {
       color: var(--ink-soft);
-      max-width: 70ch;
+      max-width: 72ch;
       margin: 0 0 20px;
       line-height: 1.45;
     }
@@ -45,12 +45,12 @@
       padding: 0 5px;
       background: #fff;
     }
-    .storeys {
+    .presets {
       display: inline-flex;
       margin: 0 0 22px;
       border: 1px solid var(--line);
     }
-    .storeys button {
+    .presets button {
       font: inherit;
       font-size: 0.82rem;
       padding: 6px 12px;
@@ -59,8 +59,8 @@
       color: var(--ink-soft);
       cursor: pointer;
     }
-    .storeys button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
-    .storeys button:focus-visible { outline: 1px solid var(--copper); outline-offset: -2px; }
+    .presets button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+    .presets button:focus-visible { outline: 1px solid var(--copper); outline-offset: -2px; }
 
     .stage {
       display: grid;
@@ -140,32 +140,38 @@
     }
 
     .frame { position: relative; width: 316px; }
-    .house {
+    .rail-svg {
       display: block;
       touch-action: none;
       user-select: none;
     }
-    .house:focus { outline: none; }
-    .house:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+    .rail-svg:focus { outline: none; }
+    .rail-svg:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 
     .earth { fill: url(#earth); }
     .grade { stroke: var(--ink); stroke-width: 0.9; fill: none; }
-    .poche { fill: #2c2824; stroke: var(--ink); stroke-width: 0.55; }
-    .void { fill: var(--panel); stroke: var(--ink); stroke-width: 0.55; }
-    .ceiling { fill: #cfc6b8; stroke: var(--ink); stroke-width: 0.4; }
-    .screed { fill: #e6dccb; stroke: var(--ink); stroke-width: 0.45; }
-    .gf-slab.focus .poche,
-    .gf-slab.focus .screed { stroke: var(--copper); stroke-width: 1.4; }
-    .stroke { fill: none; stroke: var(--ink); stroke-width: 0.9; }
-    /* Grey on purpose: the break says "drawing continues", it is not a wall. */
-    .break { fill: none; stroke: #a99c89; stroke-width: 0.7; }
+    .void { fill: var(--panel); }
+    .poche { fill: #2c2824; }
+    .part.active .poche { fill: var(--copper); }
+    .part.focus .poche { stroke: var(--copper); stroke-width: 1.4; }
     /* What the plan has dropped. Labels and the cut line sit outside these groups. */
     .part.dim { opacity: 0.22; }
+    /* The roof is a cap for orientation only: no tick, no label, not a plan you can cut to. */
+    .roof-cap { fill: #3a342c; }
+    .lane-letter {
+      font: 600 9px "Source Sans 3", sans-serif;
+      fill: var(--ink-soft);
+      text-anchor: middle;
+      letter-spacing: 0.08em;
+    }
+
     .rail { stroke: #a99c89; stroke-width: 1; }
     .tick { stroke: #6f6355; stroke-width: 1; }
     .leader { stroke: #a99c89; stroke-width: 0.8; fill: none; }
     .leader.active, .tick.active { stroke: var(--copper); }
-    .cut { stroke: var(--copper); stroke-width: 1.2; stroke-dasharray: 3.2 2.4; fill: none; }
+    .cut { stroke: var(--copper); stroke-width: 1.3; stroke-dasharray: 3.2 2.4; fill: none; }
+    /* Dotted run from the active wing to the rail: it does not cut the wings it crosses. */
+    .cut-lead { stroke: var(--copper); stroke-width: 0.8; stroke-dasharray: 0.8 2.6; stroke-linecap: round; opacity: 0.7; }
     .cut-cap { fill: var(--copper); }
     .thumb { fill: var(--copper); }
     .grip { stroke: var(--panel); stroke-width: 1; }
@@ -173,28 +179,43 @@
     .draw-hit { fill: transparent; cursor: pointer; }
     .ghost { opacity: 0; pointer-events: none; }
     .ghost.on { opacity: 1; }
-    .ghost line { stroke: var(--copper); stroke-width: 1.1; stroke-dasharray: 3.2 2.4; opacity: 0.45; }
-    @media (prefers-reduced-motion: no-preference) {
-      .cut-group { transition: transform 120ms ease-out; }
-    }
+    .ghost .cut, .ghost .cut-lead { opacity: 0.4; }
+
+    /* Overview strip: the whole building, shown only when the rail is zoomed. */
+    .ov-rail { stroke: #a99c89; stroke-width: 1; }
+    .ov-tick { stroke: #8d8070; stroke-width: 0.8; }
+    .ov-tick.ground { stroke: var(--ink); stroke-width: 1.2; }
+    .ov-tick.active { stroke: var(--copper); stroke-width: 2; }
+    .ov-win { fill: var(--copper-wash); stroke: var(--copper); stroke-width: 0.8; }
+    .ov-hit { fill: transparent; cursor: pointer; }
 
     .rail-labels { list-style: none; margin: 0; padding: 0; }
     .rail-labels li { position: absolute; left: 124px; width: 192px; height: 20px; }
     .rail-labels button {
       display: grid;
-      grid-template-columns: 18px minmax(0, 1fr) auto;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
       gap: 4px;
       align-items: center;
       width: 100%;
       height: 100%;
       border: 0;
       background: transparent;
-      padding: 0 4px 0 4px;
+      padding: 0 4px;
       font: inherit;
       font-size: 0.78rem;
       color: var(--ink);
       text-align: left;
       cursor: pointer;
+    }
+    .rail-labels.multi button { grid-template-columns: 11px 20px minmax(0, 1fr) auto; }
+    .rail-labels .lane {
+      font-size: 0.64rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      text-align: center;
+      border: 1px solid var(--line);
+      line-height: 1;
+      padding: 1px 0;
     }
     .rail-labels .code { color: var(--ink-soft); font-size: 0.7rem; font-variant-numeric: tabular-nums; }
     .rail-labels .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -206,13 +227,32 @@
     .rail-labels button[aria-current="true"] .name,
     .rail-labels button[aria-current="true"] .elev,
     .rail-labels button[aria-current="true"] .code { color: var(--copper); }
-
-    .hint {
+    .rail-labels button[aria-current="true"] .lane { color: var(--copper); border-color: var(--copper); }
+    .rail-labels button.more {
+      display: block;
       font-size: 0.74rem;
       color: var(--ink-soft);
-      margin: 6px 0 0;
-      line-height: 1.4;
+      font-weight: 400;
     }
+    .rail-labels button.more:hover { color: var(--ink); }
+
+    .legend {
+      margin: 6px 0 0;
+      font-size: 0.74rem;
+      color: var(--ink-soft);
+      line-height: 1.5;
+    }
+    .legend b {
+      display: inline-block;
+      min-width: 11px;
+      text-align: center;
+      font-size: 0.64rem;
+      border: 1px solid var(--line);
+      line-height: 1;
+      padding: 1px 0;
+      margin-right: 3px;
+    }
+    .legend span { margin-right: 10px; white-space: nowrap; }
 
     .slab-block {
       margin-top: 12px;
@@ -261,16 +301,20 @@
   </style>
 </head>
 <body>
-  <h1>Active cut panel — redesign mock</h1>
+  <h1>Active cut panel — level rail mock</h1>
   <p class="lede">
-    The separate level list is gone. Each level is labelled on the rail beside the section,
-    so the drawing, the rail and the list are one control. Hover to preview, click a label or
-    the drawing to select, or drag the copper handle. With the section focused,
-    <kbd>↑</kbd> <kbd>↓</kbd> step one level and <kbd>PgUp</kbd> <kbd>PgDn</kbd> skip a storey.
+    The section comes back as a schematic, not a drawing of the house. Each wing is a column
+    drawn to true height, and the rail beside it shows where the active cut sits. The rail stops
+    only at floors and the foundation — no ceilings, no roof or eaves. The roof still caps each
+    wing so the drawing doesn't look unfinished, but it isn't a place you can cut to. Hover to
+    preview, click a label or a floor to select, or drag the copper handle. With the section
+    focused, <kbd>↑</kbd> <kbd>↓</kbd> move a level within the wing, <kbd>←</kbd> <kbd>→</kbd>
+    switch wing, and <kbd>PgUp</kbd> <kbd>PgDn</kbd> jump five levels.
   </p>
-  <div class="storeys" role="group" aria-label="Mock building">
-    <button type="button" data-storeys="1" aria-pressed="true">1 storey</button>
-    <button type="button" data-storeys="3" aria-pressed="false">3 storeys</button>
+  <div class="presets" role="group" aria-label="Mock building">
+    <button type="button" data-preset="single" aria-pressed="true">Single storey</button>
+    <button type="button" data-preset="split" aria-pressed="false">Split level, 3 wings</button>
+    <button type="button" data-preset="tower" aria-pressed="false">Tower, 43 levels</button>
   </div>
 
   <div class="stage">
@@ -290,10 +334,11 @@
         <span>mm from ground floor FFL</span>
       </div>
       <div class="frame" id="frame">
-        <svg class="house" id="house" role="slider" aria-label="Building cut"
+        <svg class="rail-svg" id="rail" role="slider" aria-label="Building cut"
              aria-orientation="vertical" aria-valuemin="0" tabindex="0"></svg>
         <ol class="rail-labels" id="labels"></ol>
       </div>
+      <p class="legend" id="legend" hidden></p>
 
       <div class="slab-block">
         <p class="eyebrow">Ground floor slab</p>
@@ -310,88 +355,106 @@
     </aside>
 
     <section class="notes">
-      <h2>What changed from the current panel</h2>
+      <h2>What changed</h2>
       <ul>
-        <li><strong>The ruler is labelled.</strong> Every tick carries the level name and height.
-          When levels sit close together (eaves and ceiling are 218 mm apart), the labels spread
-          out and a leader line points back to the tick.</li>
-        <li><strong>One control, not two.</strong> Hovering a label previews the cut in the drawing,
-          and hovering the drawing highlights the matching label. The duplicate list below the drawing is gone.</li>
-        <li><strong>The handle looks draggable.</strong> It's a filled copper grip with a resize cursor,
-          and it snaps to levels.</li>
-        <li><strong>The view type is plain text</strong> ("Ceiling plan"), not a chip that looks like a button.</li>
-        <li><strong>The isolate toggle states its scope</strong>: it acts on the plan, and the note says what "off" does.
-          While it is on, the section fades whatever that cut leaves off the plan. The labels and the cut line stay at full strength.</li>
-        <li><strong>Floor build-up has an owner.</strong> It sits under "Ground floor slab". Focusing it
-          outlines the slab in the section, and the screed layer appears as you type. When it's empty, the note
-          explains the consequence instead of showing "not stated" as if it were a value.</li>
-        <li><strong>Names and numbers are consistent.</strong> Names are spelled out ("Ground floor", not "GFL"), the
-          level code is a muted prefix, the unit is stated once in the column header, and negative heights use a true minus sign.</li>
-        <li><strong>The break line is grey</strong>, so it reads as "the drawing continues" rather than as construction.</li>
+        <li><strong>No ceilings, no roof or eaves.</strong> The rail stops only at floors and the
+          foundation. The top of a level — ceiling height, eaves, parapet — is a dimension, not a
+          destination; nobody asks to be taken to the eaves. The roof is still drawn as a cap on
+          each wing for orientation, but it has no tick, no label, and isn't a plan you can select.</li>
+        <li><strong>A schematic, not a house.</strong> Each wing is drawn as a column of slabs at true height,
+          with earth behind it. You still see where you are in the building, but nothing pretends to show the real section.</li>
+        <li><strong>Split levels stay honest.</strong> Every wing gets its own column on one shared height scale.
+          A floor at +1 500 in the bedroom wing sits visibly higher than the ground floor at 0 next door,
+          and levels at the same height line up. The cut line spans only the active wing. A dotted line runs
+          to the rail, so the wings it crosses don't look cut.</li>
+        <li><strong>Many levels.</strong> Up to 14 stops, the rail shows everything. Above that, it zooms to the nine
+          levels around the active cut, and a thin overview strip on the left shows the whole building with a
+          "you are here" window. Click the strip to jump, or use the "more above / below" buttons.</li>
+        <li><strong>Labels stay readable.</strong> When levels sit close together, the labels spread out and a leader line
+          points back to the true height on the rail. Lane letters (A, B, C) tie each label to its wing.</li>
+        <li><strong>Floor build-up still has an owner.</strong> Focusing it outlines every floor at 0 in the section.</li>
       </ul>
     </section>
   </div>
 
   <script>
+    function towerPreset() {
+      const stations = [
+        { zone: "A", code: "00", name: "Foundation", kind: "foundation", elevation: -7.4 },
+        { zone: "A", code: "B2", name: "Basement 2", kind: "floor", elevation: -6.4 },
+        { zone: "A", code: "B1", name: "Basement 1", kind: "floor", elevation: -3.2 },
+        { zone: "A", code: "01", name: "Ground floor", kind: "floor", elevation: 0 },
+      ];
+      let z = 4.5;
+      for (let n = 1; n <= 38; n++) {
+        stations.push({ zone: "A", code: String(n + 1).padStart(2, "0"), name: `Level ${n}`, kind: "floor", elevation: z });
+        z += 3.15;
+      }
+      stations.push({ zone: "A", code: "", name: "Roof · parapet", kind: "roof", elevation: z });
+      return { zones: [{ id: "A", name: "Tower" }], stations };
+    }
+
     const PRESETS = {
-      1: [
-        { code: "00", name: "Foundation", elevation: -0.6, kind: "foundation" },
-        { code: "01", name: "Ground floor", elevation: 0, floorToFloor: 3.12, floorToCeiling: 2.902 },
-      ],
-      3: [
-        { code: "00", name: "Foundation", elevation: -0.6, kind: "foundation" },
-        { code: "01", name: "Ground floor", elevation: 0, floorToFloor: 3.2, floorToCeiling: 2.902 },
-        { code: "02", name: "First floor", elevation: 3.2, floorToFloor: 3.0, floorToCeiling: 2.7 },
-        { code: "03", name: "Second floor", elevation: 6.2, floorToFloor: 2.8, floorToCeiling: 2.55 },
-      ],
+      single: {
+        zones: [{ id: "A", name: "House" }],
+        stations: [
+          { zone: "A", code: "00", name: "Foundation", kind: "foundation", elevation: -0.6 },
+          { zone: "A", code: "01", name: "Ground floor", kind: "floor", elevation: 0 },
+          { zone: "A", code: "", name: "Roof · eaves", kind: "roof", elevation: 3.12 },
+        ],
+      },
+      split: {
+        zones: [
+          { id: "A", name: "Living wing" },
+          { id: "B", name: "Bedroom wing" },
+          { id: "C", name: "Garage" },
+        ],
+        stations: [
+          { zone: "A", code: "00", name: "Foundation", kind: "foundation", elevation: -0.6 },
+          { zone: "A", code: "01", name: "Ground floor", kind: "floor", elevation: 0 },
+          { zone: "A", code: "02", name: "First floor", kind: "floor", elevation: 3.0 },
+          { zone: "A", code: "", name: "Roof · eaves", kind: "roof", elevation: 6.0 },
+          { zone: "B", code: "00", name: "Foundation", kind: "foundation", elevation: -2.0 },
+          { zone: "B", code: "01", name: "Lower floor", kind: "floor", elevation: -1.4 },
+          { zone: "B", code: "02", name: "Upper floor", kind: "floor", elevation: 1.5 },
+          { zone: "B", code: "", name: "Roof · eaves", kind: "roof", elevation: 4.4 },
+          { zone: "C", code: "00", name: "Foundation", kind: "foundation", elevation: -0.9 },
+          { zone: "C", code: "01", name: "Garage floor", kind: "floor", elevation: -0.3 },
+          { zone: "C", code: "", name: "Roof · eaves", kind: "roof", elevation: 2.7 },
+        ],
+      },
+      tower: towerPreset(),
     };
 
     const NS = "http://www.w3.org/2000/svg";
     const W = 316;
-    const BASE_H = 330;
-    const PAD = 14;
+    const BASE_H = 300;
     const GAP = 21;
-    const X0 = 16;
-    const WALL = 7;
-    const X1 = X0 + WALL;
+    const WALL = 4;
     const BREAK_X = 100;
     const RAIL_X = 112;
     const LABEL_X = 124;
     const GRAB = 12;
-    const SLAB = 0.2;
-    const CEIL = 0.09;
-    const ROOF_RISE = 1.05;
+    const FULL_MAX = 14;
+    const WIN = 9;
+    const LANE_GAP = 6;
+    const OV_X = 10;
 
-    const svg = document.getElementById("house");
+    const svg = document.getElementById("rail");
     const labelList = document.getElementById("labels");
     const frame = document.getElementById("frame");
     const buildUpInput = document.getElementById("build-up");
 
-    let levels = [];
+    let zones = [];
     let stations = [];
+    let lanes = [];
     let index = 0;
     let buildUpMm = null;
     let buildUpFocused = false;
+    let view = null;
     let zToY = () => 0;
     let yToZ = () => 0;
-    let cutGroup = null;
-    let ghostGroup = null;
-    let slabGroup = null;
-
-    function buildStations(src) {
-      const out = [];
-      for (const level of src) {
-        if (level.kind === "foundation") {
-          out.push({ id: `${level.code}::floor`, code: level.code, kind: "foundation", elevation: level.elevation, label: level.name });
-          continue;
-        }
-        out.push({ id: `${level.code}::floor`, code: level.code, kind: "floor", elevation: level.elevation, label: `${level.name} · floor` });
-        out.push({ id: `${level.code}::ceiling`, code: level.code, kind: "ceiling", elevation: level.elevation + level.floorToCeiling, label: `${level.name} · ceiling` });
-      }
-      const top = src[src.length - 1];
-      out.push({ id: "roof", code: "", kind: "roof", elevation: top.elevation + top.floorToFloor, label: "Roof · eaves" });
-      return out;
-    }
+    let ovYToZ = () => 0;
 
     function fmtMm(metres, signed) {
       const mm = Math.round(metres * 1000);
@@ -402,36 +465,39 @@
     }
 
     function kindPhrase(kind) {
-      if (kind === "ceiling") return "Ceiling plan";
-      if (kind === "roof") return "Roof plan";
       if (kind === "foundation") return "Foundation plan";
       return "Floor plan";
     }
 
-    function nearestIndex(z) {
-      let best = 0;
-      let dist = Infinity;
-      stations.forEach((s, i) => {
-        const d = Math.abs(s.elevation - z);
-        if (d < dist) { dist = d; best = i; }
-      });
-      return best;
+    const multiZone = () => zones.length > 1;
+    const laneStations = (k) => stations.filter((s) => s.lane === k);
+
+    function nearest(list, z) {
+      let best = list[0];
+      for (const s of list) if (Math.abs(s.elevation - z) < Math.abs(best.elevation - z)) best = s;
+      return best.i;
+    }
+
+    function visibleStations() {
+      return stations.slice(view.lo, view.hi + 1);
+    }
+
+    function laneAt(x) {
+      return lanes.findIndex((L) => x >= L.x - LANE_GAP / 2 && x <= L.x + L.w + LANE_GAP / 2);
     }
 
     /** Label rows keep GAP apart; the tick stays at true height and a leader joins them. */
-    function labelPositions(H) {
-      const ideal = stations.map((s) => zToY(s.elevation));
-      const order = stations.map((_, i) => i).sort((a, b) => ideal[a] - ideal[b]);
-      const ys = new Array(stations.length);
-      const top = 10;
-      const bottom = H - 10;
-      order.forEach((i, k) => {
-        ys[i] = k === 0 ? Math.max(top, ideal[i]) : Math.max(ideal[i], ys[order[k - 1]] + GAP);
+    function labelPositions(list, top, bottom) {
+      const ideal = list.map((s) => zToY(s.elevation));
+      const order = list.map((_, k) => k).sort((a, b) => ideal[a] - ideal[b]);
+      const ys = new Array(list.length);
+      order.forEach((k, n) => {
+        ys[k] = n === 0 ? Math.max(top, ideal[k]) : Math.max(ideal[k], ys[order[n - 1]] + GAP);
       });
-      for (let k = order.length - 1; k >= 0; k--) {
-        const i = order[k];
-        const limit = k === order.length - 1 ? bottom : ys[order[k + 1]] - GAP;
-        ys[i] = Math.min(ys[i], limit);
+      for (let n = order.length - 1; n >= 0; n--) {
+        const k = order[n];
+        const limit = n === order.length - 1 ? bottom : ys[order[n + 1]] - GAP;
+        ys[k] = Math.min(ys[k], limit);
       }
       return ys;
     }
@@ -442,197 +508,222 @@
       return node;
     }
 
-    function breakLine(x, y0, y1) {
-      const mid = (y0 + y1) / 2;
-      return `<path class="break" d="M ${x} ${y0} L ${x} ${mid - 9} L ${x + 4} ${mid - 5}
-        L ${x - 4} ${mid + 5} L ${x} ${mid + 9} L ${x} ${y1}" />`;
+    function stationShape(s, L) {
+      const y = zToY(s.elevation);
+      if (s.kind === "foundation") {
+        return `<rect class="poche" x="${L.x - 3}" y="${y}" width="${L.w + 6}" height="6" />`;
+      }
+      return `<rect class="poche" x="${L.x}" y="${y}" width="${L.w}" height="4" />`;
+    }
+
+    /** The roof: a cap for orientation, drawn from each wing's stored height, never a stop. */
+    function roofCap(zone, L) {
+      const y = zToY(zone.roofZ);
+      const x0 = L.x - 3;
+      const x1 = L.x + L.w + 3;
+      return `<path class="roof-cap" d="M ${x0} ${y} L ${x1} ${y - 7} L ${x1} ${y - 3.5} L ${x0} ${y + 3.5} Z" />`;
     }
 
     function draw() {
-      const H = Math.max(BASE_H, stations.length * GAP + 2 * PAD);
-      const top = levels[levels.length - 1];
-      const eavesZ = top.elevation + top.floorToFloor;
-      const roofEndZ = eavesZ + ROOF_RISE;
-      const zMin = levels[0].elevation - 0.55;
-      const zMax = roofEndZ + 0.3;
-      zToY = (z) => PAD + (1 - (z - zMin) / (zMax - zMin)) * (H - 2 * PAD);
-      yToZ = (y) => zMin + (1 - (y - PAD) / (H - 2 * PAD)) * (zMax - zMin);
+      const n = stations.length;
+      const windowed = n > FULL_MAX;
+      let lo = 0;
+      let hi = n - 1;
+      if (windowed) {
+        lo = Math.min(Math.max(0, index - Math.floor(WIN / 2)), n - WIN);
+        hi = lo + WIN - 1;
+      }
+      const pad = windowed ? 30 : 16;
+      const footer = multiZone() ? 16 : 0;
+      const H = Math.max(BASE_H, (hi - lo + 1) * GAP + 2 * pad + footer);
+      const yTop = pad;
+      const yBot = H - pad - footer;
+      const zLo = stations[lo].elevation;
+      // The roof has no stop, but still needs to fit in frame when the whole building is shown.
+      const roofTop = windowed ? stations[hi].elevation : Math.max(...zones.map((z) => z.roofZ));
+      const zHi = Math.max(stations[hi].elevation, roofTop);
+      const margin = Math.max(0.3, (zHi - zLo) * 0.05);
+      const zMin = zLo - margin;
+      const zMax = zHi + margin;
+      zToY = (z) => yTop + (1 - (z - zMin) / (zMax - zMin)) * (yBot - yTop);
+      yToZ = (y) => zMin + (1 - (y - yTop) / (yBot - yTop)) * (zMax - zMin);
+      view = { lo, hi, windowed, H, footer, pad };
 
-      const bu = (buildUpMm ?? 0) / 1000;
+      const laneX0 = windowed ? 30 : 10;
+      const laneW = (BREAK_X - laneX0 - LANE_GAP * (zones.length - 1)) / zones.length;
+      lanes = zones.map((_, k) => ({ x: laneX0 + k * (laneW + LANE_GAP), w: laneW }));
+
+      const active = stations[index];
+      const isolate = document.getElementById("isolate").checked;
+      const dim = (shown) => (isolate && !shown ? " dim" : "");
+
       const groundY = zToY(0);
-      const foundY = zToY(levels[0].elevation);
-      const footY = zToY(levels[0].elevation - 0.2);
-      const eavesY = zToY(eavesZ);
-      const roofEndY = zToY(roofEndZ);
-      const occupied = levels.filter((l) => l.kind !== "foundation");
-
-      const walls = occupied.map((l, i) => {
-        const topZ = i + 1 < occupied.length ? occupied[i + 1].elevation : eavesZ;
-        const y = zToY(topZ);
-        const sill = zToY(l.elevation + 0.95);
-        const head = zToY(l.elevation + 2.2);
-        const opening = sill - head > 1
-          ? `<rect class="void" x="${X0 - 0.3}" y="${head}" width="${WALL + 0.6}" height="${sill - head}" />`
-          : "";
-        return `<g class="part" data-storey="${l.code}" data-role="wall">
-          <rect class="poche" x="${X0}" y="${y}" width="${WALL}" height="${zToY(l.elevation) - y}" />
-          ${opening}
-        </g>`;
-      }).join("");
-
-      const upperSlabs = occupied.slice(1).map((l) => {
-        const y = zToY(l.elevation);
-        return `<g class="part" data-storey="${l.code}" data-role="floor">
-          <rect class="poche" x="${X1}" y="${y}" width="${BREAK_X - X1}" height="${Math.max(1.8, zToY(l.elevation - SLAB) - y)}" />
-        </g>`;
-      }).join("");
-
-      const ceilings = occupied.map((l) => {
-        const y = zToY(l.elevation + l.floorToCeiling);
-        return `<g class="part" data-storey="${l.code}" data-role="ceiling">
-          <rect class="ceiling" x="${X1}" y="${y}" width="${BREAK_X - X1}" height="${Math.max(1, zToY(l.elevation + l.floorToCeiling - CEIL) - y)}" />
-        </g>`;
-      }).join("");
-
-      const slabTopY = zToY(-bu);
-      const screed = bu > 0
-        ? `<rect class="screed" x="${X1}" y="${groundY}" width="${BREAK_X - X1}" height="${Math.max(1.5, slabTopY - groundY)}" />`
+      const drawBottom = H - footer;
+      const earth = groundY < drawBottom
+        ? `<g class="part${dim(active.kind === "foundation")}">
+            <rect class="earth" x="2" y="${Math.max(0, groundY)}" width="${BREAK_X + 2}" height="${drawBottom - Math.max(0, groundY)}" />
+            ${groundY > 0 ? `<line class="grade" x1="2" y1="${groundY}" x2="${BREAK_X + 4}" y2="${groundY}" />` : ""}
+          </g>`
         : "";
-      const gfCode = occupied[0].code;
-      const gfSlab = `<g id="gf-slab" class="part gf-slab" data-storey="${gfCode}" data-role="floor">${screed}
-        <rect class="poche" x="${X1}" y="${slabTopY}" width="${BREAK_X - X1}" height="${Math.max(1.8, zToY(-bu - SLAB) - slabTopY)}" /></g>`;
 
-      const ys = labelPositions(H);
-      const ticks = stations.map((s, i) => {
-        const y = zToY(s.elevation);
-        return `<line class="tick" data-i="${i}" x1="${RAIL_X - 3.5}" y1="${y}" x2="${RAIL_X + 3.5}" y2="${y}" />
-          <path class="leader" data-i="${i}" d="M ${RAIL_X + 3.5} ${y} L ${RAIL_X + 6} ${y} L ${LABEL_X - 2} ${ys[i]}" />`;
+      const laneSvg = zones.map((zone, k) => {
+        const L = lanes[k];
+        const zs = laneStations(k);
+        const yLow = zToY(zs[0].elevation);
+        const yRoof = zToY(zone.roofZ);
+        const wallShown = active.lane === k && active.kind === "floor";
+        const shapes = zs.map((s) => {
+          const cls = ["part"];
+          if (s.i === index) cls.push("active");
+          if (buildUpFocused && s.kind === "floor" && Math.abs(s.elevation) < 0.0005) cls.push("focus");
+          return `<g class="${cls.join(" ")}${dim(s.i === index)}">${stationShape(s, L)}</g>`;
+        }).join("");
+        return `<rect class="void" x="${L.x}" y="${yRoof}" width="${L.w}" height="${yLow - yRoof}" />
+          <g class="part${dim(wallShown)}">
+            <rect class="poche" x="${L.x}" y="${yRoof}" width="${WALL}" height="${yLow - yRoof}" />
+            <rect class="poche" x="${L.x + L.w - WALL}" y="${yRoof}" width="${WALL}" height="${yLow - yRoof}" />
+          </g>
+          ${shapes}
+          ${roofCap(zone, L)}`;
       }).join("");
 
-      const eaveX = X0 - 9;
-      const eaveY = eavesY + 2;
+      const laneLetters = multiZone()
+        ? zones.map((zone, k) => `<text class="lane-letter" x="${lanes[k].x + lanes[k].w / 2}" y="${H - 4}">${zone.id}</text>`).join("")
+        : "";
+
+      const shown = visibleStations();
+      const labelTop = windowed ? 26 : 10;
+      const labelBottom = H - footer - (windowed ? 26 : 10);
+      const ys = labelPositions(shown, labelTop, labelBottom);
+      const ticks = shown.map((s, k) => {
+        const y = zToY(s.elevation);
+        const on = s.i === index ? " active" : "";
+        return `<line class="tick${on}" x1="${RAIL_X - 3.5}" y1="${y}" x2="${RAIL_X + 3.5}" y2="${y}" />
+          <path class="leader${on}" d="M ${RAIL_X + 3.5} ${y} L ${RAIL_X + 6} ${y} L ${LABEL_X - 2} ${ys[k]}" />`;
+      }).join("");
+
+      let overview = "";
+      if (windowed) {
+        const fMin = stations[0].elevation;
+        const fMax = stations[n - 1].elevation;
+        const oTop = 12;
+        const oBot = H - footer - 12;
+        const oy = (z) => oTop + (1 - (z - fMin) / (fMax - fMin)) * (oBot - oTop);
+        ovYToZ = (y) => fMin + (1 - (y - oTop) / (oBot - oTop)) * (fMax - fMin);
+        const winTop = oy(zHi) - 3;
+        const winBot = oy(zLo) + 3;
+        overview = `
+          <line class="ov-rail" x1="${OV_X}" y1="${oTop}" x2="${OV_X}" y2="${oBot}" />
+          <rect class="ov-win" x="${OV_X - 7}" y="${winTop}" width="14" height="${winBot - winTop}" />
+          ${stations.map((s) => {
+            const cls = s.i === index ? " active" : Math.abs(s.elevation) < 0.0005 ? " ground" : "";
+            const half = s.i === index ? 6 : 3.5;
+            return `<line class="ov-tick${cls}" x1="${OV_X - half}" y1="${oy(s.elevation)}" x2="${OV_X + half}" y2="${oy(s.elevation)}" />`;
+          }).join("")}
+          <rect class="ov-hit" x="0" y="0" width="${OV_X + 10}" height="${H - footer}" />`;
+      }
+
+      const La = lanes[active.lane];
+      const ya = zToY(active.elevation);
+      const cutEnd = La.x + La.w + 3;
 
       svg.setAttribute("width", String(W));
       svg.setAttribute("height", String(H));
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      svg.setAttribute("aria-valuemax", String(stations.length - 1));
+      svg.setAttribute("aria-valuemax", String(n - 1));
       svg.innerHTML = `
         <defs>
           <pattern id="earth" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
             <line x1="0" y1="0" x2="0" y2="5" stroke="#cdbfab" stroke-width="0.6" />
           </pattern>
+          <clipPath id="draw-clip"><rect x="0" y="0" width="${BREAK_X + 8}" height="${H - footer}" /></clipPath>
         </defs>
-        <rect class="draw-hit" x="0" y="0" width="${RAIL_X - GRAB}" height="${H}" />
-        <g class="part" data-storey="foundation" data-role="earth">
-          <rect class="earth" x="2" y="${groundY}" width="${BREAK_X + 2}" height="${H - groundY - 6}" />
-          <line class="grade" x1="2" y1="${groundY}" x2="${BREAK_X + 4}" y2="${groundY}" />
+        <g clip-path="url(#draw-clip)">
+          ${earth}
+          ${laneSvg}
         </g>
-        <g class="part" data-storey="foundation" data-role="foundation">
-          <rect class="poche" x="${X0 - 5}" y="${groundY}" width="${WALL + 10}" height="${footY - groundY}" />
-          <rect class="poche" x="${X1}" y="${foundY}" width="${BREAK_X - X1}" height="${Math.max(1.6, zToY(levels[0].elevation - 0.16) - foundY)}" />
-        </g>
-        ${walls}
-        ${gfSlab}
-        ${upperSlabs}
-        ${ceilings}
-        <g class="part" data-storey="${top.code}" data-role="roof">
-          <path class="poche" d="M ${eaveX} ${eaveY} L ${BREAK_X + 2} ${roofEndY} L ${BREAK_X + 2} ${roofEndY + 5} L ${eaveX + 2.5} ${eaveY + 5} Z" />
-          <path class="stroke" d="M ${eaveX} ${eaveY} L ${BREAK_X + 2} ${roofEndY}" />
-        </g>
-        ${breakLine(BREAK_X, roofEndY + 6, footY)}
-        <line class="rail" x1="${RAIL_X}" y1="${roofEndY}" x2="${RAIL_X}" y2="${foundY + 6}" />
+        ${laneLetters}
+        ${overview}
+        <rect class="draw-hit" x="${laneX0 - 6}" y="0" width="${BREAK_X + 6 - laneX0}" height="${H - footer}" />
+        <line class="rail" x1="${RAIL_X}" y1="${yTop - 6}" x2="${RAIL_X}" y2="${yBot + 6}" />
         ${ticks}
-        <rect class="rail-band" x="${RAIL_X - GRAB}" y="${roofEndY - 12}" width="${GRAB * 2}" height="${foundY - roofEndY + 24}" />
-        <g id="cut-layer"></g>
+        <rect class="rail-band" x="${RAIL_X - GRAB}" y="0" width="${GRAB * 2}" height="${H - footer}" />
+        <g id="ghost" class="ghost">
+          <line class="cut" id="ghost-cut" />
+          <line class="cut-lead" id="ghost-lead" />
+        </g>
+        <g class="cut-group" pointer-events="none">
+          <line class="cut" x1="${La.x - 4}" y1="${ya}" x2="${cutEnd}" y2="${ya}" />
+          ${cutEnd < RAIL_X - 7 ? `<line class="cut-lead" x1="${cutEnd + 3}" y1="${ya}" x2="${RAIL_X - 7}" y2="${ya}" />` : ""}
+          <polygon class="cut-cap" points="${La.x - 4},${ya} ${La.x - 8.5},${ya - 2.8} ${La.x - 8.5},${ya + 2.8}" />
+          <rect class="thumb" x="${RAIL_X - 6}" y="${ya - 5}" width="12" height="10" rx="1.5" />
+          <line class="grip" x1="${RAIL_X - 3}" y1="${ya - 1.5}" x2="${RAIL_X + 3}" y2="${ya - 1.5}" />
+          <line class="grip" x1="${RAIL_X - 3}" y1="${ya + 1.5}" x2="${RAIL_X + 3}" y2="${ya + 1.5}" />
+        </g>
       `;
       frame.style.height = `${H}px`;
 
-      slabGroup = svg.querySelector("#gf-slab");
-      slabGroup.classList.toggle("focus", buildUpFocused);
-
-      const xLeft = 6;
-      ghostGroup = svgEl("g", { class: "ghost" });
-      ghostGroup.append(svgEl("line", { x1: xLeft, y1: 0, x2: RAIL_X - 7, y2: 0 }));
-
-      cutGroup = svgEl("g", { class: "cut-group" });
-      cutGroup.append(
-        svgEl("line", { class: "cut", x1: xLeft, y1: 0, x2: RAIL_X - 7, y2: 0 }),
-        svgEl("polygon", { class: "cut-cap", points: `${xLeft},0 ${xLeft - 4.5},-2.8 ${xLeft - 4.5},2.8` }),
-        svgEl("rect", { class: "thumb", x: RAIL_X - 6, y: -5, width: 12, height: 10, rx: 1.5 }),
-        svgEl("line", { class: "grip", x1: RAIL_X - 3, y1: -1.5, x2: RAIL_X + 3, y2: -1.5 }),
-        svgEl("line", { class: "grip", x1: RAIL_X - 3, y1: 1.5, x2: RAIL_X + 3, y2: 1.5 }),
-        svgEl("rect", { class: "thumb-hit", x: RAIL_X - GRAB, y: -12, width: GRAB * 2, height: 24 }),
-      );
-      cutGroup.setAttribute("transform", `translate(0 ${zToY(stations[index].elevation)})`);
-      svg.querySelector("#cut-layer").append(ghostGroup, cutGroup);
-
-      labelList.innerHTML = stations.map((s, i) => `
-        <li style="top:${ys[i] - 10}px">
-          <button type="button" data-i="${i}" title="${s.label}, ${fmtMm(s.elevation, false)} mm">
+      labelList.classList.toggle("multi", multiZone());
+      const rows = shown.map((s, k) => {
+        const zone = zones[s.lane];
+        const where = multiZone() ? `${zone.name}, ` : "";
+        return `<li style="top:${ys[k] - 10}px">
+          <button type="button" data-i="${s.i}" title="${where}${s.name}, ${fmtMm(s.elevation, false)} mm"${s.i === index ? ' aria-current="true"' : ""}>
+            ${multiZone() ? `<span class="lane">${zone.id}</span>` : ""}
             <span class="code">${s.code}</span>
-            <span class="name">${s.label}</span>
+            <span class="name">${s.name}</span>
             <span class="elev">${fmtMm(s.elevation, false)}</span>
           </button>
-        </li>`).join("");
+        </li>`;
+      });
+      if (windowed && hi < n - 1) {
+        rows.push(`<li style="top:2px"><button type="button" class="more" data-go="${hi + 1}">▲ ${n - 1 - hi} more above</button></li>`);
+      }
+      if (windowed && lo > 0) {
+        rows.push(`<li style="top:${H - footer - 22}px"><button type="button" class="more" data-go="${lo - 1}">▼ ${lo} more below</button></li>`);
+      }
+      labelList.innerHTML = rows.join("");
 
-      render();
+      renderHeader();
     }
 
-    function render() {
+    function renderHeader() {
       const s = stations[index];
-      cutGroup.setAttribute("transform", `translate(0 ${zToY(s.elevation)})`);
+      const zone = zones[s.lane];
       svg.setAttribute("aria-valuenow", String(index));
-      svg.setAttribute("aria-valuetext", `${s.label}, ${fmtMm(s.elevation, true)} millimetres`);
-
+      svg.setAttribute("aria-valuetext",
+        `${multiZone() ? `${zone.name}, ` : ""}${s.name}, ${fmtMm(s.elevation, true)} millimetres`);
       const code = s.code ? `<span class="code">${s.code}</span>` : "";
-      document.getElementById("cut-name").innerHTML = `${code}${s.label}`;
+      document.getElementById("cut-name").innerHTML = `${code}${s.name}`;
+      const where = multiZone() ? ` · ${zone.name}` : "";
       document.getElementById("cut-meta").innerHTML =
-        `${kindPhrase(s.kind)} · <strong>${fmtMm(s.elevation, true)} mm</strong>`;
-
-      for (const btn of labelList.querySelectorAll("button")) {
-        if (Number(btn.dataset.i) === index) btn.setAttribute("aria-current", "true");
-        else btn.removeAttribute("aria-current");
-      }
-      for (const el of svg.querySelectorAll(".tick, .leader")) {
-        el.classList.toggle("active", Number(el.dataset.i) === index);
-      }
-      const isolate = document.getElementById("isolate").checked;
-      for (const part of svg.querySelectorAll(".part")) {
-        part.classList.toggle("dim", isolate && !partShown(part, s));
-      }
-    }
-
-    /** Whether this slice of the section is on the plan while "show only this cut" is on. */
-    function partShown(part, station) {
-      if (part.id === "gf-slab" && buildUpFocused) return true;
-      const storey = part.dataset.storey;
-      const role = part.dataset.role;
-      if (station.kind === "roof") return role === "roof";
-      if (station.kind === "ceiling") {
-        return storey === station.code && (role === "ceiling" || role === "wall");
-      }
-      if (station.kind === "foundation") return storey === "foundation";
-      // A floor plan keeps its storey. The roof is its own cut, even on one storey.
-      return storey === station.code && role !== "roof";
+        `${kindPhrase(s.kind)}${where} · <strong>${fmtMm(s.elevation, true)} mm</strong>`;
     }
 
     function select(i) {
       index = i;
-      hideGhost();
-      render();
+      draw();
     }
 
     function showGhost(i) {
-      for (const btn of labelList.querySelectorAll("button")) {
+      for (const btn of labelList.querySelectorAll("button[data-i]")) {
         btn.classList.toggle("is-hover", Number(btn.dataset.i) === i && i !== index);
       }
-      if (i === index) { ghostGroup.classList.remove("on"); return; }
-      ghostGroup.setAttribute("transform", `translate(0 ${zToY(stations[i].elevation)})`);
-      ghostGroup.classList.add("on");
+      const ghost = svg.querySelector("#ghost");
+      const s = stations[i];
+      if (i === index || i < view.lo || i > view.hi) { ghost.classList.remove("on"); return; }
+      const L = lanes[s.lane];
+      const y = zToY(s.elevation);
+      const end = L.x + L.w + 3;
+      const set = (el, a) => { for (const [k, v] of Object.entries(a)) el.setAttribute(k, v); };
+      set(svg.querySelector("#ghost-cut"), { x1: L.x - 4, y1: y, x2: end, y2: y });
+      set(svg.querySelector("#ghost-lead"), { x1: end + 3, y1: y, x2: Math.max(end + 3, RAIL_X - 7), y2: y });
+      ghost.classList.add("on");
     }
 
     function hideGhost() {
-      if (ghostGroup) ghostGroup.classList.remove("on");
+      const ghost = svg.querySelector("#ghost");
+      if (ghost) ghost.classList.remove("on");
       for (const btn of labelList.querySelectorAll("button.is-hover")) btn.classList.remove("is-hover");
     }
 
@@ -644,55 +735,76 @@
       return ctm ? pt.matrixTransform(ctm.inverse()) : null;
     }
 
+    /** Which station a pointer position points at, and through which part of the panel. */
+    function hitTest(loc) {
+      if (loc.y > view.H - view.footer) return null;
+      if (view.windowed && loc.x <= OV_X + 10) {
+        return { zone: "overview", i: nearest(stations, ovYToZ(loc.y)) };
+      }
+      if (Math.abs(loc.x - RAIL_X) <= GRAB) {
+        return { zone: "rail", i: nearest(visibleStations(), yToZ(loc.y)) };
+      }
+      const k = laneAt(loc.x);
+      if (k >= 0) return { zone: "lane", i: nearest(laneStations(k), yToZ(loc.y)) };
+      return null;
+    }
+
     labelList.addEventListener("click", (e) => {
       const btn = e.target.closest("button");
-      if (btn) select(Number(btn.dataset.i));
+      if (!btn) return;
+      select(Number(btn.dataset.i ?? btn.dataset.go));
     });
     labelList.addEventListener("pointerover", (e) => {
-      const btn = e.target.closest("button");
+      const btn = e.target.closest("button[data-i]");
       if (btn) showGhost(Number(btn.dataset.i));
     });
     labelList.addEventListener("pointerleave", hideGhost);
 
-    let dragging = false;
+    let dragging = null;
     svg.addEventListener("pointerdown", (e) => {
       const loc = localPoint(e);
-      if (!loc || loc.x > RAIL_X + GRAB) return;
-      if (loc.x >= RAIL_X - GRAB) {
-        dragging = true;
+      const hit = loc && hitTest(loc);
+      if (!hit) return;
+      if (hit.zone !== "lane") {
+        dragging = hit.zone;
         svg.setPointerCapture(e.pointerId);
       }
-      select(nearestIndex(yToZ(loc.y)));
+      select(hit.i);
     });
     svg.addEventListener("pointermove", (e) => {
       const loc = localPoint(e);
       if (!loc) return;
-      if (dragging) select(nearestIndex(yToZ(loc.y)));
-      else if (loc.x <= RAIL_X + GRAB) showGhost(nearestIndex(yToZ(loc.y)));
+      if (dragging === "rail") {
+        select(nearest(visibleStations(), yToZ(loc.y)));
+        return;
+      }
+      if (dragging === "overview") {
+        select(nearest(stations, ovYToZ(loc.y)));
+        return;
+      }
+      const hit = hitTest(loc);
+      if (hit) showGhost(hit.i);
       else hideGhost();
     });
-    svg.addEventListener("pointerup", () => { dragging = false; });
-    svg.addEventListener("pointercancel", () => { dragging = false; });
+    svg.addEventListener("pointerup", () => { dragging = null; });
+    svg.addEventListener("pointercancel", () => { dragging = null; });
     svg.addEventListener("pointerleave", () => { if (!dragging) hideGhost(); });
 
-    /** Next station in `dir` that starts a storey, so paging skips ceilings. */
-    function storeyStep(dir) {
-      for (let i = index + dir; i >= 0 && i < stations.length; i += dir) {
-        if (stations[i].kind !== "ceiling") return i;
-      }
-      return dir > 0 ? stations.length - 1 : 0;
-    }
-
     svg.addEventListener("keydown", (e) => {
+      const s = stations[index];
+      const own = laneStations(s.lane);
+      const pos = own.indexOf(s);
+      const inLane = (p) => own[Math.min(own.length - 1, Math.max(0, p))].i;
+      const toLane = (k) => (k >= 0 && k < zones.length ? nearest(laneStations(k), s.elevation) : index);
       const moves = {
-        ArrowUp: () => Math.min(stations.length - 1, index + 1),
-        ArrowRight: () => Math.min(stations.length - 1, index + 1),
-        ArrowDown: () => Math.max(0, index - 1),
-        ArrowLeft: () => Math.max(0, index - 1),
-        PageUp: () => storeyStep(1),
-        PageDown: () => storeyStep(-1),
-        Home: () => 0,
-        End: () => stations.length - 1,
+        ArrowUp: () => inLane(pos + 1),
+        ArrowDown: () => inLane(pos - 1),
+        PageUp: () => inLane(pos + 5),
+        PageDown: () => inLane(pos - 5),
+        Home: () => inLane(0),
+        End: () => inLane(own.length - 1),
+        ArrowRight: () => toLane(s.lane + 1),
+        ArrowLeft: () => toLane(s.lane - 1),
       };
       if (!moves[e.key]) return;
       e.preventDefault();
@@ -726,42 +838,51 @@
       }
       buildUpInput.removeAttribute("aria-invalid");
       renderBuildUpNote(false);
-      draw();
     });
-    buildUpInput.addEventListener("focus", () => {
-      buildUpFocused = true;
-      slabGroup.classList.add("focus");
-    });
-    buildUpInput.addEventListener("blur", () => {
-      buildUpFocused = false;
-      slabGroup.classList.remove("focus");
-    });
+    buildUpInput.addEventListener("focus", () => { buildUpFocused = true; draw(); });
+    buildUpInput.addEventListener("blur", () => { buildUpFocused = false; draw(); });
 
     document.getElementById("isolate").addEventListener("change", (e) => {
       document.getElementById("isolate-note").textContent = e.target.checked
         ? "On: the plan hides the rest. The section fades it."
         : "Off: the neighbouring level is ghosted.";
-      render();
+      draw();
     });
 
-    function mount(src) {
-      levels = src;
-      stations = buildStations(src);
-      index = Math.max(0, stations.findIndex((s) => s.id === "01::ceiling"));
+    function mount(preset) {
+      zones = preset.zones.map((z) => ({ ...z }));
+      const raw = preset.stations.map((s) => ({ ...s, lane: zones.findIndex((z) => z.id === s.zone) }));
+
+      // The roof/eaves height is kept per wing for the cap drawing, but it's not a stop:
+      // nobody navigates "to the eaves", so it never gets a tick, a label, or a plan.
+      zones.forEach((zone, k) => {
+        const roof = raw.find((s) => s.lane === k && s.kind === "roof");
+        zone.roofZ = roof ? roof.elevation : Math.max(...raw.filter((s) => s.lane === k).map((s) => s.elevation));
+      });
+
+      stations = raw
+        .filter((s) => s.kind !== "roof")
+        .sort((a, b) => a.elevation - b.elevation || a.lane - b.lane);
+      stations.forEach((s, i) => { s.i = i; });
+      index = Math.max(0, stations.findIndex((s) => s.kind === "floor" && Math.abs(s.elevation) < 0.0005));
+
+      const legend = document.getElementById("legend");
+      legend.hidden = !multiZone();
+      legend.innerHTML = zones.map((z) => `<span><b>${z.id}</b>${z.name}</span>`).join("");
       draw();
     }
 
-    document.querySelector(".storeys").addEventListener("click", (e) => {
+    document.querySelector(".presets").addEventListener("click", (e) => {
       const btn = e.target.closest("button");
       if (!btn) return;
-      for (const b of document.querySelectorAll(".storeys button")) {
+      for (const b of document.querySelectorAll(".presets button")) {
         b.setAttribute("aria-pressed", b === btn ? "true" : "false");
       }
-      mount(PRESETS[Number(btn.dataset.storeys)]);
+      mount(PRESETS[btn.dataset.preset]);
     });
 
     renderBuildUpNote(false);
-    mount(PRESETS[1]);
+    mount(PRESETS.single);
   </script>
 </body>
 </html>

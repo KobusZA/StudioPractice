@@ -1139,8 +1139,8 @@ function pushFormFaces(faces, form, openings) {
         faces.push({
           pts: pts.map(([x, y]) => [x, y, z0 + height]),
           id: form.elementId,
-          fill: "rgba(232,40,41,0.28)",
-          stroke: "rgba(232,40,41,0.7)",
+          fill: "rgba(148, 21, 25,0.28)",
+          stroke: "rgba(148, 21, 25,0.7)",
           kind: "room",
           status,
         });
@@ -1861,7 +1861,7 @@ export function faceStyle(face) {
   if (face.kind === "ground" || face.finish) return { fill: face.fill, stroke: face.stroke };
   const status = resolvedStatus(face.status);
   if (status === "planned" && (face.kind === "wall" || face.kind === "room")) {
-    return { fill: face.kind === "wall" ? "rgba(232,40,41,0.38)" : "rgba(232,40,41,0.32)", stroke: "#E82829" };
+    return { fill: face.kind === "wall" ? "rgba(148, 21, 25,0.38)" : "rgba(148, 21, 25,0.32)", stroke: "#941519" };
   }
   if (status === "planned" && face.kind === "roof") {
     return { fill: face.fill || "rgba(58,95,122,0.5)", stroke: "#3a5f7a" };
@@ -2092,21 +2092,30 @@ export function paintLevelLines(ctx, lines, frame, width, height, { selectedId =
   (lines || []).forEach((line, i) => {
     const y = levelScreenY(line.elevation, frame);
     const labelY = ys[i];
-    if (y < -40 || y > height + 40) return;
+    // A level above or below the framed cut still gets its head. The head
+    // positions are already kept inside the picture; dropping the level
+    // because its line is off the canvas is what made a new storey vanish
+    // from the right-hand side.
+    if (!Number.isFinite(y) || !Number.isFinite(labelY)) return;
     const picked = line.id === selectedId;
-    const ink = picked ? "#E82829" : line.kind === "reference" ? "#8a8074" : "#3a5f7a";
+    const ink = picked ? "#941519" : line.kind === "reference" ? "#8a8074" : "#3a5f7a";
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
     ctx.lineWidth = picked ? 1.4 : 0.9;
-    ctx.setLineDash(line.kind === "storey" ? [16, 4, 3, 4] : [4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(headX - 6, y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (Math.abs(labelY - y) > 0.5) {
+    const onScreen = y >= -40 && y <= height + 40;
+    if (onScreen) {
+      ctx.setLineDash(line.kind === "storey" ? [16, 4, 3, 4] : [4, 4]);
       ctx.beginPath();
-      ctx.moveTo(headX - 6, y);
+      ctx.moveTo(0, y);
+      ctx.lineTo(headX - 6, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const fromY = onScreen ? y : (y < 0 ? 0 : height);
+    if (Math.abs(labelY - fromY) > 0.5) {
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(headX - 6, fromY);
       ctx.lineTo(headX - 2, labelY);
       ctx.stroke();
     }
@@ -2131,8 +2140,8 @@ export function paintLevelLines(ctx, lines, frame, width, height, { selectedId =
   });
   if (Number.isFinite(preview)) {
     const y = levelScreenY(preview, frame);
-    ctx.strokeStyle = "#E82829";
-    ctx.fillStyle = "#E82829";
+    ctx.strokeStyle = "#941519";
+    ctx.fillStyle = "#941519";
     ctx.lineWidth = 1.2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();

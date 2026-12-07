@@ -101,6 +101,7 @@ const GLYPHS = {
   "mark-existing": '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M8 12.5l2.5 2.5 5.5-6"/>',
   "mark-proposed": '<rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="3 2"/><path d="M8 12h8"/>',
   "exit-modify": '<path d="M14 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H14"/><path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>',
+  "select-level-walls": '<path d="M4 6h16M4 12h16M4 18h16"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/>',
   "select-similar": '<rect x="4" y="5" width="7" height="7"/><rect x="13" y="12" width="7" height="7"/><path d="M13 8h4M7 15v4"/>',
   "trim-corner": '<path d="M5 5v14h14"/><path d="M5 19L19 5" stroke-dasharray="2 2"/>',
   "trim-single": '<path d="M4 12h16"/><path d="M12 12v8"/><path d="M12 4v5" stroke-dasharray="2 2"/>',

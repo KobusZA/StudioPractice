@@ -386,7 +386,7 @@ export async function enterCompany(pool, { sessionId, userId, orgId, projectId }
     `select id from project where id = $1 and org_id = $2 and deleted_at is null`,
     [projectId, orgId],
   );
-  if (!projects[0]) throw new AuthError(404, "No such job");
+  if (!projects[0]) throw new AuthError(404, "No such project");
   await pool.query(
     `update session set org_id = $2 where id = $1 and deleted_at is null`,
     [sessionId, orgId],

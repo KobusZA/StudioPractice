@@ -8,13 +8,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../shared/tokens.css" />
+  <link rel="stylesheet" href="../shared/tokens.css?v=20261207-bos" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261204-corner" />
+  <link rel="stylesheet" href="./v2.css?v=20261207-bos" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
-    #splash { position: fixed; inset: 0; z-index: 200; background: #01203C; }
+    #splash { position: fixed; inset: 0; z-index: 200; background: #011C40; }
     html.splash-skip #splash { display: none; }
   </style>
   <script>
@@ -46,9 +46,9 @@
   </script>
   <div class="chrome">
     <div class="titlebar">
-      <!-- The mark alone says which app this is, once a job is open; the
-           divider after it is where this job's own chrome begins. One row
-           now carries what used to take two: the brand, the job, and the
+      <!-- The mark alone says which app this is, once a project is open; the
+           divider after it is where this project's own chrome begins. One row
+           now carries what used to take two: the brand, the project, and the
            file commands, so the ribbon starts that much sooner. -->
       <button type="button" class="brand" id="v2-about-open" title="About Build Operating System">
         <span class="brand-mark">
@@ -71,14 +71,18 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.97 3.03a.75.75 0 0 0 0 1.06l1.16 1.16H6.75a4.75 4.75 0 1 0 0 9.5H9.5a.75.75 0 0 0 0-1.5H6.75a3.25 3.25 0 0 1 0-6.5h5.38l-1.16 1.16a.75.75 0 1 0 1.06 1.06l2.5-2.5a.75.75 0 0 0 0-1.06l-2.5-2.5a.75.75 0 0 0-1.06 0Z"/></svg>
         </button>
       </div>
-      <!-- One name. The chip is the way back to the job and carries no text
-           of its own, because the name beside it already says what this is. -->
-      <div class="doc">
-        <!-- The same chip as practice operations: the job you are in. Clicking
-             it leaves the drawing and returns to that job. -->
-        <a class="job-chip" id="v2-job-chip" hidden></a>
-        <label class="visually-hidden" for="v2-job-name">Job name</label>
-        <input id="v2-job-name" class="job-name" type="text" placeholder="Name this job"
+      <!-- A breadcrumb, not a label beside an icon: Projects > the code > the name.
+           The whole lead (home link, code badge, both separators) hides as one
+           unit when no project is open, so there is never a dangling "> >". -->
+      <nav class="doc breadcrumb" aria-label="This project">
+        <span class="crumb-lead" id="v2-job-lead" hidden>
+          <a class="crumb-home" id="v2-job-chip" title="Back to this project in Practice Operations">Projects</a>
+          <span class="crumb-sep" aria-hidden="true">&rsaquo;</span>
+          <span class="job-code-badge" id="v2-job-code" hidden></span>
+          <span class="crumb-sep" aria-hidden="true">&rsaquo;</span>
+        </span>
+        <label class="visually-hidden" for="v2-job-name">Project name</label>
+        <input id="v2-job-name" class="job-name" type="text" placeholder="Name this project"
                autocomplete="off" spellcheck="false" maxlength="120" />
         <span class="sync-state" id="v2-sync-state" data-kind="saved" role="status">Saved</span>
         <span class="status">
@@ -87,15 +91,15 @@
           <span class="dot" id="v2-health-dot" hidden></span>
           <span id="v2-health-label" role="status"></span>
         </span>
-      </div>
+      </nav>
       <span class="titlebar-spacer"></span>
       <div class="actions">
-        <!-- File commands. There is no Save and no Save As: the open job is
+        <!-- File commands. There is no Save and no Save As: the open project is
              already saved, and each of these navigates to a different row
              rather than replacing what is on screen. -->
         <button type="button" id="v2-new">New</button>
         <button type="button" id="v2-open">Open</button>
-        <!-- Leaving this job and acting on it are different things, and the
+        <!-- Leaving this project and acting on it are different things, and the
              primary button should not sit flush against the two that navigate
              away from the drawing. -->
         <span class="bar-sep" aria-hidden="true"></span>
@@ -393,19 +397,19 @@
   </div>
 
   <!-- Each entry is a door to something the planner already has: practice
-       operations, the job library (Open), and New. -->
+       operations, the project library (Open), and New. -->
   <nav class="app-rail" aria-label="Go to">
     <a class="app-rail-item" href="../practice/" title="Practice operations">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h5v-6h4v6h5V9"/></svg>
       <span class="visually-hidden">Practice operations</span>
     </a>
-    <button type="button" class="app-rail-item is-here" data-rail-click="v2-open" title="Jobs">
+    <button type="button" class="app-rail-item is-here" data-rail-click="v2-open" title="Projects">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M3 12h18"/></svg>
-      <span class="visually-hidden">Jobs</span>
+      <span class="visually-hidden">Projects</span>
     </button>
-    <button type="button" class="app-rail-item" data-rail-click="v2-new" title="New job">
+    <button type="button" class="app-rail-item" data-rail-click="v2-new" title="New project">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      <span class="visually-hidden">New job</span>
+      <span class="visually-hidden">New project</span>
     </button>
     <!-- The views used most, one click from anywhere. A person's own choice -
          see favourites.js - rendered by drawFavouritesRail() in ui.js. Starts
@@ -704,7 +708,7 @@
             </div>
           </div>
           <div class="face-editor-line" id="v2-face-colour-row" hidden>
-            <label>On this job <select id="v2-face-colour-pick" aria-label="Colour already on this job"></select></label>
+            <label>On this project <select id="v2-face-colour-pick" aria-label="Colour already on this project"></select></label>
             <label>Manufacturer <input id="v2-face-maker" type="text" aria-label="Paint manufacturer" /></label>
             <label>Colour <input id="v2-face-colour-name" type="text" aria-label="Colour name" /></label>
             <label>Code <input id="v2-face-colour-code" type="text" aria-label="Colour code" /></label>
@@ -838,10 +842,89 @@
           <label id="v2-ctx-type-wrap" hidden>Type
             <select id="v2-ctx-type"></select>
           </label>
-          <p class="ctx-status-line" id="v2-ctx-status-wrap" hidden>
-            <span>Status</span>
-            <button type="button" id="v2-ctx-status">Proposed</button>
-          </p>
+          <!-- The pinned block of a selected wall: type, status, height, and the
+               picture of the face. It is never replaced as rows open and close
+               below it. For every other selection it is only a wrapper (display:
+               contents), so Status sits where it always did. -->
+          <div class="wall-pinned" id="v2-wall-pinned">
+            <div class="wall-type-slot" id="v2-wall-type-slot"></div>
+            <button type="button" class="wall-type-ref" id="v2-wall-type-ref" hidden title="Select this wall to change its type">
+              <i></i>
+              <span id="v2-wall-type-ref-name">Wall</span>
+              <em>Select the wall</em>
+            </button>
+            <p class="ctx-status-line" id="v2-ctx-status-wrap" hidden>
+              <span>Status</span>
+              <button type="button" id="v2-ctx-status">Proposed</button>
+            </p>
+            <!-- A wall's base and top, as Revit's four properties. Never folded:
+                 where a wall ends is the first thing asked of it. The attach line
+                 is only there while the wall is attached to something, or the
+                 attachment is broken. -->
+            <div class="wall-levels" id="v2-ctx-wall-levels" hidden>
+              <p class="wall-levels-count" id="v2-ctx-wall-levels-count" hidden></p>
+              <label title="The level the wall stands on.">Base
+                <select id="v2-ctx-base-level"></select>
+              </label>
+              <label title="How far above its base level the wall starts, in millimetres. Negative starts it below, e.g. −50 for a sunken bathroom.">Base offset
+                <span class="plan-context-field">
+                  <input id="v2-ctx-base-off" type="text" inputmode="decimal" autocomplete="off" placeholder="0" />
+                  <span>mm</span>
+                </span>
+              </label>
+              <label title="Where the wall stops. Up to a level follows that level when it moves. A fixed height does not.">Top
+                <select id="v2-ctx-top-level"></select>
+              </label>
+              <label id="v2-ctx-top-off-wrap" title="How far above the top level the wall stops, in millimetres. Negative stops it under, e.g. −255 to stop under the slab.">Top offset
+                <span class="plan-context-field">
+                  <input id="v2-ctx-top-off" type="text" inputmode="decimal" autocomplete="off" placeholder="0" />
+                  <span>mm</span>
+                </span>
+              </label>
+              <label title="The wall's height from its base to its top. Typing a height fixes it there.">Height
+                <span class="plan-context-field">
+                  <input id="v2-ctx-wall-height" type="text" inputmode="decimal" autocomplete="off" />
+                  <span>mm</span>
+                </span>
+              </label>
+              <p class="hint" id="v2-ctx-wall-levels-msg" hidden></p>
+            </div>
+            <!-- Attach state on the object itself, not only in the Check panel:
+                 a wall whose base follows something else should say so the
+                 instant it is selected. One line under Base, shown only while
+                 the object is attached to something or the attachment is broken. -->
+            <p class="wall-attach-line" id="v2-ctx-attach-wrap" hidden>
+              <span>Base</span>
+              <strong id="v2-ctx-attach">Not attached</strong>
+            </p>
+            <div class="elev-preview-wrap" id="v2-ctx-elev-wrap" hidden>
+              <div class="elev-card-label">
+                <div class="elev-card-who">
+                  <span>Face</span>
+                  <em id="v2-ctx-elev-face" hidden>this face</em>
+                </div>
+                <div class="face-tabs" id="v2-ctx-elev-tabs" role="group" aria-label="Face"></div>
+              </div>
+              <div class="elev-card-stage">
+                <div class="elev-preview" id="v2-ctx-elev"></div>
+                <button type="button" class="elev-screen-btn" id="v2-ctx-elev-screen"
+                        title="Open this face on the second screen" aria-label="Second screen">
+                  <svg viewBox="0 0 32 20" aria-hidden="true">
+                    <rect x="1.5" y="2" width="11" height="8" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                    <path d="M12.5 4.2 20 8.2v4.2l-7.5 1.2z" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+                    <rect x="19" y="7" width="11.5" height="8" rx="1.2" fill="#fffdf8" stroke="currentColor" stroke-width="1.4"/>
+                    <circle cx="22.2" cy="11" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+                    <path d="M26.2 15.2h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="elev-card-foot">
+                <span>The whole face. Click a window, door or finish.</span>
+                <button type="button" class="link" id="v2-ctx-elev-open">Open face ↗</button>
+              </div>
+              <div class="elev-finish-callout" id="v2-ctx-elev-callout" hidden></div>
+            </div>
+          </div>
           <div class="ctx-foundation-batch" id="v2-ctx-footing-wrap" hidden>
             <label for="v2-ctx-footing-type">Foundation under</label>
             <select id="v2-ctx-footing-type"></select>
@@ -853,7 +936,7 @@
             <span id="v2-ctx-foundation-label">Foundation wall under it</span>
             <small id="v2-ctx-foundation-note"></small>
           </label>
-          <label id="v2-ctx-foundation-type-wrap" hidden title="The size of the foundation wall under this wall. The job's type is set in the Levels panel.">Size
+          <label id="v2-ctx-foundation-type-wrap" hidden title="The size of the foundation wall under this wall. The project's type is set in the Levels panel.">Size
             <select id="v2-ctx-foundation-type"></select>
           </label>
           <label id="v2-ctx-foundation-offset-wrap" hidden title="How far this foundation wall sits off the wall's centreline. Positive is to the left as you walk from the start of the wall to the end. Blank or 0 centres it.">Offset
@@ -951,6 +1034,12 @@
                 <input id="v2-ctx-omark" type="text" autocomplete="off" maxlength="12" spellcheck="false" aria-label="Window or door mark" />
               </span>
             </label>
+            <label id="v2-ctx-oleft-wrap" hidden title="How far the opening's left edge is from the left end of the face you are looking at.">From left
+              <span class="plan-context-field">
+                <input id="v2-ctx-oleft" type="text" inputmode="decimal" autocomplete="off" aria-label="Distance from the left of the face, mm" />
+                <span>mm</span>
+              </span>
+            </label>
             <label id="v2-ctx-sill-wrap" hidden>Sill
               <span class="plan-context-field">
                 <input id="v2-ctx-sill" type="text" inputmode="decimal" autocomplete="off" />
@@ -991,60 +1080,7 @@
               <button type="button" id="v2-ctx-otype-choice-one"></button>
             </div>
           </div>
-          <div class="elev-preview-wrap" id="v2-ctx-elev-wrap" hidden>
-            <div class="elev-card-label">
-              <div class="elev-card-who">
-                <span>Wall elevation</span>
-                <em id="v2-ctx-elev-face">this face</em>
-              </div>
-            </div>
-            <div class="elev-card-stage">
-              <div class="elev-preview" id="v2-ctx-elev"></div>
-              <button type="button" class="elev-screen-btn" id="v2-ctx-elev-screen"
-                      title="Open this face on the second screen" aria-label="Second screen">
-                <svg viewBox="0 0 32 20" aria-hidden="true">
-                  <rect x="1.5" y="2" width="11" height="8" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
-                  <path d="M12.5 4.2 20 8.2v4.2l-7.5 1.2z" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
-                  <rect x="19" y="7" width="11.5" height="8" rx="1.2" fill="#fffdf8" stroke="currentColor" stroke-width="1.4"/>
-                  <circle cx="22.2" cy="11" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/>
-                  <path d="M26.2 15.2h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-                </svg>
-              </button>
-            </div>
-            <div class="elev-finish-callout" id="v2-ctx-elev-callout" hidden></div>
-          </div>
           <div class="fin-panel" id="v2-ctx-finish" hidden></div>
-          <!-- A wall's base and top, as Revit's four properties. Never folded:
-               where a wall ends is the first thing asked of it. -->
-          <div class="wall-levels" id="v2-ctx-wall-levels" hidden>
-            <p class="wall-levels-count" id="v2-ctx-wall-levels-count" hidden></p>
-            <label title="The level the wall stands on.">Base
-              <select id="v2-ctx-base-level"></select>
-            </label>
-            <label title="How far above its base level the wall starts, in millimetres. Negative starts it below, e.g. −50 for a sunken bathroom.">Base offset
-              <span class="plan-context-field">
-                <input id="v2-ctx-base-off" type="text" inputmode="decimal" autocomplete="off" placeholder="0" />
-                <span>mm</span>
-              </span>
-            </label>
-            <label title="Where the wall stops. Up to a level follows that level when it moves. A fixed height does not.">Top
-              <select id="v2-ctx-top-level"></select>
-            </label>
-            <label id="v2-ctx-top-off-wrap" title="How far above the top level the wall stops, in millimetres. Negative stops it under, e.g. −255 to stop under the slab.">Top offset
-              <span class="plan-context-field">
-                <input id="v2-ctx-top-off" type="text" inputmode="decimal" autocomplete="off" placeholder="0" />
-                <span>mm</span>
-              </span>
-            </label>
-            <label title="The wall's height from its base to its top. Typing a height fixes it there.">Height
-              <span class="plan-context-field">
-                <input id="v2-ctx-wall-height" type="text" inputmode="decimal" autocomplete="off" />
-                <span>mm</span>
-              </span>
-            </label>
-            <p class="hint" id="v2-ctx-wall-levels-msg" hidden></p>
-            <button type="button" id="v2-ctx-select-level-walls" title="Select every wall on this level, to set their base and top together">Select all walls on this level</button>
-          </div>
           <details class="wall-more" id="v2-ctx-wall-more" hidden>
             <summary>Wall height and other settings</summary>
             <div class="wall-more-fields" id="v2-ctx-wall-more-fields">
@@ -1060,13 +1096,6 @@
                   <span>mm</span>
                 </span>
               </label>
-              <!-- Attach state on the object itself, not only in the Check panel:
-                   a wall whose base follows something else should say so the
-                   instant it is selected. -->
-              <div class="planner-read-field" id="v2-ctx-attach-wrap" hidden>
-                <span>Base</span>
-                <strong id="v2-ctx-attach">Not attached</strong>
-              </div>
             </div>
           </details>
           <button type="button" id="v2-ctx-convert" hidden title="Replace this room's walls with drawn walls you can select and edit one by one">Convert walls to drawn</button>
@@ -1244,7 +1273,7 @@
           </ul>
           <canvas id="v2-mass-canvas"></canvas>
           <div class="mass-kept" id="v2-mass-kept" hidden>
-            <p class="mass-kept-label">On this job</p>
+            <p class="mass-kept-label">On this project</p>
             <div class="mass-kept-row" id="v2-mass-kept-row"></div>
           </div>
           <div class="empty" id="v2-mass-empty">
@@ -1267,8 +1296,8 @@
               <button type="button" id="v2-mass-render-copy" title="Copy the picture">Copy</button>
               <button type="button" id="v2-mass-render-paint" title="Open this picture in Paint">Open in Paint</button>
               <button type="button" id="v2-mass-render-save" title="Download the picture">Download</button>
-              <button type="button" id="v2-mass-render-keep" title="Keep this picture on the job">Keep on this job</button>
-              <button type="button" id="v2-mass-render-remove" title="Remove this picture from the job" hidden>Remove</button>
+              <button type="button" id="v2-mass-render-keep" title="Keep this picture on the project">Keep on this project</button>
+              <button type="button" id="v2-mass-render-remove" title="Remove this picture from the project" hidden>Remove</button>
             </div>
           </div>
         </div>
@@ -1424,14 +1453,14 @@
   <div class="sheet-overlay project-info-overlay" id="v2-project-info-overlay" hidden>
     <div class="panel sheet-panel project-info-panel">
       <header>
-        <h2>Job settings</h2>
+        <h2>Project settings</h2>
         <button type="button" id="v2-project-info-close">Close</button>
       </header>
       <section class="job-settings-sec" aria-labelledby="v2-job-sec-job">
-        <h3 id="v2-job-sec-job">Job</h3>
+        <h3 id="v2-job-sec-job">Project</h3>
         <p class="hint">Every sheet's title block reads these from here.</p>
         <div class="sheet-fields">
-          <label>Job number
+          <label>Project number
             <input id="v2-project-info-job-number" type="text" autocomplete="off" />
           </label>
           <label>Client name
@@ -1441,7 +1470,7 @@
       </section>
       <section class="job-settings-sec" aria-labelledby="v2-job-sec-pricing">
         <h3 id="v2-job-sec-pricing">Pricing</h3>
-        <p class="hint">What the BOQ prices this drawing against. A named book stays with this job. Firm default follows whichever book is the default today, so a later change of default reaches this job.</p>
+        <p class="hint">What the BOQ prices this drawing against. A named book stays with this project. Firm default follows whichever book is the default today, so a later change of default reaches this project.</p>
         <div id="v2-job-pricing"></div>
       </section>
       <section class="job-settings-sec" aria-labelledby="v2-job-sec-materials">
@@ -1520,38 +1549,38 @@
               <dd id="v2-account-member">—</dd>
             </div>
             <div>
-              <dt>Jobs</dt>
+              <dt>Projects</dt>
               <dd id="v2-account-jobs">—</dd>
             </div>
           </dl>
         </div>
         <div class="account-actions">
-          <button type="button" id="v2-account-jobs-btn">Open jobs</button>
+          <button type="button" id="v2-account-jobs-btn">Open projects</button>
           <button type="button" id="v2-account-signout">Sign out</button>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- The job library: what replaced Open, and the only place a soft-deleted
-       job can be brought back from. Rows carry a name, an erf and dates -
+  <!-- The project library: what replaced Open, and the only place a soft-deleted
+       project can be brought back from. Rows carry a name, an erf and dates -
        facts the server sent - and no thumbnail, because a placeholder image
-       would be a picture of a job nobody drew. -->
+       would be a picture of a project nobody drew. -->
   <div class="library-overlay" id="v2-library-overlay" hidden>
     <div class="panel library-panel" role="dialog" aria-modal="true" aria-labelledby="v2-library-title">
       <img class="library-logo" src="../shared/brand/lockup-white.jpg" alt="Build Operating System" />
       <header>
         <div class="library-heading">
-          <h2 id="v2-library-title">Jobs</h2>
-          <p class="library-kicker" id="v2-library-kicker">Open a drawing, or start a job.</p>
+          <h2 id="v2-library-title">Projects</h2>
+          <p class="library-kicker" id="v2-library-kicker">Open a drawing, or start a project.</p>
         </div>
-        <button type="button" class="primary" id="v2-library-new">New job</button>
+        <button type="button" class="primary" id="v2-library-new">New project</button>
         <button type="button" id="v2-library-signout">Sign out</button>
         <button type="button" id="v2-library-close">Close</button>
       </header>
       <p class="library-message" id="v2-library-message" hidden></p>
       <div class="library-list" id="v2-library-list"></div>
-      <p class="hint library-foot">Jobs live on your firm's account and save as you draw. There is no job
+      <p class="hint library-foot">Projects live on your firm's account and save as you draw. There is no project
         file to keep track of, and nothing here is ever really deleted.</p>
     </div>
   </div>
@@ -1589,7 +1618,7 @@
             </div>
             <div class="about-info-content">
               <span class="about-info-label">Release</span>
-              <span class="about-info-value">5 December 2026, 00:33</span>
+              <span class="about-info-value">7 December 2026, 07:19</span>
             </div>
           </div>
           <div class="about-info-item">
@@ -1631,7 +1660,7 @@
             </div>
           </div>
           <!-- The catalogue count lives here rather than in the chrome: it says
-               something about the app, not about the job on screen. -->
+               something about the app, not about the project on screen. -->
           <div class="about-info-item">
             <div class="about-info-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -1646,7 +1675,7 @@
           </div>
         </div>
         <div class="about-description">
-          <p>Build Operating System helps a builder get to four things: a plan, a price, a picture, and a permit. Draw the job, price it, show the client what it will look like, and produce the compliance documentation the municipality asks for. Types, levels, sheets and title blocks come from the firm’s Revit template. Unknown facts stay unknown — they are asked for, never guessed.</p>
+          <p>Build Operating System helps a builder get to four things: a plan, a price, a picture, and a permit. Draw the project, price it, show the client what it will look like, and produce the compliance documentation the municipality asks for. Types, levels, sheets and title blocks come from the firm’s Revit template. Unknown facts stay unknown — they are asked for, never guessed.</p>
         </div>
         <div class="about-features">
           <div class="about-feature">
@@ -1695,7 +1724,7 @@
       </div>
       <img class="auth-logo" src="../shared/brand/lockup-white.jpg" alt="Build Operating System" />
       <h2 id="v2-auth-title">Sign in</h2>
-      <p class="auth-kicker" id="v2-auth-kicker">Your jobs are saved to your firm's account.</p>
+      <p class="auth-kicker" id="v2-auth-kicker">Your projects are saved to your firm's account.</p>
 
       <label for="v2-auth-email">Email</label>
       <input id="v2-auth-email" type="email" autocomplete="email" required />
@@ -1718,6 +1747,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261205-rail-favourites"></script>
+  <script type="module" src="./ui.js?v=20261207-bos"></script>
 </body>
 </html>

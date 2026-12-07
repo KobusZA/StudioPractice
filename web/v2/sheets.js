@@ -56,7 +56,7 @@ export const FIELD_ROWS = [
   // as still unbuilt. They sit right after the project name because that is
   // where a title block reads them; an unset one prints the same em-dash
   // every other unknown fact on this list does.
-  { key: "jobNumber", label: "Job no." },
+  { key: "jobNumber", label: "Project no." },
   { key: "clientName", label: "Client" },
   { key: "drawingTitle", label: "Drawing" },
   { key: "erf", label: "Erf / municipality" },

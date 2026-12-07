@@ -159,7 +159,7 @@ const impliedCostCents = () => {
 const impliedCostText = () => {
   const cost = impliedCostCents();
   return cost === null
-    ? "No cost share set, so new jobs of this type start without a projected cost."
+    ? "No cost share set, so new projects of this type start without a projected cost."
     : (() => {
         const margin = totalCents() - cost;
         const outcome = margin < 0 ? `a loss of ${rands(-margin / 100)}` : `a profit of ${rands(margin / 100)}`;
@@ -211,7 +211,7 @@ function html(ctx) {
   } else if (!draft.phases) {
     body = `<p class="note-line">${esc(draft.error || "Pick a project type.")}</p>`;
   } else if (!draft.phases.length) {
-    body = emptyBlock("plan", `This type has no template, so a new job of this type starts with a
+    body = emptyBlock("plan", `This type has no template, so a new project of this type starts with a
       blank fee schedule that you fill in by hand. Add a phase to give it one.`);
   } else {
     body = draft.phases.map((phase, p) => {
@@ -254,8 +254,8 @@ function html(ctx) {
   return `
     <div class="tpl">
       <h1>Quote templates</h1>
-      <p class="note-line">What a new job of each type is quoted from. A job copies its template
-        when it is registered, so changing a template never changes a job that already exists.
+      <p class="note-line">What a new project of each type is quoted from. A project copies its template
+        when it is registered, so changing a template never changes a project that already exists.
         Leave a phase's fee blank and it is worth the sum of its tasks; type one and it is worth
         that, whatever the tasks add up to.</p>
       <div class="tpl-bar">
@@ -273,9 +273,9 @@ function html(ctx) {
         <input type="text" inputmode="decimal" id="tpl-cost-pct" class="tpl-fee" value="${esc(typedFromCost())}" aria-label="${draft.costMode === "margin" ? "Profit margin, percent of the fee" : "Usual cost, percent of the fee"}" placeholder="not set" />
         <span class="note-line" id="tpl-cost-note" style="margin:0">${esc(impliedCostText())}</span>
       </div>
-      <p class="note-line">What the firm usually spends to deliver a job of this type, staff and
-        everything else. A new job copies it as its projected cost, and you can change it on the
-        job. Leave it blank if you would rather cost each job yourself.</p>` : ""}
+      <p class="note-line">What the firm usually spends to deliver a project of this type, staff and
+        everything else. A new project copies it as its projected cost, and you can change it on the
+        project. Leave it blank if you would rather cost each project yourself.</p>` : ""}
       ${draft.error && draft.phases ? `<p class="note-line tpl-error">${esc(draft.error)}</p>` : ""}
       ${body}
       ${ready ? `
@@ -502,7 +502,7 @@ function bind(host, ctx) {
         draft.phases = fromTemplate(template);
         draft.costPct = costPctFromTemplate(template);
         draft.dirty = false;
-        ctx.toast("Template saved. New jobs of this type will use it.");
+        ctx.toast("Template saved. New projects of this type will use it.");
       } catch (error) {
         draft.error = error.message;
       }

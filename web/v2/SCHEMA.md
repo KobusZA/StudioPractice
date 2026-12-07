@@ -738,9 +738,11 @@ size it no longer had. Each opening row now carries `mark` ([marks.js](marks.js)
   or whether this window becomes a new type. Sill is per window.
 - **Doors carry their own number** (`D1`, `D2`), unique on the job.
 - Marks are assigned on placement and, for documents saved before this, on
-  open. They never change when an opening is moved or resized. A window type
-  can be renamed (all its windows follow), and a door renumbered (D1.03 is fine)
-  as long as the number is not already taken.
+  open. They never change when an opening is moved. A resized window keeps its
+  mark unless the new width and height match a type already on the job, in
+  which case it takes that type's mark. A window type can be renamed (all its
+  windows follow), and a door renumbered (D1.03 is fine) as long as the number
+  is not already taken.
 
 The BOQ/BOM has one line per window mark, and one line per door product and
 actual size listing its numbers ("D1–D3"). The description carries the actual

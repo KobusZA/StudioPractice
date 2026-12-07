@@ -302,7 +302,7 @@ function strokePoly(ctx, pts, toScreen, close) {
 function drawDim(ctx, line, toScreen) {
   const [x1, y1] = toScreen(line.x1, line.y1);
   const [x2, y2] = toScreen(line.x2, line.y2);
-  const colour = line.look ? "#E82829" : line.overall ? "#1a1612" : "#5c5347";
+  const colour = line.look ? "#941519" : line.overall ? "#1a1612" : "#5c5347";
   ctx.save();
   ctx.strokeStyle = colour;
   ctx.fillStyle = colour;
@@ -426,9 +426,9 @@ export function drawLookPlan(canvas, payload, cam) {
     ctx.lineTo(ex, ey);
     ctx.lineTo(rightEnd[0], rightEnd[1]);
     ctx.closePath();
-    ctx.fillStyle = "rgba(232,40,41,0.12)";
+    ctx.fillStyle = "rgba(148, 21, 25,0.12)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(232,40,41,0.55)";
+    ctx.strokeStyle = "rgba(148, 21, 25,0.55)";
     ctx.lineWidth = 1;
     ctx.setLineDash([5, 4]);
     ctx.stroke();
@@ -437,7 +437,7 @@ export function drawLookPlan(canvas, payload, cam) {
     const lookEnd = model.hit
       ? toScreen(model.hit.point[0], model.hit.point[1])
       : toScreen(model.eye[0] + fxy[0] * model.wedgeLen, model.eye[1] + fxy[1] * model.wedgeLen);
-    ctx.strokeStyle = "#E82829";
+    ctx.strokeStyle = "#941519";
     ctx.lineWidth = 1.6;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -445,7 +445,7 @@ export function drawLookPlan(canvas, payload, cam) {
     ctx.lineTo(lookEnd[0], lookEnd[1]);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "#E82829";
+    ctx.fillStyle = "#941519";
     ctx.beginPath();
     ctx.arc(ex, ey, 5, 0, Math.PI * 2);
     ctx.fill();

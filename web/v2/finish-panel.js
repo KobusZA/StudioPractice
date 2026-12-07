@@ -7,7 +7,7 @@
 //   products   the products on this job (its two finish settings are in Job settings)
 
 import { finishSwatch } from "./finish-data.js";
-import { floorCoverage, FINISH_CATEGORIES, categoriesForSurface, finishBillNote, finishProductById, regionsOnSlab } from "./finish-model.js";
+import { floorCoverage, FINISH_CATEGORIES, PC_ALLOWANCE_LABEL, categoriesForSurface, finishBillNote, finishProductById, regionsOnSlab } from "./finish-model.js";
 import { area as polyArea, clipPolygon } from "./geom.js";
 import { finishRegionPolygon, roomPolygon, shapePolygon } from "./model.js";
 
@@ -38,7 +38,7 @@ export function targetOptions(doc, surface, selected = "") {
   return [
     `<optgroup label="Category (allowance)">${cats.map((c) => opt(`c:${c}`, FINISH_CATEGORIES[c].label)).join("")}</optgroup>`,
     products.length
-      ? `<optgroup label="Products on this job">${products.map((p) => opt(`p:${p.id}`, productLabel(p))).join("")}</optgroup>`
+      ? `<optgroup label="Products on this project">${products.map((p) => opt(`p:${p.id}`, productLabel(p))).join("")}</optgroup>`
       : "",
   ].join("");
 }
@@ -138,7 +138,7 @@ export function roomFinishHtml(doc, room, editingId = null, opts = {}) {
       ${presets.length ? `<select data-fin="preset-pick" aria-label="Preset">${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
       <button type="button" data-fin="preset-apply" title="Replace this room's rules with the preset">Apply preset</button>` : ""}
       <input data-fin="preset-name" type="text" placeholder="Preset name" aria-label="Preset name" />
-      <button type="button" data-fin="preset-save" ${rules.length ? "" : "disabled"} title="Keep these rules on the job, offered for rooms of this use">Save as preset</button>
+      <button type="button" data-fin="preset-save" ${rules.length ? "" : "disabled"} title="Keep these rules on the project, offered for rooms of this use">Save as preset</button>
     </div>
     ${floorFinishesHtml(doc, regions, editingId, {
       whole: false,
@@ -1055,102 +1055,311 @@ function bandHeading(band, bands) {
   return same.length > 1 && index > 0 ? `${label} ${index} of ${same.length}` : label;
 }
 
-function bandLineHtml(doc, band, model, bands, selectedId) {
+const TAB_IDS = ["openings", "finishes", "foundation"];
+
+/** Quantity on the right of a row. A finish with no product keeps its real
+ *  quantity; "No product yet" rides beside it in a muted note, not in a warning colour. */
+function qtyStackHtml(qty, note = "") {
+  return `<span class="qty-stack"><span class="qty">${esc(qty)}</span>${note ? `<span class="qty-note">${esc(note)}</span>` : ""}</span>`;
+}
+
+/** One accordion row: swatch, name, where, quantity, chevron. The panel only exists while the row is open. */
+function accRowHtml({ toggle, attrs = "", open, swatch, name, from = "", where = "", qty = "" }) {
+  return `<div class="acc-item${open ? " open" : ""}" data-insp-item="${esc(toggle)}">
+    <button type="button" class="row" data-insp-toggle="${esc(toggle)}" ${attrs} aria-expanded="${open ? "true" : "false"}">
+      ${lineSwatchHtml(swatch)}
+      <span class="main"><span class="name">${name}${from ? `<span class="from-type">${esc(from)}</span>` : ""}</span><span class="where">${esc(where)}</span></span>
+      ${qty}<span class="chev" aria-hidden="true">▸</span>
+    </button>`;
+}
+
+/** A static row, for things that are a setting rather than a list entry. */
+function staticRowHtml({ swatch, name, where = "", qty = "" }) {
+  return `<div class="row row-static">
+      ${lineSwatchHtml(swatch)}
+      <span class="main"><span class="name">${esc(name)}</span><span class="where">${esc(where)}</span></span>
+      ${qty}
+    </div>`;
+}
+
+/** The finishes that meet an opening, in words, for the opening's own panel. */
+function finishesAtOpening(model, opening, bands) {
+  const from = opening.offset;
+  const to = opening.offset + opening.width;
+  const sill = opening.sill || 0;
+  const head = sill + opening.height;
+  const out = [];
+  for (const band of bands) {
+    if (band.category === "none") continue;
+    const box = bandBox(band);
+    if (!box) continue;
+    const label = bandHeading(band, bands);
+    if (band.unit === "m") {
+      if (opening.category === "door" && Math.min(box.to, to) - Math.max(box.from, from) > 0.02) {
+        out.push({ band, label, text: `Stops at both jambs, ${mm(opening.width)} mm off its length` });
+      }
+      continue;
+    }
+    const overlapX = Math.min(box.to, to) - Math.max(box.from, from) > 0.02;
+    if (coversFace(band, model)) {
+      out.push({ band, label, text: `Around it, ${formatM2(opening.width * opening.height)} netted out` });
+    } else if (overlapX && Math.abs(box.top - sill) <= 0.05) {
+      out.push({ band, label, text: "Runs up to the sill" });
+    } else if (overlapX && Math.abs(box.bottom - head) <= 0.05) {
+      out.push({ band, label, text: "Starts at the head" });
+    } else if (overlapX && box.bottom < head && box.top > sill) {
+      out.push({ band, label, text: "Cut around it" });
+    }
+  }
+  return out;
+}
+
+function openingRowHtml(model, opening, bands, openId) {
+  const open = opening.id === openId;
+  const kind = openingKindLabel(opening);
+  const place = opening.category === "door"
+    ? `Door · ${mm(Math.max(0, opening.offset))} mm from the left`
+    : `${openingPlaceLabel(opening)} · ${mm(Math.max(0, opening.offset))} mm from the left`;
+  const size = opening.head === "arch" && opening.rise > 0
+    ? `${mm(opening.width)} × ${mm(opening.height)}, rise ${mm(opening.rise)}`
+    : `${mm(opening.width)} × ${mm(opening.height)}`;
+  const mark = opening.mark ? `<span class="mark">${esc(opening.mark)}</span>` : "";
+  const head = accRowHtml({
+    toggle: `opening:${opening.id}`,
+    attrs: `data-opening-id="${esc(opening.id)}"`,
+    open,
+    swatch: { kind: "opening" },
+    name: `${mark}${esc(opening.name || kind)}`,
+    where: place,
+    qty: `<span class="qty">${esc(size)}</span>`,
+  });
+  if (!open) return `${head}</div>`;
+  // The real fields (mark, from left, sill, type, size) are moved in by the
+  // inspector, so their listeners and their syncing stay as they are.
+  const here = finishesAtOpening(model, opening, bands);
+  const hereHtml = here.length
+    ? `<div class="fblock">
+        <span class="lbl">Finishes here</span>
+        <div class="acc acc-plain">${here.map(({ band, label, text }) => `<button type="button" class="row row-link" data-insp-goto="band:${esc(band.id)}">
+          ${lineSwatchHtml({ fill: band.fill || finishSwatch(band.category) })}
+          <span class="main"><span class="name">${esc(label)}</span><span class="where">${esc(text)}</span></span>
+          <span class="chev" aria-hidden="true">▸</span></button>`).join("")}</div>
+        <p class="readout">Opens on the Finishes tab.</p>
+      </div>`
+    : "";
+  return `${head}
+    <div class="acc-panel" data-insp-panel="opening:${esc(opening.id)}">
+      <div class="fin-line-fields" data-fin-fields="opening" data-for-opening="${esc(opening.id)}"></div>
+      ${hereHtml}
+    </div>
+  </div>`;
+}
+
+function openingsPaneHtml(model, bands, opts) {
+  const list = model.openings || [];
+  const doors = list.filter((o) => o.category === "door").length;
+  const windows = list.length - doors;
+  const aside = list.length
+    ? `${windows} ${windows === 1 ? "window" : "windows"}, ${doors} ${doors === 1 ? "door" : "doors"}`
+    : "";
+  const rows = list.map((o) => openingRowHtml(model, o, bands, opts.openingId)).join("");
+  return `<section class="insp-sec" data-fin-block="openings">
+    <div class="insp-sec-head"><h3>Openings</h3><span class="aside">${esc(aside)}</span></div>
+    ${rows ? `<div class="acc">${rows}</div>` : '<p class="fin-note">No windows or doors in this wall.</p>'}
+  </section>`;
+}
+
+/** Panel of the finish that comes from the wall type (the computed default): what it is, and how to leave the face bare. */
+function typeFinishPanelHtml(defaults, qty, opts) {
+  const label = FINISH_CATEGORIES[defaults[0].category]?.label || "Finish";
+  const coat = label.toLowerCase();
+  const ask = opts.bareAsk
+    ? `<div class="insp-callout" data-insp-bare>Leave this face bare? The ${esc(coat)} the wall type adds comes off this face only. Paint and tile stay.
+        <div class="fin-btns">
+          <button type="button" class="primary" data-fin="default-remove">Leave bare</button>
+          <button type="button" data-fin="default-keep">Keep it</button>
+        </div></div>`
+    : `<div class="fin-btns"><button type="button" data-fin="default-ask" title="Removes the ${esc(coat)} the wall type adds on this face. Paint and tile stay.">Leave this face bare…</button></div>`;
+  return `<div class="acc-panel" data-insp-panel="band:${esc(defaults[0].id)}">
+    <p class="readout">The wall type puts ${esc(coat)} on both faces. It is counted on this face, net of the openings: ${esc(qty)}.</p>
+    ${ask}
+  </div>`;
+}
+
+/** The box a finish covers, as fields. A linear run (skirting) has a height and a length; a drawn shape is reshaped on the face. */
+function bandBoxFieldsHtml(band, model) {
+  const box = bandBox(band);
+  const field = (name, label, value, disabled = false) => `<label class="f">${label}<span class="fld"><input data-fin="${name}" type="text" inputmode="decimal" autocomplete="off" value="${esc(value)}"${disabled ? " disabled" : ""} /><span class="u">mm</span></span></label>`;
+  if (!box) return "";
+  if (band.outline?.length >= 3) {
+    return `<p class="readout">A drawn shape. Reshape it on the face.</p>`;
+  }
+  if (band.unit === "m" && box.bottom <= 0.02) {
+    return `<div class="grid2">${field("band-top", "Height", mm(box.top))}${field("band-length", "Length", mm(box.to - box.from), true)}</div>`;
+  }
+  return `<div class="grid2">
+    ${field("band-from", "From", mm(box.from))}${field("band-to", "To", mm(box.to))}
+    ${field("band-bottom", "Bottom", mm(box.bottom))}${field("band-top", "Top", mm(box.top))}
+  </div>`;
+}
+
+function addedFinishPanelHtml(doc, band, model, opts, bands) {
+  const spec = FINISH_CATEGORIES[band.category];
+  const label = spec?.label || band.category;
+  const product = finishProductById(doc, band.productId);
+  const bare = band.category === "none";
+  const rule = band.source === "rule";
+  const named = Boolean(product) && !bare;
+  const needs = !named && !bare && Boolean(spec?.needsProduct);
+  if (bare) {
+    return `<div class="acc-panel" data-insp-panel="band:${esc(band.id)}" data-fin-band="${esc(band.id)}">
+      <p class="readout">${esc(bandPlace(band, model))}</p>
+      <div class="fin-btns"><button type="button" data-fin="band-remove">Put it back</button></div>
+    </div>`;
+  }
+  const productHelp = needs
+    ? `Fine to leave this for later. The ${esc(label.toLowerCase())} and its area are already counted. Until you pick one it goes on the BoQ as "${esc(PC_ALLOWANCE_LABEL)}".`
+    : "From the project's products. A new name is added there.";
+  const saved = opts.savedId === band.id ? '<span class="fin-saved">Saved</span>' : "";
+  const where = rule
+    ? `<p class="readout">${esc(ruleLead(doc, [band]))}</p>`
+    : `<p class="readout">${esc(bandPlace(band, model))}</p>${bandBoxFieldsHtml(band, model)}`;
+  const actions = rule
+    ? `<button type="button" data-fin="band-remove-rule" title="Removes the rule from every wall of its room">Remove</button>`
+    : `<button type="button" data-fin="band-edit" title="Open this finish on the face and drag its corners">Reshape on the face ↗</button>
+       <button type="button" class="quiet" data-fin="band-remove">Remove</button>`;
+  return `<div class="acc-panel" data-insp-panel="band:${esc(band.id)}" data-fin-band="${esc(band.id)}">
+    <div class="fblock">
+      <span class="lbl">Product${needs ? ' <span class="fin-pill-soft">Not chosen yet</span>' : ""}${saved}</span>
+      <span class="fld">${productNameField(doc, band.category, { attr: "band-product-name", value: product ? productChoiceLabel(product) : "", listId: `fin-prod-${band.id}`, label: `Product for this ${label}`, placeholder: "Pick one, or leave it for later" })}</span>
+      <p class="readout">${productHelp}</p>
+    </div>
+    <div class="fblock">
+      <span class="lbl">Where · ${esc(formatQty(band.quantity, band.unit))}</span>
+      ${where}
+      <div class="fin-btns">${actions}</div>
+    </div>
+  </div>`;
+}
+
+function finishRowHtml(doc, band, model, bands, opts, { defaults = null } = {}) {
   const spec = FINISH_CATEGORIES[band.category];
   const bare = band.category === "none";
   const product = finishProductById(doc, band.productId);
   const named = Boolean(product) && !bare;
-  const needs = !named && !bare && Boolean(spec?.needsProduct);
-  const fill = band.fill || finishSwatch(band.category);
-  return lineHtml({
+  const needs = !named && !bare && band.source !== "default" && Boolean(spec?.needsProduct);
+  const fromType = Boolean(defaults);
+  const ids = fromType ? defaults.map((b) => b.id) : [band.id];
+  const open = ids.includes(opts.selectedId);
+  const qty = fromType
+    ? defaults.reduce((sum, b) => sum + (Number.isFinite(b.quantity) ? b.quantity : 0), 0)
+    : band.quantity;
+  const qtyText = bare ? "" : formatQty(qty, band.unit || spec?.unit);
+  const swatch = bare ? { kind: "none" } : band.source === "rule" ? { kind: "rule", fill: band.fill || finishSwatch(band.category) } : { fill: band.fill || finishSwatch(band.category) };
+  const head = accRowHtml({
+    toggle: `band:${band.id}`,
     attrs: `data-fin-band="${esc(band.id)}"`,
-    selected: band.id === selectedId,
-    swatch: bare ? { kind: "none" } : band.source === "rule" ? { kind: "rule", fill } : { fill },
-    name: bandHeading(band, bands),
-    place: bandPlace(band, model),
-    prod: named ? productChoiceLabel(product) : needs ? "Needs a product" : "",
-    warn: needs,
-    area: bare ? "" : formatQty(band.quantity, band.unit),
+    open,
+    swatch,
+    name: esc(bandHeading(band, bands)),
+    from: fromType ? "from the wall type" : "",
+    where: named ? productChoiceLabel(product) : bandPlace(band, model),
+    qty: qtyStackHtml(qtyText, needs ? "No product yet" : ""),
   });
+  if (!open) return `${head}</div>`;
+  const panel = fromType
+    ? typeFinishPanelHtml(defaults, qtyText, opts)
+    : addedFinishPanelHtml(doc, band, model, opts, bands);
+  return `${head}${panel}</div>`;
 }
 
-/** Who this wall is: its type, then thickness, status and the side being viewed as pills. */
-function identityHtml(model, identity = {}) {
-  const pills = [];
-  if (Number.isFinite(model.thickness) && model.thickness > 0) pills.push(`${mm(model.thickness)} mm`);
-  if (identity.status) pills.push(identity.status);
-  if (identity.side) pills.push(identity.side);
-  return `<div class="fin-identity" data-fin-block="identity">
-    <p class="fin-id-name">${esc(model.name || "This wall")}</p>
-    <div class="fin-pills">${pills.map((p) => `<span class="fin-pill">${esc(p)}</span>`).join("")}</div>
-  </div>`;
+function finishesPaneHtml(doc, model, bands, opts) {
+  const defaults = bands.filter((b) => b.source === "default" && b.category !== "none" && Number.isFinite(b.quantity));
+  const runs = bands.filter((b) => b.source !== "default" && b.source !== "rule").sort(compareBands);
+  const rules = bands.filter((b) => b.source === "rule").sort(compareBands);
+  const rows = [
+    defaults.length ? finishRowHtml(doc, defaults[0], model, bands, opts, { defaults }) : "",
+    ...runs.map((b) => finishRowHtml(doc, b, model, bands, opts)),
+  ].join("");
+  const count = (defaults.length ? 1 : 0) + runs.length;
+  const aside = `${count} on this face`;
+  const ruleSection = rules.length
+    ? `<section class="insp-sec" data-fin-block="rule">
+      <div class="insp-sec-head"><h3>Room rule</h3></div>
+      <p class="fin-lead">${esc(ruleLead(doc, rules))}</p>
+      <div class="acc">${rules.map((b) => finishRowHtml(doc, b, model, bands, opts)).join("")}</div>
+    </section>`
+    : "";
+  return `<section class="insp-sec" data-fin-block="finishes">
+    <div class="insp-sec-head"><h3>Finishes${opts.identity?.side ? ` · ${esc(opts.identity.side)}` : ""}</h3><span class="aside">${esc(aside)}</span></div>
+    <button type="button" class="btn-top-add" data-fin="add-finish" title="Choose where a new finish goes on this face. Nothing is added until then."><span class="plus">+</span><span>Add a finish on the face</span></button>
+    ${rows ? `<div class="acc">${rows}</div>` : '<p class="fin-note">Nothing on this face yet.</p>'}
+    ${overlapNotesHtml(model, bands)}
+  </section>${ruleSection}`;
+}
+
+/** The footing is an offer when the wall has none; the foundation wall is a separate on/off. The real controls are moved into the slots. */
+function foundationPaneHtml(opts) {
+  const f = opts.foundation || {};
+  const footing = f.footing || "none";
+  const footingWhere = {
+    has: f.footingText || "A footing is under this wall.",
+    offer: "None under this wall yet. Optional.",
+    none: f.footingText || "Not offered for this wall.",
+  }[footing] || "";
+  return `<section class="insp-sec" data-fin-block="foundation">
+    <div class="insp-sec-head"><h3>Foundation</h3><span class="aside">${esc(f.aside || "")}</span></div>
+    <div class="acc">
+      <div class="acc-item" data-insp-item="foundation-wall">
+        ${f.wallApplies === false
+    ? staticRowHtml({ swatch: { fill: "#9aa3ad" }, name: "Foundation wall", where: "Only a ground floor wall has a foundation wall under it." })
+    : `${staticRowHtml({ swatch: { fill: "#9aa3ad" }, name: "Foundation wall", where: "Runs under this wall, from the foundation level up to its base." })}
+        <div class="acc-panel acc-panel-flat" data-wi-slot="foundation-wall"></div>`}
+      </div>
+      <div class="acc-item" data-insp-item="footing" data-footing="${esc(footing)}">
+        ${staticRowHtml({ swatch: { fill: "#c9ccd1" }, name: "Footing", where: footingWhere })}
+        <div class="acc-panel acc-panel-flat" data-wi-slot="footing"></div>
+      </div>
+    </div>
+  </section>
+  <details class="insp-more" data-insp-more${opts.moreOpen ? " open" : ""}>
+    <summary>Foundation size, offset, and draw as its own wall</summary>
+    <div class="insp-more-inner" data-wi-slot="foundation-more"></div>
+  </details>`;
 }
 
 /**
- * The inspector while the face is open. The face is the editor, so this is
- * only a list: who the wall is, the wall row, its openings, the finishes on
- * this face, and the room rule apart. It has no thumbnail, no add form and
- * no coverage box. `opts.selectedId` is the picked band, `opts.openingId`
- * the picked opening, `opts.identity` the status and side shown as pills.
+ * The wall inspector, closed or with its face open. The wall itself (type,
+ * status, height, picture) is pinned above this by the inspector. This is the
+ * part below: a tab bar, then one accordion per tab. One row is open at a
+ * time. `opts.tab` is the tab, `opts.selectedId` the open finish,
+ * `opts.openingId` the open window or door.
  */
-function faceOpenHtml(doc, model, opts) {
+function wallInspectorHtml(doc, model, opts = {}) {
   const bands = model.finishBands || [];
-  const notes = overlapNotesHtml(model, bands);
-  const runs = bands.filter((b) => b.source !== "default" && b.source !== "rule").sort(compareBands);
-  const rules = bands.filter((b) => b.source === "rule").sort(compareBands);
-  const added = runs.filter((b) => b.category !== "none").length;
-  // The size fields are mounted under the selected row by the inspector.
-  // They stay out of the button, and out of the block above this list,
-  // so choosing a wall, an opening, or a finish does not reflow the top.
-  const wall = `<div class="fin-line-host">${lineHtml({
-    attrs: 'data-fin="face-wall"',
-    selected: Boolean(opts.wallSelected),
-    swatch: { fill: "#cfc6b8" },
-    name: "Wall",
-    place: model.name || "This wall",
-    prod: "Drag the top, or type the height",
-    area: `${mm(model.height)} mm`,
-  })}<div class="fin-line-fields" data-fin-fields="wall"></div></div>`;
-  const openings = (model.openings || []).map((o) => {
-    return `<div class="fin-line-host">${lineHtml({
-      attrs: `data-opening-id="${esc(o.id)}"`,
-      selected: o.id === opts.openingId,
-      swatch: { kind: "opening" },
-      name: o.name || openingKindLabel(o),
-      place: `${openingPlaceLabel(o)} · ${mm(Math.max(0, o.offset))} mm from the left`,
-      area: o.head === "arch" && o.rise > 0
-        ? `${mm(o.width)} × ${mm(o.height)}, rise ${mm(o.rise)}`
-        : `${mm(o.width)} × ${mm(o.height)}`,
-    })}<div class="fin-line-fields" data-fin-fields="opening" data-for-opening="${esc(o.id)}"></div></div>`;
-  }).join("");
-  const finishes = runs.map((b) => bandLineHtml(doc, b, model, bands, opts.selectedId)).join("")
-    || '<p class="fin-note">Nothing added on this face yet.</p>';
-  const ruleSection = rules.length
-    ? `<section class="fin-block" data-fin-block="rule">
-      <h3>Room rule</h3>
-      <p class="fin-lead">${esc(ruleLead(doc, rules))}</p>
-      <div class="fin-lines">${rules.map((b) => bandLineHtml(doc, b, model, bands, opts.selectedId)).join("")}</div>
-    </section>`
-    : "";
-  return `<section class="fin-sec fin-open" data-fin-block="face">
-    ${identityHtml(model, opts.identity)}
-    <div class="fin-block" data-fin-block="wall">${wall}</div>
-    <section class="fin-block" data-fin-block="openings">
-      <h3>Openings</h3>
-      <div class="fin-lines">${openings}</div>
-    </section>
-    <section class="fin-block" data-fin-block="finishes">
-      <h3>Finishes on this face</h3>
-      <p class="fin-note fin-tally"><b>${finishCountWords(added)}</b></p>
-      <div class="fin-lines">${finishes}</div>
-      ${notes}
-    </section>
-    ${ruleSection}
+  const tab = TAB_IDS.includes(opts.tab) ? opts.tab : "openings";
+  const defaults = bands.filter((b) => b.source === "default" && b.category !== "none" && Number.isFinite(b.quantity));
+  const runs = bands.filter((b) => b.source !== "default" && b.source !== "rule");
+  const finishCount = (defaults.length ? 1 : 0) + runs.length;
+  const foundation = opts.foundation || {};
+  const badge = (text) => `<span class="insp-count">${esc(text)}</span>`;
+  const tabs = [
+    ["openings", "Openings", badge(String((model.openings || []).length))],
+    ["finishes", "Finishes", badge(String(finishCount))],
+    ["foundation", "Foundation", badge(foundation.badge || "")],
+  ].map(([id, label, count]) => `<button type="button" role="tab" class="insp-tab" data-insp-tab="${id}" aria-selected="${tab === id ? "true" : "false"}">${label}${id === "foundation" && !foundation.badge ? "" : count}</button>`).join("");
+  const pane = tab === "openings"
+    ? openingsPaneHtml(model, bands, opts)
+    : tab === "finishes" ? finishesPaneHtml(doc, model, bands, opts) : foundationPaneHtml(opts);
+  return `<section class="fin-sec fin-open insp" data-fin-block="face" data-insp-tab-now="${tab}">
+    <div class="insp-tabs" role="tablist" aria-label="Wall sections">${tabs}</div>
+    ${pane}
   </section>`;
 }
 
 export function faceFinishHtml(doc, model, opts = {}) {
-  if (opts.faceOpen) return faceOpenHtml(doc, model, opts);
+  // The closed wall and the open face are one inspector, entered from different places.
+  if (opts.faceOpen || opts.bill) return wallInspectorHtml(doc, model, opts);
   const bands = model.finishBands || [];
   const first = "wallTile";
   const bill = Boolean(opts.bill);
@@ -1229,7 +1438,7 @@ export function productsHtml(doc, { open = false } = {}) {
     .map((c) => ({ category: c, items: products.filter((p) => p.category === c) }))
     .filter((g) => g.items.length);
   return `<details class="fin-sec" data-fin-block="products"${open ? " open" : ""}>
-    <summary>Products on this job (${products.length})</summary>
+    <summary>Products on this project (${products.length})</summary>
     ${groups.map((g) => g.items.map((p) => `<div class="fin-row" data-fin-product="${esc(p.id)}">
       <span class="fin-grow">${esc(productLabel(p))}${p.boxCoverage ? ` · ${p.boxCoverage} m²/box` : ""}${p.wasteFactor !== null ? ` · ${Math.round(p.wasteFactor * 100)}% waste` : ""}${p.rateRef ? ` · ${esc(p.rateRef)}` : ""}</span>
       <button type="button" data-fin="product-library" title="Add this product to the firm's rate book, unpriced (owner only)">Save to firm library</button>
@@ -1251,6 +1460,6 @@ export function productsHtml(doc, { open = false } = {}) {
       <button type="button" data-fin="product-add">Add product</button>
     </div>
     </div>
-    <p class="fin-note">External finish and wall volume are set in Document › Project › Job settings.</p>
+    <p class="fin-note">External finish and wall volume are set in Document › Project › Project settings.</p>
   </details>`;
 }

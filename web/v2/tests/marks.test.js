@@ -20,6 +20,8 @@ import {
   sizedTypeName,
   splitWindowType,
   windowsOfMark,
+  matchingWindowMark,
+  rejoinWindowType,
 } from "../marks.js";
 
 const pack = normalizePackUnits(
@@ -158,6 +160,51 @@ test("a repeated door number or a window mark on two different sizes is repaired
   ]);
   ensureOpeningMarks(doc, pack);
   assert.deepEqual(doc.openings.map((o) => o.mark), ["D1", "D2", "W1", "W2"]);
+});
+
+test("a window resized back to an existing type's size becomes that type again", () => {
+  const doc = jobDoc([{ id: "a", sku: WIN }, { id: "b", sku: WIN }]);
+  ensureOpeningMarks(doc, pack);
+  assert.equal(splitWindowType(doc, pack, byId(doc, "b")), "W2");
+  byId(doc, "b").width = 1.5;
+  assert.equal(rejoinWindowType(doc, pack, byId(doc, "b"), "type"), null, "a new size keeps W2");
+  assert.equal(byId(doc, "b").mark, "W2");
+
+  byId(doc, "b").width = 1.2;
+  assert.equal(matchingWindowMark(doc, pack, byId(doc, "b")), "W1");
+  assert.equal(rejoinWindowType(doc, pack, byId(doc, "b"), "type"), "W1");
+  assert.equal(byId(doc, "b").mark, "W1");
+  assert.equal(byId(doc, "b").width, null, "it takes the type's stored size, which draws the same");
+  assert.deepEqual(doc.openings.map((o) => o.mark), ["W1", "W1"]);
+});
+
+test("one window of a type can rejoin an existing size while the rest of its type stays", () => {
+  const doc = jobDoc([
+    { id: "a", sku: WIN },
+    { id: "b", sku: WIN, width: 1.5 },
+    { id: "c", sku: WIN, width: 1.5 },
+  ]);
+  ensureOpeningMarks(doc, pack);
+  assert.deepEqual(doc.openings.map((o) => o.mark), ["W1", "W2", "W2"]);
+  byId(doc, "b").width = null;
+  assert.equal(rejoinWindowType(doc, pack, byId(doc, "b"), "type"), null, "the other W2 is still 1500 wide");
+  assert.equal(byId(doc, "b").mark, "W2");
+  assert.equal(rejoinWindowType(doc, pack, byId(doc, "b"), "opening"), "W1");
+  assert.deepEqual(doc.openings.map((o) => o.mark), ["W1", "W1", "W2"]);
+  assert.equal(byId(doc, "c").width, 1.5);
+});
+
+test("resizing every window of a type onto an existing size joins that type", () => {
+  const doc = jobDoc([
+    { id: "a", sku: WIN },
+    { id: "b", sku: WIN, width: 1.5 },
+    { id: "c", sku: WIN, width: 1.5 },
+  ]);
+  ensureOpeningMarks(doc, pack);
+  byId(doc, "b").width = null;
+  byId(doc, "c").width = null;
+  assert.equal(rejoinWindowType(doc, pack, byId(doc, "b"), "type"), "W1");
+  assert.deepEqual(doc.openings.map((o) => o.mark), ["W1", "W1", "W1"]);
 });
 
 test("a split-off window becomes a new type whose size no longer follows the old one", () => {

@@ -26,7 +26,7 @@ export const STANDARD_COLOURS = [
   { hex: "#1a1612", name: "Black" },
   { hex: "#5c5c58", name: "Dark grey" },
   { hex: "#9a968e", name: "Light grey" },
-  { hex: "#e82829", name: "Red" },
+  { hex: "#941519", name: "Red" },
   { hex: "#2f5d8a", name: "Blue" },
   { hex: "#3f7a4a", name: "Green" },
 ];

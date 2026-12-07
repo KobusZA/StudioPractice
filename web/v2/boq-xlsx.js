@@ -110,7 +110,7 @@ function billSheet({ rows, jobNumber, clientName, rateBookName, effective, prepa
 
   writeMerged(cells, merges, 1, "BILL OF QUANTITIES", STYLE.title);
   writeMerged(cells, merges, 2, "Measured from the drawing", STYLE.subtitle);
-  writePair(cells, 4, "Job no.", jobNumber, "Client", clientName);
+  writePair(cells, 4, "Project no.", jobNumber, "Client", clientName);
   writePair(cells, 5, "Rate book", rateBookName, effective ? "Effective" : "", effective);
   writePair(cells, 6, "Prepared", preparedLabel, "", "");
   headerCells(cells, headerRow);

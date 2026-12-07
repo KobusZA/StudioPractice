@@ -825,7 +825,7 @@ export function openStore(queryable, { orgId, userId, role }) {
         [orgId, projectId],
       );
       if (Number(counted[0].n) >= MAX_VISUALIZATIONS) {
-        throw new ValidationError(`This job already has ${MAX_VISUALIZATIONS} pictures. Remove one to keep another.`);
+        throw new ValidationError(`This project already has ${MAX_VISUALIZATIONS} pictures. Remove one to keep another.`);
       }
       await q(`select id from org where id = $1 for update`, [orgId]);
       const { rows: used } = await q(
@@ -1324,7 +1324,7 @@ export function openStore(queryable, { orgId, userId, role }) {
       if (!rows[0]) return null;
       if (Number(rows[0].projects) > 0) {
         throw new ValidationError(
-          `${Number(rows[0].projects)} job${Number(rows[0].projects) === 1 ? " is" : "s are"} priced against this book. Duplicate it and edit the copy instead.`,
+          `${Number(rows[0].projects)} project${Number(rows[0].projects) === 1 ? " is" : "s are"} priced against this book. Duplicate it and edit the copy instead.`,
         );
       }
       await q(
@@ -2618,9 +2618,9 @@ export function openStore(queryable, { orgId, userId, role }) {
       const before = await this.getCertificate(certificateId);
       if (before?.status === "draft" && before.ceiling?.excess > 0) {
         throw new ValidationError(
-          `this job's fee is a ceiling, and this certificate goes R${before.ceiling.excess.toFixed(2)} `
+          `this project's fee is a ceiling, and this certificate goes R${before.ceiling.excess.toFixed(2)} `
           + `past it. Write down R${before.ceiling.excess.toFixed(2)} as "fee ceiling" first, `
-          + "or take the ceiling off the job if the fee has been renegotiated",
+          + "or take the ceiling off the project if the fee has been renegotiated",
         );
       }
       const { rows } = await q(
@@ -2792,7 +2792,7 @@ const REGISTER_COLUMNS = `
   p.created_at, p.deleted_at, d.id as drawing_id,
   -- Logging time does not touch the project row, and editing the drawing
   -- does not either. "Date edited" is the latest of the three, or it would
-  -- leave a job that only had hours logged sitting where it was opened.
+  -- leave a project that only had hours logged sitting where it was opened.
   greatest(
     p.updated_at,
     d.updated_at,
@@ -3388,7 +3388,7 @@ async function assertUnderlayAssets(q, { orgId, projectId, ids }) {
     [orgId, projectId, ids],
   );
   if (rows.length !== ids.length) {
-    throw new ValidationError("That drawing points at a plan file this job does not have");
+    throw new ValidationError("That drawing points at a plan file this project does not have");
   }
 }
 

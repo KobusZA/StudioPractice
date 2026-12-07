@@ -354,7 +354,7 @@ function drillHtml(person) {
   return `
     <div class="tm-drill">
       <div class="tm-mix">${mix || `<span class="muted">No time logged in this period.</span>`}</div>
-      ${jobs ? `<table class="grid"><thead><tr><th>Job</th><th class="num">Hours</th><th class="num">Captured</th></tr></thead>
+      ${jobs ? `<table class="grid"><thead><tr><th>Project</th><th class="num">Hours</th><th class="num">Captured</th></tr></thead>
         <tbody>${jobs}</tbody></table>` : ""}
       <h3 class="sec">What they wrote</h3>
       ${log || `<p class="note-line">Nothing to show.</p>`}
@@ -372,7 +372,7 @@ function paint(host) {
     <div class="tpl team">
       <h1>People</h1>
       ${tabsHtml()}
-      <p class="note-line">What everybody did, on which jobs, and what it was worth. Value is
+      <p class="note-line">What everybody did, on which projects, and what it was worth. Value is
         <b>captured</b> (hours &times; rate when logged), not money received. Utilisation is logged hours
         over an ${period.standardDayHours}-hour weekday (a 40-hour week); leave and public holidays are not known,
         so an empty weekday means leave <i>or</i> an unfilled timesheet.</p>
@@ -399,7 +399,7 @@ function paint(host) {
         ${tile("Billed of captured", pct(firm.billedPct), `${money(firm.billed)} on issued certificates`)}
         ${tile("Not yet billed", money(firm.unbilled), `${money(firm.staleUnbilled)} older than 30 days`,
     firm.staleUnbilled > 0 ? "flag" : "dim")}
-        ${tile("Jobs worked on", String(firm.projectCount), `${firm.entries} time entries`)}
+        ${tile("Projects worked on", String(firm.projectCount), `${firm.entries} time entries`)}
         ${tile("Description quality", String(firm.thinEntries), `thin entries &middot; ${firm.lateEntries} logged late`,
     firm.thinEntries || firm.lateEntries ? "flag" : "dim")}
       </div>
@@ -414,8 +414,8 @@ function paint(host) {
           ${th("captured", "Captured")}
           ${th("rate", "Per hour")}
           <th class="num">Billed</th>
-          <th class="num">Jobs</th>
-          <th>Top job</th>
+          <th class="num">Projects</th>
+          <th>Top project</th>
           <th>Flags</th>
         </tr></thead>
         <tbody>
@@ -437,10 +437,10 @@ function paint(host) {
         </tbody>
       </table>
 
-      <h3 class="sec">Jobs by person</h3>
+      <h3 class="sec">Projects by person</h3>
       ${report.projects.length ? `
       <table class="grid">
-        <thead><tr><th>Job</th><th class="num">Hours</th><th class="num">Captured</th><th>Who worked on it</th></tr></thead>
+        <thead><tr><th>Project</th><th class="num">Hours</th><th class="num">Captured</th><th>Who worked on it</th></tr></thead>
         <tbody>${report.projects.map((job) => `
           <tr><td><span class="code-cell">${esc(job.code || "no code")}</span><em>${esc(job.name || "")}</em></td>
             <td class="num">${hrs(job.hours)}</td><td class="num">${money(job.captured)}</td>

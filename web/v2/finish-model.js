@@ -553,7 +553,7 @@ function defaultNetOfOutlines(piece, openings, outlines) {
 function bandMeta(doc, item, warnings, label) {
   const product = finishProductById(doc, item.productId);
   if (item.productId && !product) {
-    warnings.push(`${label} names a finish product that is no longer on this job; it is priced as the ${FINISH_CATEGORIES[item.category]?.label?.toLowerCase() || "category"} allowance.`);
+    warnings.push(`${label} names a finish product that is no longer on this project; it is priced as the ${FINISH_CATEGORIES[item.category]?.label?.toLowerCase() || "category"} allowance.`);
   }
   const category = product?.category || item.category || null;
   if (!category) return null;

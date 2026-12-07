@@ -28,11 +28,11 @@ export class NavigationBlocked extends Error {
 }
 
 export const UNCONFIRMED_MESSAGE =
-  "This job still has changes the server has not confirmed. It stays open until they land - "
+  "This project still has changes the server has not confirmed. It stays open until they land - "
   + "check your connection and try again.";
 
 export const CONFLICT_MESSAGE =
-  "This drawing changed somewhere else. Choose which version to keep before opening another job.";
+  "This drawing changed somewhere else. Choose which version to keep before opening another project.";
 
 /**
  * The one gate in front of every navigation. Write what is pending, then check:
@@ -56,7 +56,7 @@ export async function flushForNavigation(sync) {
 export async function openJob({ cloud, sync, projectId, apply }) {
   await flushForNavigation(sync);
   const opened = await cloud.openProject(projectId);
-  if (!opened?.drawing) throw new Error("That job came back without a drawing");
+  if (!opened?.drawing) throw new Error("That project came back without a drawing");
   apply?.(opened);
   return opened;
 }
@@ -74,14 +74,14 @@ export async function openJob({ cloud, sync, projectId, apply }) {
 export async function createJob({
   cloud, sync, doc, name = null, packId = null, openDrawingId = null, apply,
 }) {
-  if (!doc?.id) throw new Error("a new job needs a document with an id");
+  if (!doc?.id) throw new Error("a new project needs a document with an id");
   if (openDrawingId && doc.id === openDrawingId) {
-    throw new Error("a new job cannot reuse the open drawing's id");
+    throw new Error("a new project cannot reuse the open drawing's id");
   }
   await flushForNavigation(sync);
   const payload = { ...doc, packId: doc.packId ?? packId ?? null };
   const project = await cloud.createProject({ name, doc: payload, packId: payload.packId });
-  if (!project?.drawing) throw new Error("The new job came back without a drawing");
+  if (!project?.drawing) throw new Error("The new project came back without a drawing");
   const opened = { project, drawing: project.drawing };
   apply?.(opened);
   return opened;
@@ -98,7 +98,7 @@ export async function createJob({
  */
 export async function duplicateJob({ cloud, projectId, sourceDrawingId = null }) {
   const copy = await cloud.duplicateProject(projectId);
-  if (!copy) throw new Error("That job could not be duplicated");
+  if (!copy) throw new Error("That project could not be duplicated");
   const copyDrawingId = copy.drawing?.id ?? copy.drawingId ?? null;
   if (sourceDrawingId && copyDrawingId && copyDrawingId === sourceDrawingId) {
     throw new Error("the copy came back with the original's drawing id");
@@ -120,7 +120,7 @@ export async function renameJob({
 }) {
   if (open) await flushForNavigation(sync);
   const project = await cloud.renameProject(projectId, name);
-  if (!project) throw new Error("That job could not be renamed");
+  if (!project) throw new Error("That project could not be renamed");
   if (open && project.drawing) adopt?.(project.drawing);
   return project;
 }

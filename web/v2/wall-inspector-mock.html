@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>StudioPractice — wall inspector, proposal</title>
+<link rel="icon" href="../logo.png" type="image/png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../shared/tokens.css" />
+<style>
+  :root {
+    --line: #D5D7DC;
+    --dock: 330px;
+    --paint: #e3c77a;
+    --tile: #8fb3c9;
+    --skirt: #6b4a2e;
+    --plaster: #cfc6b8;
+    --window: #3a5f7a;
+    --door: var(--copper);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg-primary); color: var(--ink); font-family: var(--font-ui); font-size: 14px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+
+  .note {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 8px 14px; background: var(--chrome); color: #f3eee4; font-size: 12px; line-height: 1.5;
+  }
+  .note strong { font-family: var(--font-display); font-weight: 560; font-size: 14px; }
+  .note span { opacity: 0.85; flex: 1 1 320px; }
+  .seg { display: inline-flex; border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-sm); overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: #f3eee4; padding: 3px 12px; font-size: 12px; }
+  .seg button.on { background: #f3eee4; color: var(--chrome); font-weight: 600; }
+
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--dock); min-height: 0; }
+  .workspace.compare { grid-template-columns: minmax(0, 1fr) var(--dock) var(--dock); }
+
+  .stage { position: relative; min-width: 0; min-height: 0; background: #fff; border-right: 1px solid var(--line); }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage-hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--ink-muted); }
+  .plan-wall { cursor: pointer; }
+  .plan-op { cursor: pointer; }
+
+  /* ---- inspector shell, as in the app ---- */
+  .dock { display: flex; flex-direction: column; min-height: 0; background: var(--bg-elevated); border-left: 1px solid var(--line); }
+  .dock > header {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    padding: 10px 12px 9px; background: var(--chrome); color: #fff; flex-shrink: 0; min-width: 0;
+  }
+  .dock > header .head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .dock > header h2 { margin: 0; font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
+  .dock > header .kicker { font-size: 11px; color: rgba(255,255,255,0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .back { border: 0; background: transparent; padding: 0; color: #FFB3B3; font-size: 0.8rem; }
+  .back:hover { color: #fff; }
+  .dock-label { padding: 4px 12px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); background: var(--bg-tertiary); border-bottom: 1px solid var(--line); }
+  .body { flex: 1; min-height: 0; overflow: auto; }
+
+  .sec { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .sec:last-child { border-bottom: 0; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+  .sec-head h3 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+  .sec-head .aside { font-size: 12px; color: var(--ink-muted); }
+
+  .type-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .type-btn {
+    display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; text-align: left;
+    border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius: var(--radius-sm); background: #fff;
+  }
+  .type-btn i { width: 10px; height: 10px; border-radius: 2px; background: var(--ink); flex-shrink: 0; }
+  .type-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .type-btn em { font-style: normal; color: var(--ink-muted); font-size: 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--hairline-strong); background: #fff; }
+  button.pill:hover { background: var(--bg-hover); }
+  .pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: var(--ok-tint); }
+  .pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: var(--warn-tint); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-soft); min-width: 0; }
+  .fld { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; min-width: 0; }
+  .fld input, .fld select { border: 0; background: transparent; padding: 5px 7px; width: 100%; min-width: 0; outline: none; color: var(--ink); }
+  .fld .u { padding: 0 7px 0 0; color: var(--ink-muted); font-size: 12px; }
+  .fld:focus-within { border-color: var(--copper); box-shadow: var(--focus-ring); }
+  .fld.warn { border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+  .readout { font-size: 12px; color: var(--ink-muted); margin: 6px 0 0; }
+
+  .face-tabs { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+  .face-tabs button { border: 0; background: #fff; padding: 2px 9px; font-size: 12px; color: var(--ink-soft); }
+  .face-tabs button.on { background: var(--chrome); color: #fff; }
+
+  .elev { position: relative; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fbfbfa; }
+  .elev svg { display: block; width: 100%; height: auto; }
+  .elev [data-pick] { cursor: pointer; }
+  .elev-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--ink-muted); }
+  .link { border: 0; background: transparent; padding: 0; color: var(--copper); font-weight: 600; font-size: 12px; }
+  .link:hover { text-decoration: underline; }
+
+  .rows { display: flex; flex-direction: column; }
+  .row {
+    display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 10px; align-items: center; gap: 8px;
+    padding: 6px 4px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; width: 100%;
+  }
+  .row:hover, .row.hot { background: var(--bg-hover); }
+  .row .sw { width: 12px; height: 12px; border-radius: 2px; border: 1px solid rgba(1,28,64,0.18); }
+  .row .sw.win { background: #fff; border: 1.5px solid var(--window); }
+  .row .sw.door { background: #fff; border: 1.5px solid var(--door); }
+  .row .main { min-width: 0; }
+  .row .name { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .where { display: block; font-size: 12px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .qty { font-size: 12px; color: var(--ink-soft); text-align: right; white-space: nowrap; }
+  .row .qty.warn { color: var(--warn); font-weight: 600; }
+  .row .chev { color: var(--ink-muted); font-size: 12px; }
+  .row .mark { display: inline-block; min-width: 24px; margin-right: 4px; color: var(--ink-muted); font-weight: 600; }
+  .row.sub { padding-left: 12px; }
+  .from-type { font-size: 11px; color: var(--ink-muted); font-weight: 400; margin-left: 4px; }
+
+  .add { margin-top: 6px; }
+  .btn { border: 1px solid #C3C9D2; background: #fff; border-radius: var(--radius-sm); padding: 4px 10px; font-size: 12px; }
+  .btn:hover { border-color: #8C98A0; background: #E8EBEE; }
+  .btn.primary { background: var(--copper); border-color: var(--copper); color: #fff; }
+  .btn.primary:hover { background: var(--copper-dark); }
+  .btn.quiet { border-color: transparent; color: var(--ink-soft); }
+
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--bg-tertiary); font-size: 12px; color: var(--ink-soft); }
+  .stepper .host { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stepper .host b { color: var(--ink); }
+  .stepper .nav { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .stepper .nav button { width: 24px; height: 22px; border: 1px solid var(--line); background: #fff; border-radius: var(--radius-sm); padding: 0; line-height: 1; }
+  .stepper .nav button:disabled { opacity: 0.4; cursor: default; }
+
+  .callout { margin-top: 8px; padding: 7px 9px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.45; background: var(--warn-tint); color: #5b3f12; }
+  .callout.info { background: var(--bg-tertiary); color: var(--ink-soft); }
+  .callout .btns { display: flex; gap: 6px; margin-top: 6px; }
+
+  details.more { border-top: 1px solid var(--line); }
+  details.more > summary { list-style: none; padding: 8px 12px; font-size: 12px; color: var(--ink-soft); cursor: pointer; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  details.more > summary::before { content: "▸"; display: inline-block; width: 12px; color: var(--ink-muted); }
+  details.more[open] > summary::before { content: "▾"; }
+  details.more .inner { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: var(--chrome); color: #fff; padding: 7px 14px; border-radius: var(--radius-md); font-size: 12px;
+    box-shadow: var(--lift-2); opacity: 0; transition: opacity var(--t);
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ---- today's panel, for comparison ---- */
+  .today .body { font-size: 13px; }
+  .today .blk { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .today .lbl { font-size: 12px; color: var(--ink-soft); }
+  .today .bar { display: flex; gap: 6px; align-items: center; }
+  .today .card { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; background: #fff; }
+  .today .card b { display: block; }
+  .today .card small { color: var(--ink-muted); }
+  .today h4 { margin: 4px 0 0; font-size: 13px; }
+  .today .flag { font-size: 11px; color: var(--fail); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="note">
+    <strong>Wall inspector</strong>
+    <span>Click the wall, a window, a door, or a finish, on the plan, the picture, or the list. Esc or ← Wall goes back. ← and → step through the openings or finishes.</span>
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-mode="proposed" class="on">Proposed</button>
+      <button type="button" data-mode="compare">Beside today</button>
+    </div>
+  </div>
+
+  <div class="workspace" id="ws">
+    <div class="stage">
+      <svg id="plan" viewBox="0 0 900 600" preserveAspectRatio="xMidYMid meet" aria-label="Plan"></svg>
+      <div class="stage-hint">Plan · L0 · Kitchen. The north wall is selected.</div>
+    </div>
+
+    <aside class="dock" id="dock" aria-label="Inspector">
+      <header>
+        <div class="head">
+          <button type="button" class="back" id="back" hidden>← Wall</button>
+          <h2 id="title">Wall</h2>
+        </div>
+        <span class="kicker" id="kicker"></span>
+      </header>
+      <div class="body" id="body"></div>
+    </aside>
+
+    <aside class="dock today" id="today" hidden aria-label="Today's inspector">
+      <header>
+        <div class="head"><h2>Wall</h2></div>
+        <span class="kicker">ssbrq1x</span>
+      </header>
+      <div class="dock-label">Today, same wall</div>
+      <div class="body" id="today-body"></div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---- the wall ---------------------------------------------------------------
+const WALL = {
+  name: "Kitchen, north",
+  type: "Masonry wall 110 mm",
+  thickness: 110,
+  length: 6.4,
+  height: 2.7,
+  base: "L0", top: "Up to next level (L1.1)",
+};
+
+// Offsets are metres from the left of the Kitchen side.
+const OPENINGS = [
+  { id: "W1", kind: "window", type: "Window-Fixed 1150 × 900", w: 1.15, h: 0.9, sill: 1.5, off: 0.4, sharing: 0 },
+  { id: "D1", kind: "door", type: "Door-Interior-Single 4-panel 850 × 2100", w: 0.85, h: 2.1, sill: 0, off: 1.9, sharing: 3 },
+  { id: "W2", kind: "window", type: "Window-Fixed 600 × 900", w: 0.6, h: 0.9, sill: 0.9, off: 3.1, sharing: 2 },
+  { id: "D2", kind: "door", type: "Sliding door 1800 × 2100", w: 1.8, h: 2.1, sill: 0, off: 4.2, sharing: 0 },
+];
+
+const FINISHES = {
+  kitchen: [
+    { id: "plaster-k", cat: "plaster", label: "Plaster", fromType: true, product: "Cement plaster 15 mm", box: [0, 6.4, 0, 2.7], qty: "10.14 m²", where: "Whole face, from the wall type" },
+    { id: "paint-k", cat: "paint", label: "Paint", product: "Plascon Wall & All · Ivory", box: [0, 6.4, 0, 2.7], qty: "9.06 m²", where: "Whole face, off the tile" },
+    { id: "tile-k", cat: "tile", label: "Wall tile", product: "", needs: true, box: [0, 1.8, 0.9, 1.5], qty: "1.08 m²", where: "Under the window W1, 0.9 m to 1.5 m" },
+    { id: "skirt-k", cat: "skirt", label: "Skirting", product: "Meranti 70 mm", box: [0, 6.4, 0, 0.1], qty: "3.75 m", unit: "m", where: "Along the floor, stops at the doors" },
+  ],
+  outside: [
+    { id: "plaster-o", cat: "plaster", label: "Plaster", fromType: true, product: "Cement plaster 15 mm", box: [0, 6.4, 0, 2.7], qty: "10.14 m²", where: "Whole face, from the wall type" },
+    { id: "paint-o", cat: "paint", label: "Paint", product: "Plascon Exterior · Stone", box: [0, 6.4, 0, 2.7], qty: "10.14 m²", where: "Whole face" },
+  ],
+};
+
+const SWATCH = { plaster: "var(--plaster)", paint: "var(--paint)", tile: "var(--tile)", skirt: "var(--skirt)" };
+const KIND = { window: "Window", door: "Door" };
+
+const state = {
+  view: "wall",        // wall | opening | finish
+  id: null,
+  side: "kitchen",
+  status: "Proposed",
+  footing: false,
+  bareAsk: false,
+  hot: null,
+  mode: "proposed",
+};
+
+const $ = (id) => document.getElementById(id);
+const mm = (m) => Math.round(m * 1000);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function finishes() { return FINISHES[state.side]; }
+function sideName(side = state.side) { return side === "kitchen" ? "Kitchen side" : "Outside"; }
+/** The outside face reads the wall from the other end. */
+function offOnFace(o) { return state.side === "kitchen" ? o.off : WALL.length - o.off - o.w; }
+function opening(id) { return OPENINGS.find((o) => o.id === id); }
+function finish(id) { return finishes().find((f) => f.id === id); }
+
+// ---- the elevation picture ---------------------------------------------------
+function elevationSvg({ width = 306, height = 150, focus = null } = {}) {
+  const pad = 10;
+  const s = Math.min((width - pad * 2) / WALL.length, (height - pad * 2 - 10) / WALL.height);
+  const x0 = (width - WALL.length * s) / 2;
+  const yb = height - pad - 8;
+  const X = (m) => x0 + m * s;
+  const Y = (m) => yb - m * s;
+  const parts = [];
+  parts.push(`<defs>
+    <pattern id="tileHatch" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#d6e4ee"/><path d="M0 6 L6 0" stroke="#8fb3c9" stroke-width="1"/>
+    </pattern>
+  </defs>`);
+  // Wall and plaster.
+  parts.push(`<rect x="${X(0)}" y="${Y(WALL.height)}" width="${WALL.length * s}" height="${WALL.height * s}" fill="#eee8dd" stroke="#011C40" stroke-width="1.2"/>`);
+  const dimmed = (kind, id) => {
+    if (!focus) return 1;
+    return focus.kind === kind && focus.id === id ? 1 : 0.35;
+  };
+  for (const f of finishes()) {
+    const [a, b, lo, hi] = f.box;
+    const sel = focus?.kind === "finish" && focus.id === f.id;
+    const hot = state.hot === f.id;
+    const fill = f.cat === "paint" ? "rgba(227,199,122,0.42)" : f.cat === "tile" ? "url(#tileHatch)" : f.cat === "skirt" ? "#6b4a2e" : "rgba(207,198,184,0.0)";
+    const stroke = sel || hot ? "var(--copper)" : "none";
+    const op = focus?.kind === "finish" ? (sel ? 1 : 0.3) : focus ? 0.55 : 1;
+    // The plaster has no fill of its own; it is the wall colour. Its hit area is the whole face.
+    parts.push(`<rect data-pick="finish:${f.id}" x="${X(a)}" y="${Y(hi)}" width="${(b - a) * s}" height="${(hi - lo) * s}"
+      fill="${fill}" opacity="${op}" stroke="${stroke}" stroke-width="${sel ? 2 : 1.5}" ${f.cat === "plaster" && !sel ? 'fill-opacity="0"' : ""}/>`);
+    if (sel && f.cat === "plaster") {
+      parts.push(`<rect x="${X(a) + 1}" y="${Y(hi) + 1}" width="${(b - a) * s - 2}" height="${(hi - lo) * s - 2}" fill="rgba(148,21,25,0.06)" stroke="var(--copper)" stroke-width="2" pointer-events="none"/>`);
+    }
+  }
+  // Openings sit on top of the finishes and net them out.
+  for (const o of OPENINGS) {
+    const off = offOnFace(o);
+    const sel = focus?.kind === "opening" && focus.id === o.id;
+    const hot = state.hot === o.id;
+    const colour = o.kind === "door" ? "var(--door)" : "var(--window)";
+    const op = dimmed("opening", o.id);
+    parts.push(`<g data-pick="opening:${o.id}" opacity="${op}">
+      <rect x="${X(off)}" y="${Y(o.sill + o.h)}" width="${o.w * s}" height="${o.h * s}" fill="#fff" stroke="${sel || hot ? "var(--copper)" : colour}" stroke-width="${sel ? 2.4 : hot ? 2 : 1.3}"/>
+      ${o.kind === "door"
+        ? `<path d="M${X(off) + 2} ${Y(o.sill + o.h) + 2} L${X(off + o.w / 2)} ${Y(o.sill + 0.05)} L${X(off + o.w) - 2} ${Y(o.sill + o.h) + 2}" fill="none" stroke="${colour}" stroke-width="0.8" stroke-dasharray="3 2"/>`
+        : `<line x1="${X(off)}" y1="${Y(o.sill + o.h / 2)}" x2="${X(off + o.w)}" y2="${Y(o.sill + o.h / 2)}" stroke="${colour}" stroke-width="0.6"/>`}
+      <text x="${X(off + o.w / 2)}" y="${Y(o.sill + o.h) - 3}" text-anchor="middle" font-size="9" fill="${sel ? "var(--copper)" : "#3E5168"}" font-weight="${sel ? 700 : 600}">${o.id}</text>
+    </g>`);
+  }
+  // Dimensions for the focused opening: from the left, and the sill.
+  if (focus?.kind === "opening") {
+    const o = opening(focus.id);
+    const off = offOnFace(o);
+    const y = yb + 8;
+    parts.push(`<g stroke="var(--copper)" stroke-width="0.8" fill="var(--copper)" font-size="9" pointer-events="none">
+      <line x1="${X(0)}" y1="${y}" x2="${X(off)}" y2="${y}"/>
+      <line x1="${X(0)}" y1="${y - 3}" x2="${X(0)}" y2="${y + 3}"/><line x1="${X(off)}" y1="${y - 3}" x2="${X(off)}" y2="${y + 3}"/>
+      <text x="${X(off / 2)}" y="${y - 2}" text-anchor="middle" stroke="none">${mm(off)}</text>
+      ${o.sill > 0 ? `<line x1="${X(off + o.w) + 6}" y1="${Y(0)}" x2="${X(off + o.w) + 6}" y2="${Y(o.sill)}"/>
+      <text x="${X(off + o.w) + 9}" y="${Y(o.sill / 2) + 3}" stroke="none">${mm(o.sill)}</text>` : ""}
+    </g>`);
+  }
+  // Floor line.
+  parts.push(`<line x1="${X(0) - 6}" y1="${yb}" x2="${X(WALL.length) + 6}" y2="${yb}" stroke="#011C40" stroke-width="1"/>`);
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Wall elevation, ${sideName()}">${parts.join("")}</svg>`;
+}
+
+// ---- the plan ----------------------------------------------------------------
+function planSvg() {
+  const s = 100;           // px per metre
+  const ox = 130, oy = 120;
+  const W = 6.4, D = 3.8, t = 0.11;
+  const X = (m) => ox + m * s;
+  const Y = (m) => oy + m * s;
+  const walls = [];
+  const wallSel = state.view === "wall";
+  const stroke = (on) => on ? "var(--copper)" : "#011C40";
+  // The selected wall: the top edge, with the openings cut out.
+  const cuts = OPENINGS.map((o) => [o.off, o.off + o.w]).sort((a, b) => a[0] - b[0]);
+  let at = 0;
+  const pieces = [];
+  for (const [a, b] of cuts) { pieces.push([at, a]); at = b; }
+  pieces.push([at, W]);
+  for (const [a, b] of pieces) {
+    walls.push(`<rect class="plan-wall" data-pick="wall" x="${X(a)}" y="${Y(-t)}" width="${(b - a) * s}" height="${t * s}" fill="${wallSel ? "rgba(148,21,25,0.85)" : "#011C40"}"/>`);
+  }
+  // The other three walls.
+  walls.push(`<rect x="${X(-t)}" y="${Y(-t)}" width="${t * s}" height="${(D + 2 * t) * s}" fill="#011C40"/>`);
+  walls.push(`<rect x="${X(W)}" y="${Y(-t)}" width="${t * s}" height="${(D + 2 * t) * s}" fill="#011C40"/>`);
+  walls.push(`<rect x="${X(-t)}" y="${Y(D)}" width="${(W + 2 * t) * s}" height="${t * s}" fill="#011C40"/>`);
+  // Openings on the selected wall.
+  const ops = OPENINGS.map((o) => {
+    const sel = state.view === "opening" && state.id === o.id;
+    const hot = state.hot === o.id;
+    const c = sel || hot ? "var(--copper)" : o.kind === "door" ? "var(--door)" : "var(--window)";
+    const x = X(o.off), w = o.w * s, y = Y(-t);
+    const body = o.kind === "window"
+      ? `<rect x="${x}" y="${y}" width="${w}" height="${t * s}" fill="#fff" stroke="${c}" stroke-width="${sel ? 2.4 : 1.2}"/>
+         <line x1="${x}" y1="${y + t * s / 2}" x2="${x + w}" y2="${y + t * s / 2}" stroke="${c}" stroke-width="1"/>`
+      : o.w > 1.2
+        ? `<rect x="${x}" y="${y}" width="${w}" height="${t * s}" fill="#fff" stroke="${c}" stroke-width="${sel ? 2.4 : 1.2}"/>
+           <line x1="${x + 2}" y1="${y + 3}" x2="${x + w * 0.55}" y2="${y + 3}" stroke="${c}" stroke-width="2"/>
+           <line x1="${x + w * 0.45}" y1="${y + t * s - 3}" x2="${x + w - 2}" y2="${y + t * s - 3}" stroke="${c}" stroke-width="2"/>`
+        : `<rect x="${x}" y="${y}" width="${w}" height="${t * s}" fill="#fff" stroke="none"/>
+           <path d="M${x} ${y + t * s} L${x} ${y + t * s + w} A${w} ${w} 0 0 0 ${x + w} ${y + t * s}" fill="${sel ? "rgba(148,21,25,0.08)" : "none"}" stroke="${c}" stroke-width="${sel ? 2 : 1}"/>`;
+    return `<g class="plan-op" data-pick="opening:${o.id}">${body}
+      <rect x="${x}" y="${y - 14}" width="${w}" height="${t * s + 18}" fill="transparent"/>
+      <text x="${x + w / 2}" y="${y - 8}" text-anchor="middle" font-size="12" font-weight="600" fill="${sel ? "var(--copper)" : "#3E5168"}">${o.id}</text></g>`;
+  }).join("");
+  // Room label and the side being viewed.
+  const label = `<text x="${X(W / 2)}" y="${Y(D / 2)}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="22" fill="#3E5168">Kitchen</text>
+    <text x="${X(W / 2)}" y="${Y(D / 2) + 20}" text-anchor="middle" font-size="12" fill="#8C98A0">15.8 m²</text>`;
+  const eye = state.side === "kitchen"
+    ? `<g fill="var(--copper)" font-size="11"><path d="M${X(W / 2) - 6} ${Y(0.55)} l6 -10 l6 10z"/><text x="${X(W / 2) + 10}" y="${Y(0.52)}">Looking at the Kitchen side</text></g>`
+    : `<g fill="var(--copper)" font-size="11"><path d="M${X(W / 2) - 6} ${Y(-0.55)} l6 10 l6 -10z"/><text x="${X(W / 2) + 10}" y="${Y(-0.5)}">Looking at the Outside</text></g>`;
+  $("plan").innerHTML = `<rect x="0" y="0" width="900" height="600" fill="#fff"/>
+    <rect x="${X(0)}" y="${Y(0)}" width="${W * s}" height="${D * s}" fill="rgba(148,21,25,0.04)"/>
+    ${label}${walls.join("")}${ops}${eye}`;
+}
+
+// ---- inspector views -----------------------------------------------------------
+function header() {
+  const back = $("back");
+  if (state.view === "wall") {
+    back.hidden = true;
+    $("title").textContent = "Wall";
+    $("kicker").textContent = WALL.name;
+  } else if (state.view === "opening") {
+    const o = opening(state.id);
+    back.hidden = false;
+    $("title").textContent = KIND[o.kind];
+    $("kicker").textContent = o.id;
+  } else {
+    const f = finish(state.id);
+    back.hidden = false;
+    $("title").textContent = "Finish";
+    $("kicker").textContent = f.label;
+  }
+}
+
+function faceTabs() {
+  return `<div class="face-tabs" role="group" aria-label="Face">
+    <button type="button" data-side="kitchen" class="${state.side === "kitchen" ? "on" : ""}">Kitchen side</button>
+    <button type="button" data-side="outside" class="${state.side === "outside" ? "on" : ""}">Outside</button>
+  </div>`;
+}
+
+function openingRow(o) {
+  const where = o.kind === "door" ? `Door · ${mm(offOnFace(o))} from the left` : `Sill ${mm(o.sill)} · ${mm(offOnFace(o))} from the left`;
+  return `<button type="button" class="row${state.hot === o.id ? " hot" : ""}" data-pick="opening:${o.id}">
+    <i class="sw ${o.kind === "door" ? "door" : "win"}"></i>
+    <span class="main"><span class="name"><span class="mark">${o.id}</span>${esc(o.type.replace(/ \d+ × \d+$/, ""))}</span><span class="where">${where}</span></span>
+    <span class="qty">${mm(o.w)} × ${mm(o.h)}</span><span class="chev">›</span>
+  </button>`;
+}
+
+function finishRow(f) {
+  const qty = f.needs ? `<span class="qty warn">Needs product</span>` : `<span class="qty">${f.qty}</span>`;
+  return `<button type="button" class="row${state.hot === f.id ? " hot" : ""}" data-pick="finish:${f.id}">
+    <i class="sw" style="background:${SWATCH[f.cat]}"></i>
+    <span class="main"><span class="name">${esc(f.label)}${f.fromType ? '<span class="from-type">from the wall type</span>' : ""}</span><span class="where">${esc(f.product || f.where)}</span></span>
+    ${qty}<span class="chev">›</span>
+  </button>`;
+}
+
+function wallView() {
+  const doors = OPENINGS.filter((o) => o.kind === "door").length;
+  const windows = OPENINGS.length - doors;
+  const fin = finishes();
+  const needs = fin.filter((f) => f.needs).length;
+  return `
+  <section class="sec">
+    <div class="type-row">
+      <button type="button" class="type-btn" title="Change the wall type"><i></i><span>${esc(WALL.type)}</span><em>▾</em></button>
+      <button type="button" class="pill ${state.status === "Existing" ? "" : "ok"}" data-act="status" title="Switch between Proposed and Existing">${state.status}</button>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Height</h3><span class="aside">${mm(WALL.height)} mm</span></div>
+    <div class="grid2">
+      <label class="f">Base<span class="fld"><select><option>L0</option><option>L1.1</option></select></span></label>
+      <label class="f">Base offset<span class="fld"><input value="0" inputmode="decimal" /><span class="u">mm</span></span></label>
+      <label class="f">Top<span class="fld"><select><option>Up to L1.1</option><option>Fixed height</option></select></span></label>
+      <label class="f">Top offset<span class="fld"><input value="0" inputmode="decimal" /><span class="u">mm</span></span></label>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Face</h3>${faceTabs()}</div>
+    <div class="elev">${elevationSvg()}</div>
+    <div class="elev-foot"><span>Click a window, door or finish.</span><button type="button" class="link" data-act="open-face">Open face ↗</button></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Openings</h3><span class="aside">${windows} windows, ${doors} doors</span></div>
+    <div class="rows">${OPENINGS.map(openingRow).join("")}</div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Finishes · ${sideName()}</h3><span class="aside">${needs ? `<span class="pill warn">${needs} needs a product</span>` : `${fin.length} on this face`}</span></div>
+    <div class="rows">${fin.map(finishRow).join("")}</div>
+    <div class="add"><button type="button" class="btn" data-act="add-finish">+ Add a finish on the face</button></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Foundation</h3><span class="aside">${state.footing ? "Footing and wall" : "Wall only"}</span></div>
+    <div class="rows">
+      <button type="button" class="row" data-act="noop">
+        <i class="sw" style="background:#9aa3ad"></i>
+        <span class="main"><span class="name">Foundation wall 220</span><span class="where">No plaster · centred under this wall</span></span>
+        <span class="qty">On</span><span class="chev"></span>
+      </button>
+      ${state.footing
+        ? `<button type="button" class="row" data-act="noop"><i class="sw" style="background:#c9ccd1"></i><span class="main"><span class="name">Bearing footing 600 × 200</span><span class="where">Under the foundation wall</span></span><span class="qty">${WALL.length.toFixed(1)} m</span><span class="chev"></span></button>`
+        : `<div class="row" style="cursor:default"><i></i><span class="main"><span class="where">No footing under this wall yet.</span></span><button type="button" class="btn" data-act="footing">Add footing</button><span></span></div>`}
+    </div>
+  </section>
+
+  <details class="more">
+    <summary>Foundation size, offset, and draw as its own wall</summary>
+    <div class="inner">
+      <div class="grid2">
+        <label class="f">Size<span class="fld"><select><option>Masonry 220 (project)</option><option>Masonry 280</option></select></span></label>
+        <label class="f">Offset<span class="fld"><input value="0" inputmode="decimal" /><span class="u">mm</span></span></label>
+      </div>
+      <div><button type="button" class="btn">Draw foundation as its own wall</button></div>
+    </div>
+  </details>`;
+}
+
+function stepper(list, index, noun) {
+  return `<div class="stepper">
+    <span class="host">In <b>${esc(WALL.name)}</b> · ${sideName()}</span>
+    <span class="nav">
+      <span>${noun} ${index + 1} of ${list.length}</span>
+      <button type="button" data-step="-1" ${index === 0 ? "disabled" : ""} aria-label="Previous">‹</button>
+      <button type="button" data-step="1" ${index === list.length - 1 ? "disabled" : ""} aria-label="Next">›</button>
+    </span>
+  </div>`;
+}
+
+/** The finishes that meet this opening, in words. */
+function finishesAt(o) {
+  const off = offOnFace(o);
+  const out = [];
+  for (const f of finishes()) {
+    const [a, b, lo, hi] = f.box;
+    const overlapX = Math.min(b, off + o.w) - Math.max(a, off) > 0.02;
+    const whole = a <= 0.02 && b >= WALL.length - 0.02 && lo <= 0.02 && hi >= WALL.height - 0.02;
+    if (f.unit === "m") {
+      if (o.kind === "door" && overlapX) out.push({ f, text: `Stops at both jambs, ${mm(o.w)} mm off its length` });
+      continue;
+    }
+    if (whole) out.push({ f, text: `Around it, ${(o.w * o.h).toFixed(2)} m² netted out` });
+    else if (overlapX && Math.abs(hi - o.sill) <= 0.05) out.push({ f, text: "Runs up to the sill" });
+    else if (overlapX && lo < o.sill + o.h && hi > o.sill) out.push({ f, text: "Cut around it" });
+  }
+  return out;
+}
+
+function openingView() {
+  const o = opening(state.id);
+  const i = OPENINGS.indexOf(o);
+  const off = offOnFace(o);
+  const isDoor = o.kind === "door";
+  const around = finishesAt(o);
+  const sharingNote = o.sharing
+    ? `<p class="readout">${o.sharing} other ${isDoor ? "doors" : "windows"} on this project use this type. A new size changes them too.</p>`
+    : `<p class="readout">Only this ${isDoor ? "door" : "window"} uses this type.</p>`;
+  return `
+  ${stepper(OPENINGS, i, "Opening")}
+  <section class="sec">
+    <div class="sec-head"><h3>Face</h3>${faceTabs()}</div>
+    <div class="elev">${elevationSvg({ focus: { kind: "opening", id: o.id } })}</div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>This ${isDoor ? "door" : "window"}</h3><button type="button" class="pill ok" data-act="status">${state.status}</button></div>
+    <div class="grid3">
+      <label class="f">Mark<span class="fld"><input value="${o.id}" /></span></label>
+      <label class="f">From left<span class="fld"><input value="${mm(off)}" inputmode="decimal" /><span class="u">mm</span></span></label>
+      <label class="f">${isDoor ? "Floor" : "Sill"}<span class="fld"><input value="${mm(o.sill)}" inputmode="decimal" ${isDoor ? "disabled" : ""} /><span class="u">mm</span></span></label>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Type</h3></div>
+    <button type="button" class="type-btn"><i style="background:${isDoor ? "var(--door)" : "var(--window)"}"></i><span>${esc(o.type)}</span><em>▾</em></button>
+    <div class="grid2" style="margin-top:8px">
+      <label class="f">Width<span class="fld"><input value="${mm(o.w)}" inputmode="decimal" /><span class="u">mm</span></span></label>
+      <label class="f">Height<span class="fld"><input value="${mm(o.h)}" inputmode="decimal" /><span class="u">mm</span></span></label>
+    </div>
+    ${sharingNote}
+  </section>
+
+  ${around.length ? `<section class="sec">
+    <div class="sec-head"><h3>Finishes at this ${isDoor ? "door" : "window"}</h3></div>
+    <div class="rows">${around.map(({ f, text }) => `<button type="button" class="row" data-pick="finish:${f.id}">
+      <i class="sw" style="background:${SWATCH[f.cat]}"></i>
+      <span class="main"><span class="name">${esc(f.label)}</span><span class="where">${esc(text)}</span></span>
+      <span class="qty"></span><span class="chev">›</span></button>`).join("")}</div>
+  </section>` : ""}`;
+}
+
+function finishView() {
+  const list = finishes();
+  const f = finish(state.id);
+  const i = list.indexOf(f);
+  const [a, b, lo, hi] = f.box;
+  let body = "";
+  if (f.fromType) {
+    body = `
+    <section class="sec">
+      <div class="sec-head"><h3>From the wall type</h3><span class="aside">${f.qty}</span></div>
+      <p class="readout" style="margin-top:0">${esc(WALL.type)} puts ${esc(f.product.toLowerCase())} on both faces. It is counted on this face, net of the four openings.</p>
+      ${state.bareAsk
+        ? `<div class="callout">Leave the ${sideName().toLowerCase()} bare? The plaster comes off this face only. Paint and tile stay.
+            <div class="btns"><button type="button" class="btn primary" data-act="bare-yes">Leave bare</button><button type="button" class="btn" data-act="bare-no">Keep it</button></div></div>`
+        : `<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn" data-act="bare-ask">Leave this face bare…</button><button type="button" class="btn quiet" data-act="noop">Change the wall type</button></div>`}
+    </section>`;
+  } else {
+    const isLen = f.unit === "m";
+    body = `
+    <section class="sec">
+      <div class="sec-head"><h3>Product</h3>${f.needs ? '<span class="pill warn">Needed for the BoQ</span>' : ""}</div>
+      <label class="f"><span class="fld${f.needs ? " warn" : ""}"><input list="products-${f.cat}" value="${esc(f.product)}" placeholder="Pick or type a product" /></span></label>
+      <datalist id="products-${f.cat}"><option value="Johnson Tiles 300 × 600 · White gloss"><option value="Ceramic 200 × 200 · Sage"></datalist>
+      <p class="readout">From the project's products. New names are added there.</p>
+    </section>
+    <section class="sec">
+      <div class="sec-head"><h3>Where</h3><span class="aside">${f.qty}</span></div>
+      <p class="readout" style="margin:0 0 8px">${esc(f.where)}</p>
+      <div class="grid2">
+        ${isLen
+          ? `<label class="f">Height<span class="fld"><input value="${mm(hi - lo)}" /><span class="u">mm</span></span></label>
+             <label class="f">Length<span class="fld"><input value="3750" disabled /><span class="u">mm</span></span></label>`
+          : `<label class="f">From<span class="fld"><input value="${mm(a)}" /><span class="u">mm</span></span></label>
+             <label class="f">To<span class="fld"><input value="${mm(b)}" /><span class="u">mm</span></span></label>
+             <label class="f">Bottom<span class="fld"><input value="${mm(lo)}" /><span class="u">mm</span></span></label>
+             <label class="f">Top<span class="fld"><input value="${mm(hi)}" /><span class="u">mm</span></span></label>`}
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <button type="button" class="btn" data-act="open-face">Reshape on the face ↗</button>
+        <button type="button" class="btn quiet" data-act="remove">Remove</button>
+      </div>
+    </section>`;
+  }
+  return `
+  ${stepper(list, i, "Finish")}
+  <section class="sec">
+    <div class="sec-head"><h3>Face</h3>${faceTabs()}</div>
+    <div class="elev">${elevationSvg({ focus: { kind: "finish", id: f.id } })}</div>
+  </section>
+  <section class="sec">
+    <div class="type-row">
+      <button type="button" class="type-btn"><i style="background:${SWATCH[f.cat]}"></i><span>${esc(f.label)}</span><em>▾</em></button>
+      <span class="aside" style="font-size:12px;color:var(--ink-muted)">${f.qty}</span>
+    </div>
+  </section>
+  ${body}`;
+}
+
+function render() {
+  header();
+  const body = $("body");
+  const scroll = body.scrollTop;
+  body.innerHTML = state.view === "wall" ? wallView() : state.view === "opening" ? openingView() : finishView();
+  if (state.keepScroll) body.scrollTop = scroll;
+  state.keepScroll = false;
+  planSvg();
+}
+
+// ---- today's panel, same wall ----------------------------------------------------
+function todayHtml() {
+  const fin = FINISHES.kitchen.filter((f) => !f.fromType);
+  return `
+  <div class="blk"><span class="lbl">Type</span><div class="card"><b>Masonary wall 110mm</b></div></div>
+  <div class="blk"><span class="lbl">Status</span><div><span class="pill ok">Proposed</span></div></div>
+  <div class="blk"><span class="lbl">Foundation under</span><div class="bar"><span class="fld" style="flex:1"><select><option>Bearing Footing - 600X200 mm</option></select></span><button class="btn">Add</button></div>
+    <span class="flag">Reads as this wall's footing. It is an offer: there is none.</span></div>
+  <div class="blk"><label class="bar"><input type="checkbox" checked /> Foundation wall under it</label>
+    <label class="f">Size<span class="fld"><select><option>Masonary wall 220mm Foundation (No-plaster) (project)</option></select></span></label>
+    <label class="f">Offset<span class="fld"><input value="0" /><span class="u">mm</span></span></label>
+    <button class="btn" style="align-self:flex-start">Draw foundation as its own wall</button></div>
+  <div class="blk"><span class="lbl">Wall elevation · Kitchen side</span><div class="elev">${elevationSvg({ width: 306, height: 130 })}</div></div>
+  <div class="blk"><h4>Wall finishes</h4><b>3 finishes</b>
+    <div class="bar" style="justify-content:space-between"><span>This face</span><span>17.28 m²</span></div>
+    <div class="bar" style="justify-content:space-between"><span>Plaster, from the wall type</span><span>10.14 m² <button class="btn">Leave bare</button></span></div>
+    ${fin.map((f) => `<div class="card"><b>${f.label}</b><small>${f.where} · ${f.qty}${f.needs ? " · needs a product" : ""}</small></div>`).join("")}
+  </div>
+  <div class="blk"><h4>Openings</h4>
+    ${OPENINGS.map((o) => `<div class="card"><b>${o.type}</b><small>${mm(o.w)} × ${mm(o.h)} · ${o.kind === "door" ? "Door" : `Sill ${mm(o.sill)} mm`} · ${mm(o.off)} mm from the left</small></div>`).join("")}
+  </div>
+  <div class="blk"><span class="lbl">▸ Products on this project (3)</span></div>
+  <div class="blk"><div class="grid2">
+    <label class="f">Base<span class="fld"><select><option>L0</option></select></span></label>
+    <label class="f">Base offset<span class="fld"><input value="0" /><span class="u">mm</span></span></label>
+    <label class="f">Top<span class="fld"><select><option>Up to next level (L1.1)</option></select></span></label>
+    <label class="f">Top offset<span class="fld"><input value="0" /><span class="u">mm</span></span></label>
+    <label class="f">Height<span class="fld"><input value="2700" /><span class="u">mm</span></span></label></div>
+    <span class="flag">Height is the first question, and it is here, last.</span>
+    <button class="btn" style="align-self:flex-start">Select all walls on this level</button></div>
+  <div class="blk"><span class="lbl">▸ Attach and other settings</span><small style="color:var(--ink-muted)">Inside: “Not attached — L0 + 0 mm”, which repeats Base.</small></div>`;
+}
+
+// ---- events ------------------------------------------------------------------------
+function pick(target) {
+  if (!target) return;
+  if (target === "wall") { go("wall"); return; }
+  const [kind, id] = target.split(":");
+  go(kind, id);
+}
+
+function go(view, id = null) {
+  state.view = view;
+  state.id = id;
+  state.bareAsk = false;
+  state.hot = null;
+  render();
+  $("body").scrollTop = 0;
+}
+
+function step(dir) {
+  const list = state.view === "opening" ? OPENINGS : finishes();
+  const i = list.findIndex((x) => x.id === state.id) + dir;
+  if (i < 0 || i >= list.length) return;
+  go(state.view, list[i].id);
+}
+
+let toastTimer = 0;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+document.addEventListener("click", (ev) => {
+  const mode = ev.target.closest("[data-mode]");
+  if (mode) {
+    state.mode = mode.dataset.mode;
+    document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b === mode));
+    $("ws").classList.toggle("compare", state.mode === "compare");
+    $("today").hidden = state.mode !== "compare";
+    if (state.mode === "compare") $("today-body").innerHTML = todayHtml();
+    return;
+  }
+  if (ev.target.closest("#today")) return;
+  if (ev.target.closest("#back")) { go("wall"); return; }
+  const side = ev.target.closest("[data-side]");
+  if (side) {
+    const was = state.side;
+    state.side = side.dataset.side;
+    // A finish on the other face is a different finish; go back to the wall.
+    if (state.view === "finish" && was !== state.side) state.view = "wall";
+    state.keepScroll = true;
+    render();
+    return;
+  }
+  const stepBtn = ev.target.closest("[data-step]");
+  if (stepBtn) { step(Number(stepBtn.dataset.step)); return; }
+  const act = ev.target.closest("[data-act]")?.dataset.act;
+  if (act) {
+    if (act === "status") { state.status = state.status === "Proposed" ? "Existing" : "Proposed"; state.keepScroll = true; render(); }
+    else if (act === "footing") { state.footing = true; state.keepScroll = true; render(); toast("Bearing footing 600 × 200 added under this wall."); }
+    else if (act === "bare-ask") { state.bareAsk = true; state.keepScroll = true; render(); }
+    else if (act === "bare-no") { state.bareAsk = false; state.keepScroll = true; render(); }
+    else if (act === "bare-yes") { state.bareAsk = false; state.keepScroll = true; render(); toast(`Plaster is off the ${sideName().toLowerCase()}.`); }
+    else if (act === "open-face") toast("Opens the face below the plan, with this selected.");
+    else if (act === "add-finish") toast("Opens the face with Add a finish ready.");
+    else if (act === "remove") { toast(`${finish(state.id).label} removed.`); go("wall"); }
+    return;
+  }
+  const hit = ev.target.closest("[data-pick]");
+  if (hit) {
+    const target = hit.dataset.pick;
+    // A click on the wall's plaster in the wall view stays on the wall: the wall is the face.
+    if (state.view === "wall" && hit.closest(".elev") && target.startsWith("finish:") && finish(target.split(":")[1])?.fromType) return;
+    pick(target);
+  }
+});
+
+document.addEventListener("pointerover", (ev) => {
+  const hit = ev.target.closest(".row[data-pick], #plan [data-pick^='opening'], .elev [data-pick]");
+  const id = hit ? hit.dataset.pick.split(":")[1] || null : null;
+  if (id === state.hot) return;
+  state.hot = id;
+  planSvg();
+  // Patch the picture and the rows without rebuilding the inspector.
+  document.querySelectorAll("#body .row[data-pick]").forEach((r) => r.classList.toggle("hot", r.dataset.pick.split(":")[1] === id));
+  const elev = document.querySelector("#body .elev");
+  if (elev) {
+    const focus = state.view === "wall" ? null : { kind: state.view, id: state.id };
+    elev.innerHTML = elevationSvg({ focus });
+  }
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.target.matches("input, select, textarea")) return;
+  if (ev.key === "Escape" && state.view !== "wall") go("wall");
+  if (state.view !== "wall" && (ev.key === "ArrowRight" || ev.key === "ArrowLeft")) step(ev.key === "ArrowRight" ? 1 : -1);
+});
+
+render();
+</script>
+</body>
+</html>

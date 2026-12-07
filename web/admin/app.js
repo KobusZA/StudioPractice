@@ -130,7 +130,7 @@ function paintList() {
   el("main").innerHTML = `
     <h1>Companies</h1>
     <p class="note-line">${state.totalCompanies} ${state.totalCompanies === 1 ? "company" : "companies"}
-      · ${state.totalJobs} live ${state.totalJobs === 1 ? "job" : "jobs"}</p>
+      · ${state.totalJobs} live ${state.totalJobs === 1 ? "project" : "projects"}</p>
     <form class="form" data-form="search">
       <div class="fields">
         <div class="field">
@@ -144,7 +144,7 @@ function paintList() {
     </form>
     ${companies.length ? `
       <table class="grid">
-        <thead><tr><th>Company</th><th class="num">People</th><th class="num">Jobs</th><th>Opened</th></tr></thead>
+        <thead><tr><th>Company</th><th class="num">People</th><th class="num">Projects</th><th>Opened</th></tr></thead>
         <tbody>
           ${companies.map((company) => `
             <tr class="row-link" data-open-company="${esc(company.id)}">
@@ -178,19 +178,19 @@ function paintCompany() {
     <h1>${esc(company.name)}</h1>
     <p class="note-line">Opened ${esc(when(company.createdAt))}</p>
     <div class="kpis">
-      <div class="kpi"><b>${company.jobCount}</b><span>${company.jobCount === 1 ? "Live job" : "Live jobs"}</span></div>
+      <div class="kpi"><b>${company.jobCount}</b><span>${company.jobCount === 1 ? "Live project" : "Live projects"}</span></div>
       <div class="kpi"><b>${company.memberCount}</b><span>${company.memberCount === 1 ? "Person with access" : "People with access"}</span></div>
     </div>
 
-    <h2>Jobs</h2>
+    <h2>Projects</h2>
     ${company.jobs.length ? `
       <table class="grid">
-        <thead><tr><th>Code</th><th>Job</th><th>Client</th><th>Type</th><th>Status</th><th>Opened</th></tr></thead>
+        <thead><tr><th>Code</th><th>Project</th><th>Client</th><th>Type</th><th>Status</th><th>Opened</th></tr></thead>
         <tbody>
           ${company.jobs.map((job) => `
             <tr class="row-link" data-open-job="${esc(job.id)}">
               <td><span class="code-cell">${esc(job.code || "—")}</span></td>
-              <td><button type="button" class="admin-company" data-open-job="${esc(job.id)}">${esc(job.name || job.code || "Open job")}</button></td>
+              <td><button type="button" class="admin-company" data-open-job="${esc(job.id)}">${esc(job.name || job.code || "Open project")}</button></td>
               <td>${esc(job.clientName || "—")}</td>
               <td>${esc(job.typeCode || "—")}</td>
               <td>${esc(job.status || "—")}</td>
@@ -198,7 +198,7 @@ function paintCompany() {
             </tr>`).join("")}
         </tbody>
       </table>
-      <p class="note-line" data-job-error></p>` : `<p>This company has no jobs yet.</p>`}
+      <p class="note-line" data-job-error></p>` : `<p>This company has no projects yet.</p>`}
 
     <h2>Access</h2>
     <p class="note-line">A new person needs a password of at least 10 characters. Tell them the password yourself — nothing is emailed.

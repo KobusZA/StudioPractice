@@ -11,8 +11,8 @@
 // door is scheduled on its own (hand, ironmongery, fire rating).
 //
 // The mark lives on the opening row (`opening.mark`) and stays put when the
-// opening is moved or resized, so a mark issued on a drawing keeps meaning the
-// same opening.
+// opening is moved. A resized window keeps its mark too, unless the new width
+// and height are already a type on the job: then it takes that type's mark.
 
 import { pointInPoly } from "./geom.js";
 import { roomPolygon } from "./model.js";
@@ -162,6 +162,48 @@ export function shareWindowSize(doc, pack, openingId) {
     other.height = opening.height;
   }
   return peers.length;
+}
+
+/**
+ * The mark of an existing window type with this product, width and height,
+ * other than the mark this opening already carries.
+ */
+export function matchingWindowMark(doc, pack, opening) {
+  if (markKind(pack, opening) !== "window") return null;
+  const signature = windowSignature(pack, opening);
+  const twin = marked(doc, pack).find((row) => row.kind === "window"
+    && row.opening !== opening
+    && row.opening.mark
+    && markKey(row.opening.mark) !== markKey(opening.mark)
+    && windowSignature(pack, row.opening) === signature);
+  return twin ? twin.opening.mark : null;
+}
+
+/**
+ * Give a window the mark of the type its size already matches.
+ * "opening" moves this window only. "type" moves every window that still
+ * shares its mark, and only once they are all this size.
+ * Stored width and height are copied from the type so the type has one size.
+ * Returns the mark joined, or null when no other type matches.
+ */
+export function rejoinWindowType(doc, pack, opening, scope = "opening") {
+  if (!opening || markKind(pack, opening) !== "window") return null;
+  const mark = matchingWindowMark(doc, pack, opening);
+  if (!mark) return null;
+  const own = opening.mark ? windowsOfMark(doc, pack, opening.mark) : [];
+  const members = scope === "type" && own.length ? own : [opening];
+  if (scope === "type") {
+    const signature = windowSignature(pack, opening);
+    if (members.some((member) => windowSignature(pack, member) !== signature)) return null;
+  }
+  const prototype = windowsOfMark(doc, pack, mark)[0];
+  if (!prototype) return null;
+  for (const member of members) {
+    member.mark = prototype.mark;
+    member.width = prototype.width ?? null;
+    member.height = prototype.height ?? null;
+  }
+  return prototype.mark;
 }
 
 /** Split one window off its type as a new type of its own. Returns the new mark. */

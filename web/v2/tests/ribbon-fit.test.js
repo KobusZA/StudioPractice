@@ -114,7 +114,7 @@ test("the Walls tab lists the agreed actions, and its Edit group is the last to 
   assert.equal(wall.label, "Walls");
   assert.deepEqual(wall.groups.map((g) => g.label), ["Edit", "Wall", "Trim and extend", "View", "Finishes", "Height", "Foundation", "Arrange"]);
   assert.deepEqual(wall.groups[0].items.map((i) => i.id), ["move", "copy", "rotate", "mirror", "align", "delete"]);
-  assert.deepEqual(wall.groups[1].items.map((i) => i.id), ["split-wall", "snap", "join", "select-similar"]);
+  assert.deepEqual(wall.groups[1].items.map((i) => i.id), ["split-wall", "snap", "join", "select-similar", "select-level-walls"]);
   assert.deepEqual(wall.groups[2].items.map((i) => i.id), ["trim-corner", "trim-single", "trim-circle"]);
   assert.deepEqual(wall.groups[3].items.map((i) => i.id), ["edit-face", "flip-face", "second-screen"]);
   assert.deepEqual(wall.groups[4].items.map((i) => i.id), ["wall-finishes"]);

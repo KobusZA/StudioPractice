@@ -179,7 +179,7 @@ import {
   snapReferencePixel,
 } from "./underlay.js?v=20261111-notes";
 import { alignablePages, applyCeilingHeights, setCeilingHeight, isPlanPage, mirrorLegacySource, pagesOfSource, sameSheetGeometry, setPageShown, shownPagesBeside } from "./sheet-set.js";
-import { createSheetUi } from "./sheet-ui.js?v=20261202-sheet-tab2";
+import { createSheetUi } from "./sheet-ui.js?v=20261207-bos";
 import { SATELLITE_ATTRIBUTION, locateSuggestion, suggestAddresses } from "./satellite.js?v=20261015-geocode";
 import { pickedDimension, planDimensionLines } from "./dimensions.js?v=20260917-measure";
 import {
@@ -206,7 +206,7 @@ import {
   textShiftThrough,
   toggleOverride,
   wrapNoteLines,
-} from "./notes.js?v=20261111-annot3";
+} from "./notes.js?v=20261207-bos";
 import { DEFAULT_LINE_STYLE, LINE_STYLES, lineArrowHeads, lineStyleOf, rectangleSides, sheetLineStroke } from "./line-styles.js?v=20261111-annot3";
 import {
   MIN_TRACE,
@@ -290,7 +290,7 @@ import { ELEVATION_SNAP, FINISH_MIN_M, OPENING_MIN_M, addFoundationUnderWall, ad
 import { FACE_CORNER_ALONG, FACE_CORNER_TRAVEL, FACE_CUE_INTRO_MS, FACE_CUE_PULSE_MS, FACE_CUE_REST_ALPHA, FACE_PAN_MS, faceCornerMarks, faceCueZoom, faceFrameShift } from "./face-plan-cue.js?v=20261107-face-frame";
 import { createFinishRegion, createFinishRun, dependentsOfWalls, faceArcScale, finishBillNote, finishEditRing, finishProductById, floorCoverage, libraryLine, materializeFinishRing, planWallFinishMarks, presetFromRoom, roomsBySide, rulesFromPreset, savePreset } from "./finish-model.js?v=20261201-bare-walls";
 import { FINISH_CATEGORIES, finishId, finishSwatch, normalizeFinishProducts, normalizeFinishSettings } from "./finish-data.js";
-import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, productsHtml, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261201-bare-walls";
+import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261201-bare-walls";
 import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261116-align-dots";
 import { FLOOR_TYPE_GROUPS, alignFloorPoint, faceToPlan, floorBox, floorFaceOf, floorFrameFromHold, floorHoldCentered, floorPictureSvg, planToFace, resolveFloorFinishOpen, trackFloorHold } from "./floor-picture.js?v=20261108-floor-scale";
 import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationOffsetFor, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationOffset, setWallFoundationSku, tidyFoundationOffsets, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261203-foundation-overlay";
@@ -363,9 +363,9 @@ import {
 import { exportDxf } from "./dxf.js?v=20261111-annot3";
 import { exportIfc } from "./ifc.js";
 import { boqRows, bomRows, familyHeadingAt, scheduleCode, scheduleLineKey, scheduleTotal, untypedFittingLines } from "./schedule.js?v=20261116-foundation-takeoff";
-import { captionBesideName, ensureOpeningMarks, markForNewOpening, markKind, markSide, nextMark, remarkRetypedWindows, renameMark, shareWindowSize, sizedTypeName, splitWindowType, windowsNeedingSize, windowsOfMark } from "./marks.js";
+import { captionBesideName, ensureOpeningMarks, markForNewOpening, markKind, markSide, matchingWindowMark, nextMark, rejoinWindowType, remarkRetypedWindows, renameMark, shareWindowSize, sizedTypeName, splitWindowType, windowsNeedingSize, windowsOfMark } from "./marks.js";
 import { boqDownloadName, boqWorkbook } from "./boq-xlsx.js?v=20261111-boq-style";
-import { createMassingView, cycleStackedHits, lookFromClicks, EYE_HEIGHT_M, facesFromPayload, faceStyle, massingLayer, hatchPolygon, paintSpotLevels, rayPlanePoint, strokeFaceEdges, massViewStyle } from "./massing.js?v=20261201-section-levels";
+import { createMassingView, cycleStackedHits, lookFromClicks, EYE_HEIGHT_M, facesFromPayload, faceStyle, massingLayer, hatchPolygon, paintSpotLevels, rayPlanePoint, strokeFaceEdges, massViewStyle } from "./massing.js?v=20261207-bos";
 import {
   BRICKS,
   CONCRETE_SOURCES,
@@ -384,7 +384,7 @@ import {
   VISUALIZE_PROMPT,
   visualizePromptId,
 } from "./visualize-prompts.js?v=20261107-viz-refs";
-import { drawLookPlan, lookPlanCaption } from "./look-plan.js";
+import { drawLookPlan, lookPlanCaption } from "./look-plan.js?v=20261207-bos";
 import { sectionLevelLines, suggestLevelName } from "./section-levels.js?v=20261201-section-levels";
 import { hitSectionHead, renameSection, sectionDepthAt, sectionDepthHit, sectionHeadLabel, sectionMarkerGeometry, setSectionCutOnly, setSectionDepth, setSectionLine, validateSectionDepth, validateSectionName } from "./section-marker.js?v=20261204-section-edit";
 import { sectionFromClicks, sectionFacing, flipSectionCut, createSection, ensureSections, removeSection, sectionById, clipFacesForSection, sectionSpotLevels, sectionUV } from "./section.js?v=20261204-section-edit";
@@ -517,7 +517,9 @@ const el = {
   healthLabel: document.getElementById("v2-health-label"),
   aboutCatalogue: document.getElementById("v2-about-catalogue"),
   jobName: document.getElementById("v2-job-name"),
+  jobLead: document.getElementById("v2-job-lead"),
   jobChip: document.getElementById("v2-job-chip"),
+  jobCode: document.getElementById("v2-job-code"),
   syncState: document.getElementById("v2-sync-state"),
   conflict: document.getElementById("v2-conflict"),
   conflictText: document.getElementById("v2-conflict-text"),
@@ -799,7 +801,6 @@ const el = {
   ctxWallHeight: document.getElementById("v2-ctx-wall-height"),
   ctxWallLevelsMsg: document.getElementById("v2-ctx-wall-levels-msg"),
   ctxWallLevelsCount: document.getElementById("v2-ctx-wall-levels-count"),
-  ctxSelectLevelWalls: document.getElementById("v2-ctx-select-level-walls"),
   ctxTop: document.getElementById("v2-ctx-top"),
   ctxTopWrap: document.getElementById("v2-ctx-top-wrap"),
   ctxWallH: document.getElementById("v2-ctx-wallh"),
@@ -836,6 +837,13 @@ const el = {
   ctxElev: document.getElementById("v2-ctx-elev"),
   ctxElevCallout: document.getElementById("v2-ctx-elev-callout"),
   ctxElevScreen: document.getElementById("v2-ctx-elev-screen"),
+  ctxElevTabs: document.getElementById("v2-ctx-elev-tabs"),
+  ctxElevOpen: document.getElementById("v2-ctx-elev-open"),
+  wallTypeSlot: document.getElementById("v2-wall-type-slot"),
+  wallTypeRef: document.getElementById("v2-wall-type-ref"),
+  wallTypeRefName: document.getElementById("v2-wall-type-ref-name"),
+  ctxOLeftWrap: document.getElementById("v2-ctx-oleft-wrap"),
+  ctxOLeft: document.getElementById("v2-ctx-oleft"),
   ctxWallMore: document.getElementById("v2-ctx-wall-more"),
   ctxWallMoreFields: document.getElementById("v2-ctx-wall-more-fields"),
   ctxFinish: document.getElementById("v2-ctx-finish"),
@@ -1377,6 +1385,16 @@ let floorCardKey = "";
 // (finishing the draft then writes doc.finishRegions).
 let finishKey = "";
 let finishProductsOpen = false;
+// The wall inspector's tab and its foundation fold. Interface state only: it is
+// not in the document, not undone, and not saved. Which row is open is not
+// stored here at all. It is read off the selection (`selectedOpeningId()` for a
+// window or door, `selectedBandId` for a finish), so the plan, the picture and
+// the list can never disagree about which one row is open.
+const INSPECTOR_TABS = ["openings", "finishes", "foundation"];
+let inspectorTab = "openings";
+let inspectorMoreOpen = false;
+// The row that was open at the last sync, so a row that has just opened is scrolled into view once.
+let inspectorOpenKey = "";
 // "floor" or "face" while the add-a-finish sheet covers that section.
 let finishAddOpen = null;
 let finishPanelHost = "";
@@ -1926,7 +1944,7 @@ async function enterApp() {
       try {
         await openJob({ cloud, sync, projectId: requestedId, apply: applyOpenedJob });
         closeLibraryAfterNavigation();
-        setStatusMessage(`Opened ${store.doc.name || openProject?.code || "this job"}.`, "ok");
+        setStatusMessage(`Opened ${store.doc.name || openProject?.code || "this project"}.`, "ok");
         return;
       } catch (error) {
         // A missing canvas is a register job that has not grown a drawing yet.
@@ -1935,7 +1953,7 @@ async function enterApp() {
         if (error instanceof NavigationBlocked) throw error;
         if (error instanceof CloudError && (error.authRequired || error.status === 0)) throw error;
         await openLibrary({
-          message: error?.message || "That job could not be opened.",
+          message: error?.message || "That project could not be opened.",
         });
         return;
       }
@@ -1956,8 +1974,8 @@ async function enterApp() {
       // A bug on this side, not a server that is down. Blaming the network for
       // it sends someone to check their wifi over a broken build, so it is
       // reported as what it is and left in the console to be read.
-      console.error("opening a job failed", error);
-      showAuth({ message: `This app hit an error opening your job: ${error?.message || error}` });
+      console.error("opening a project failed", error);
+      showAuth({ message: `This app hit an error opening your project: ${error?.message || error}` });
       return;
     }
     showAuth({ message: offlineMessage(error), signedOut: false });
@@ -2114,7 +2132,7 @@ function submitLabel() {
 function drawAuthMode() {
   el.authTitle.textContent = authMode === "sign-in" ? "Sign in" : "Create an account";
   el.authKicker.textContent = authMode === "sign-in"
-    ? "Your jobs are saved to your firm's account."
+    ? "Your projects are saved to your firm's account."
     : "One account per person, one firm per account.";
   el.authSubmit.textContent = submitLabel();
   el.authSubmit.dataset.retry = "";
@@ -2290,7 +2308,7 @@ function drawAccount() {
   setText(el.accountMember, card.memberSince
     ? `${card.memberFor} · since ${formatDate(card.memberSince)}`
     : "—");
-  setText(el.accountJobs, card.jobCount === 1 ? "1 live job" : `${card.jobCount} live jobs`);
+  setText(el.accountJobs, card.jobCount === 1 ? "1 live project" : `${card.jobCount} live projects`);
   if (el.accountMeter) el.accountMeter.style.width = `${Math.round(card.license.yearProgress * 100)}%`;
   if (el.accountOpen) {
     el.accountOpen.title = `${card.name} · ${card.license.level}`;
@@ -2392,17 +2410,17 @@ function syncLibrarySurface() {
   // comes back down and the chrome is visible again, refit for real rather
   // than leaving every group stuck at its unshrunk "large" scale.
   if (wasHome && !home) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
-  if (el.libraryTitle) el.libraryTitle.textContent = home ? "Your drawings" : "Jobs";
+  if (el.libraryTitle) el.libraryTitle.textContent = home ? "Your drawings" : "Projects";
   if (el.libraryKicker) {
     el.libraryKicker.hidden = !home;
-    el.libraryKicker.textContent = "Open a drawing, or start a job.";
+    el.libraryKicker.textContent = "Open a drawing, or start a project.";
   }
   if (el.libraryClose) {
     el.libraryClose.hidden = !openDrawingId;
     el.libraryClose.disabled = !openDrawingId;
     el.libraryClose.title = openDrawingId ? "" : "Open a drawing first.";
   }
-  if (el.libraryNew) el.libraryNew.textContent = "New job";
+  if (el.libraryNew) el.libraryNew.textContent = "New project";
 }
 
 /**
@@ -2431,7 +2449,7 @@ function setLibraryMessage(text) {
 function libraryErrorMessage(error) {
   if (error instanceof NavigationBlocked) return error.message;
   if (error instanceof CloudError && error.status === 0) {
-    return "No connection to the server. The job list lives there, so it cannot be shown from here.";
+    return "No connection to the server. The project list lives there, so it cannot be shown from here.";
   }
   if (error instanceof CloudError) return error.message;
   console.error("library command failed", error);
@@ -2446,7 +2464,7 @@ function renderLibrary() {
   el.libraryList.innerHTML = "";
   if (el.libraryNew) {
     el.libraryNew.disabled = Boolean(blocked);
-    el.libraryNew.title = blocked || "Jobs are started in practice operations.";
+    el.libraryNew.title = blocked || "Projects are started in practice operations.";
   }
   if (el.libraryClose) {
     el.libraryClose.hidden = !openDrawingId;
@@ -2457,7 +2475,7 @@ function renderLibrary() {
   if (!jobs.length && !deleted.length) {
     const empty = document.createElement("p");
     empty.className = "library-empty hint";
-    empty.textContent = "No drawings yet. Start a job in practice operations, then press Start a drawing on it.";
+    empty.textContent = "No drawings yet. Start a project in practice operations, then press Start a drawing on it.";
     el.libraryList.appendChild(empty);
   }
 
@@ -2501,8 +2519,8 @@ function libraryRow(project, blocked) {
     main.append(name, meta);
     main.disabled = fields.deleted || isOpen;
     main.title = fields.deleted
-      ? "Restore this job before opening it."
-      : isOpen ? "This job is open." : "Open this job.";
+      ? "Restore this project before opening it."
+      : isOpen ? "This project is open." : "Open this project.";
     main.addEventListener("click", () => runOpenJob(project));
     row.appendChild(main);
   }
@@ -2516,7 +2534,7 @@ function renameField(project, fields) {
   input.type = "text";
   input.className = "library-row-name-input";
   input.value = fields.name || "";
-  input.placeholder = "Name this job";
+  input.placeholder = "Name this project";
   input.maxLength = 120;
   // Blur commits and Escape abandons, which is what an inline field in a list
   // does everywhere else. A rename that needed a separate Save button would be
@@ -2555,7 +2573,7 @@ function rowActions(project, fields, { isOpen, blocked }) {
   };
 
   if (fields.deleted) {
-    button("Restore", blocked || "Bring this job back into the library.", blocked,
+    button("Restore", blocked || "Bring this project back into the library.", blocked,
       () => runRestore(project));
     return actions;
   }
@@ -2563,17 +2581,17 @@ function rowActions(project, fields, { isOpen, blocked }) {
   // Offline caching is step 7. A badge that said "available on site" before the
   // cache exists would be the plausible default this app refuses: it would be
   // believed on the way to a plot with no signal.
-  button("On site", "Marking a job for offline use lands with the offline step.", true, () => {});
+  button("On site", "Marking a project for offline use lands with the offline step.", true, () => {});
 
-  button("Rename", blocked || "Rename this job. The title block follows.", blocked, () => {
+  button("Rename", blocked || "Rename this project. The title block follows.", blocked, () => {
     renamingProjectId = project.id;
     renderLibrary();
   });
-  button("Duplicate", blocked || "Copy this job to a new one, ending in \" (copy)\".", blocked,
+  button("Duplicate", blocked || "Copy this project to a new one, ending in \" (copy)\".", blocked,
     () => runDuplicate(project));
   button(
     "Delete",
-    blocked || (isOpen ? "This job is open. Open another one first." : "Delete this job. Restore brings it back."),
+    blocked || (isOpen ? "This project is open. Open another one first." : "Delete this project. Restore brings it back."),
     blocked || isOpen,
     () => runDelete(project),
   );
@@ -2605,7 +2623,7 @@ async function runOpenJob(project) {
   await runLibraryCommand(async () => {
     await openJob({ cloud, sync, projectId: project.id, apply: applyOpenedJob });
     closeLibraryAfterNavigation();
-    setStatusMessage(`Opened ${store.doc.name || "an unnamed job"}.`, "ok");
+    setStatusMessage(`Opened ${store.doc.name || "an unnamed project"}.`, "ok");
   });
 }
 
@@ -2658,7 +2676,7 @@ async function runDelete(project) {
     await refreshLibrary();
     // Not gone - moved. Saying so is the difference between a soft delete and a
     // shredder.
-    setLibraryMessage(`"${project.name || "That job"}" is in Deleted below. Restore brings it back.`);
+    setLibraryMessage(`"${project.name || "That project"}" is in Deleted below. Restore brings it back.`);
   });
 }
 
@@ -2678,7 +2696,7 @@ async function runSignOut() {
   try {
     await sync.flush();
     if (sync.isDirty()) {
-      const message = "This job has changes that have not reached the server. Signing out now would lose them.";
+      const message = "This project has changes that have not reached the server. Signing out now would lose them.";
       setLibraryMessage(message);
       setStatusMessage(message, "warn");
       return;
@@ -2715,7 +2733,7 @@ async function runSignOut() {
   syncPackLevels();
   drawLevelSwitcher();
   render();
-  showAuth({ message: "Signed out. Your jobs are on the account, not in this browser." });
+  showAuth({ message: "Signed out. Your projects are on the account, not in this browser." });
 }
 
 function signedOutTransport() {
@@ -2851,27 +2869,24 @@ function drawJobName() {
   if (!el.jobName) return;
   const name = store.doc.name || "";
   if (el.jobName.value !== name) el.jobName.value = name;
-  sizeJobName();
+  const lead = el.jobLead;
   const chip = el.jobChip;
-  if (!chip) return;
+  const codeEl = el.jobCode;
   const id = openProject?.id;
-  chip.hidden = !id;
+  if (lead) lead.hidden = !id;
   if (!id) return;
   const code = openProject.code || "";
   const label = name || openProject.name || "";
-  chip.href = `/practice/index.html?project=${encodeURIComponent(id)}`;
-  // The name is the field beside the chip, so the chip carries the code only.
-  // Both together read the same line twice.
-  chip.textContent = code || label || "This job";
-  chip.title = `Back to ${[code, label].filter(Boolean).join(" ") || "this job"}`;
-}
-
-/** Keep the name field as wide as what is in it, so the save state beside it
- *  stays attached to the name it describes. The CSS min/max still bound it. */
-function sizeJobName() {
-  if (!el.jobName) return;
-  const shown = el.jobName.value || el.jobName.placeholder || "";
-  el.jobName.style.width = `${shown.length + 1}ch`;
+  if (chip) {
+    chip.href = `/practice/index.html?project=${encodeURIComponent(id)}`;
+    chip.title = `Back to ${[code, label].filter(Boolean).join(" ") || "this project"}`;
+  }
+  // The code is its own crumb now, so it is never folded into the name's
+  // text the way the old single chip had to.
+  if (codeEl) {
+    codeEl.hidden = !code;
+    codeEl.textContent = code;
+  }
 }
 
 function wireJobName() {
@@ -2880,7 +2895,6 @@ function wireJobName() {
     // em-dash for a fact the document does not have.
     const typed = el.jobName.value.trim();
     store.doc.name = typed || null;
-    sizeJobName();
     store.persist();
     drawActiveSheet();
   });
@@ -5058,13 +5072,13 @@ function resizeCanvas() {
 
 const COLOUR = {
   existing: "#8a8074",
-  planned: "#E82829",
+  planned: "#941519",
   mixed: "#3a5f7a",
   wall: "#1a1612",
-  door: "#E82829",
+  door: "#941519",
   window: "#3a5f7a",
   selection: "#243044",
-  hover: "#C01819",
+  hover: "#6F1013",
   slab: "rgba(58, 95, 122, 0.14)",
   roof: "rgba(154, 107, 31, 0.10)",
   // Site: distinct from every drawable category above, since a property
@@ -5161,7 +5175,7 @@ function draw() {
       const rel = offWall ? null : runWallRelation(serviceWalls(), from, to, routeRadius() || null);
       drawServiceDraft(ctx, {
         from, to,
-        colour: offWall ? "#E82829" : (SERVICE_SYSTEM_INFO[serviceUi.system]?.colour || "#2675b8"),
+        colour: offWall ? "#941519" : (SERVICE_SYSTEM_INFO[serviceUi.system]?.colour || "#2675b8"),
         worldToScreen,
         note: offWall ? "not in a wall" : clearanceText(rel),
         width: servicePlanWidth(pack, serviceUi.sku, cam.scale),
@@ -5218,7 +5232,7 @@ function draw() {
     drawEditingFinishRegion();
     drawShapeEdgeLengths();
   }
-  if (tool === "room" && roomDraft?.length) drawPolyDraft(roomDraft, "#E82829");
+  if (tool === "room" && roomDraft?.length) drawPolyDraft(roomDraft, "#941519");
   if ((tool === "slab" || tool === "roof") && boundaryDraft?.length) {
     if (tool === "roof" && roofPlaceMode === "walls") drawRoofAnchorDraft(boundaryDraft);
     else if (tool === "slab") drawSlabSketch(boundaryDraft);
@@ -5369,7 +5383,7 @@ function drawCalibration() {
 function drawPdfSnapMarker(wx, wy, kind) {
   const [sx, sy] = worldToScreen(wx, wy);
   ctx.save();
-  ctx.strokeStyle = "#E82829";
+  ctx.strokeStyle = "#941519";
   ctx.fillStyle = "#fffdf8";
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -5449,7 +5463,7 @@ function drawSectionMarkers() {
     const selected = section.id === sectionMarkerSel;
     // Dark ink, not the brand red: a selected cut used to paint the plan red
     // and the property card disappeared into it.
-    const ink = selected ? "#01203C" : "#3a3a3a";
+    const ink = selected ? "#011C40" : "#3a3a3a";
     const [ax, ay] = worldToScreen(g.a[0], g.a[1]);
     const [bx, by] = worldToScreen(g.b[0], g.b[1]);
     const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
@@ -5869,8 +5883,8 @@ function drawSectionLineEdit() {
   if (!edit?.a) return;
   const cut = sectionEditPreviewCut();
   ctx.save();
-  ctx.strokeStyle = "#01203C";
-  ctx.fillStyle = "#01203C";
+  ctx.strokeStyle = "#011C40";
+  ctx.fillStyle = "#011C40";
   ctx.lineWidth = 2.2;
   ctx.lineCap = "round";
   if (!cut) {
@@ -5933,7 +5947,7 @@ function drawCalloutDraft() {
   const [bx, by] = worldToScreen(target.x, target.y);
   ctx.save();
   ctx.strokeStyle = COLOUR.hover;
-  ctx.fillStyle = "rgba(232, 40, 41, 0.06)";
+  ctx.fillStyle = "rgba(148, 21, 25, 0.06)";
   ctx.lineWidth = 1.6;
   ctx.setLineDash([6, 4]);
   const x = Math.min(ax, bx);
@@ -5980,7 +5994,7 @@ function drawCalloutMarkers() {
     if (!g) continue;
     const open = callout.id === openCalloutId;
     const selected = callout.id === calloutMarkerSel || open;
-    const ink = selected ? "#E82829" : "#3a3a3a";
+    const ink = selected ? "#941519" : "#3a3a3a";
     const [x0, y0] = worldToScreen(g.rect.minX, g.rect.minY);
     const [x1, y1] = worldToScreen(g.rect.maxX, g.rect.maxY);
     const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
@@ -7345,7 +7359,7 @@ function drawPolyOutline(poly, stroke, dashed, width = 1.4, halo = false) {
 function drawRoom(room) {
   const poly = roomPolygon(room);
   if (poly.length < 3) return;
-  drawPolyFill(poly, "rgba(232, 40, 41, 0.06)", statusStroke(objectStatus(room)));
+  drawPolyFill(poly, "rgba(148, 21, 25, 0.06)", statusStroke(objectStatus(room)));
   const [cx, cy] = worldToScreen(...centroidOf(poly));
   const { title, subtitle } = roomTagLines(room);
   const rows = [{ text: title, strong: true }];
@@ -7558,7 +7572,7 @@ function drawWall(wall, { marker = false } = {}) {
   ctx.save();
   if (marker) {
     if (arc) {
-      ctx.strokeStyle = "#E82829";
+      ctx.strokeStyle = "#941519";
       ctx.lineWidth = 1.6;
       ctx.setLineDash([6, 4]);
       ctx.globalAlpha = 0.7;
@@ -7906,7 +7920,7 @@ function drawAboveMarker(ax, ay, bx, by) {
   const len = Math.hypot(dx, dy) || 1;
   const tx = (-dy / len) * 5;
   const ty = (dx / len) * 5;
-  ctx.strokeStyle = "#E82829";
+  ctx.strokeStyle = "#941519";
   ctx.lineWidth = 1.6;
   ctx.lineCap = "butt";
   ctx.setLineDash([6, 4]);
@@ -8590,7 +8604,7 @@ function paintRegion(c, pts, look, { pxPerMm, plan = false }) {
 
 function drawCloudMark(rect, label) {
   ctx.save();
-  ctx.strokeStyle = "#E82829";
+  ctx.strokeStyle = "#941519";
   ctx.lineWidth = 1.4;
   ctx.setLineDash([]);
   for (const arc of cloudArcs(rect)) {
@@ -8602,7 +8616,7 @@ function drawCloudMark(rect, label) {
   if (label) {
     const [tx, ty] = worldToScreen(rect.maxX, rect.minY);
     ctx.font = "600 11px Source Sans 3, sans-serif";
-    ctx.fillStyle = "#E82829";
+    ctx.fillStyle = "#941519";
     ctx.fillText(label, tx + 4, ty - 4);
   }
   ctx.restore();
@@ -8695,7 +8709,7 @@ function drawItem(item) {
     const [sx, sy] = worldToScreen(box.x, box.y);
     const [ex, ey] = worldToScreen(box.x + box.w, box.y + box.h);
     ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = "#E82829";
+    ctx.strokeStyle = "#941519";
     ctx.lineWidth = 1;
     ctx.strokeRect(sx, sy, ex - sx, ey - sy);
   }
@@ -8979,7 +8993,7 @@ function drawMarquee() {
   const [sx, sy] = worldToScreen(box.x, box.y);
   const [ex, ey] = worldToScreen(box.x + box.w, box.y + box.h);
   ctx.save();
-  ctx.strokeStyle = box.crossing ? "#C01819" : "#243044";
+  ctx.strokeStyle = box.crossing ? "#6F1013" : "#243044";
   ctx.setLineDash(box.crossing ? [5, 4] : []);
   ctx.lineWidth = 1;
   ctx.fillStyle = "rgba(36, 48, 68, 0.06)";
@@ -8998,7 +9012,7 @@ function drawShapeDraft() {
   const [ex, ey] = worldToScreen(r.x + r.w, r.y + r.h);
   const isRoof = shapeDraft.kind === "roof-new";
   ctx.save();
-  ctx.fillStyle = isRoof ? COLOUR.roof : shapeDraft.kind === "slab-new" ? COLOUR.slab : "rgba(232, 40, 41, 0.08)";
+  ctx.fillStyle = isRoof ? COLOUR.roof : shapeDraft.kind === "slab-new" ? COLOUR.slab : "rgba(148, 21, 25, 0.08)";
   ctx.strokeStyle = isRoof ? "#3a5f7a" : statusStroke(placementStatus());
   ctx.lineWidth = 1.4;
   ctx.setLineDash([5, 4]);
@@ -9348,7 +9362,7 @@ function strokeWallPlacement(center, thickness, x1, y1, x2, y2, location, quiet 
   const face = isFaceLocation(location);
   ctx.save();
   ctx.globalAlpha = quiet ? 0.45 : 1;
-  ctx.strokeStyle = "#C01819";
+  ctx.strokeStyle = "#6F1013";
   ctx.lineWidth = quiet ? 1 : (face ? 2.4 : 1.5);
   ctx.setLineDash(face ? [] : [6, 4]);
   strokeWorldLine(x1, y1, x2, y2);
@@ -9647,7 +9661,7 @@ function drawPickPreview() {
   const int = locationLineOf(center, thickness, "interior");
   const corners = [[ext.x1, ext.y1], [ext.x2, ext.y2], [int.x2, int.y2], [int.x1, int.y1]].map(([x, y]) => worldToScreen(x, y));
   ctx.save();
-  ctx.fillStyle = "rgba(232, 40, 41, 0.18)";
+  ctx.fillStyle = "rgba(148, 21, 25, 0.18)";
   ctx.beginPath();
   corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
@@ -10904,7 +10918,7 @@ function drawWallEditPreview() {
     const [ax, ay] = worldToScreen(seg.x1, seg.y1);
     const [bx, by] = worldToScreen(seg.x2, seg.y2);
     const span = Math.hypot(bx - ax, by - ay) || 1;
-    strokeWallTick(sx, sy, -(by - ay) / span, (bx - ax) / span, wallTickReach(seg), "#E82829");
+    strokeWallTick(sx, sy, -(by - ay) / span, (bx - ax) / span, wallTickReach(seg), "#941519");
     drawSplitLengths(seg, snapGuide);
   } else if (wallEdit.end) {
     const line = locationLineOf(seg, segmentThickness(seg));
@@ -11846,7 +11860,7 @@ function drawSnapGuide(rect) {
   // draw its marker *first* - the dot then covered it almost entirely).
   const pdfSnap = g.guideXPoint?.kind === "pdf-end" || g.guideXPoint?.kind === "pdf-cross"
     || g.guideYPoint?.kind === "pdf-end" || g.guideYPoint?.kind === "pdf-cross";
-  const ink = pdfSnap ? "#E82829" : "#3a5f7a";
+  const ink = pdfSnap ? "#941519" : "#3a5f7a";
   const [px, py] = worldToScreen(g.x, g.y);
   ctx.fillStyle = g.snapped ? ink : "rgba(58, 95, 122, 0.7)";
   ctx.strokeStyle = ink;
@@ -12064,8 +12078,8 @@ function drawPropertyDraft() {
 function drawSgPick() {
   const [sx, sy] = worldToScreen(sgPick.x, sgPick.y);
   ctx.save();
-  ctx.strokeStyle = "#C01819";
-  ctx.fillStyle = "#C01819";
+  ctx.strokeStyle = "#6F1013";
+  ctx.fillStyle = "#6F1013";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(sx - 7, sy);
@@ -12083,13 +12097,13 @@ function drawBeamStart() {
   const end = snapGuide ? { x: snapGuide.x, y: snapGuide.y } : hoverPoint;
   const [sx, sy] = worldToScreen(beamStart.x, beamStart.y);
   ctx.save();
-  ctx.fillStyle = "#C01819";
+  ctx.fillStyle = "#6F1013";
   ctx.beginPath();
   ctx.arc(sx, sy, 4, 0, Math.PI * 2);
   ctx.fill();
   if (end && lineLength(beamStart, end) >= 0.05) {
     const [ex, ey] = worldToScreen(end.x, end.y);
-    ctx.strokeStyle = "#C01819";
+    ctx.strokeStyle = "#6F1013";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -12114,8 +12128,8 @@ function drawFinishHost() {
     else ctx.lineTo(sx, sy);
   });
   ctx.closePath();
-  ctx.fillStyle = "rgba(232, 40, 41, 0.07)";
-  ctx.strokeStyle = "#E82829";
+  ctx.fillStyle = "rgba(148, 21, 25, 0.07)";
+  ctx.strokeStyle = "#941519";
   ctx.lineWidth = 2;
   ctx.setLineDash([]);
   ctx.fill();
@@ -14403,7 +14417,7 @@ function ribbonCommandState(item) {
   if (item.id === "add-foundation") {
     const state = footingBatchState();
     if (!state.ids.length) return { disabled: true, title: "Select one or more walls first." };
-    if (!state.skuId) return { disabled: true, title: "This job has no foundation types." };
+    if (!state.skuId) return { disabled: true, title: "This project has no foundation types." };
     if (!state.eligible) {
       const why = footingSkipText(state);
       return { disabled: true, title: why ? `No selected wall takes a foundation: ${why}.` : "No selected wall takes a foundation." };
@@ -14940,6 +14954,7 @@ function runCommand(name) {
     // inspector. Each calls the handler it always had.
     case "split-wall": armWallEdit("split"); return;
     case "snap": armWallEdit("snap"); return;
+    case "select-level-walls": selectLevelWalls(); return;
     case "edit-face": editThisFace(); return;
     case "flip-face": flipElevationFace(); return;
     case "second-screen":
@@ -15919,7 +15934,7 @@ function syncSectionPanes(show) {
   const name = sectionLive?.name || "Section";
   const title = doc.getElementById("screen-title");
   if (title) title.textContent = show ? name : "Section";
-  const job = store.doc?.name || "Untitled job";
+  const job = store.doc?.name || "Untitled project";
   const next = show ? `Section · ${name}` : `Section · ${job}`;
   if (doc.title !== next) doc.title = next;
   const panes = doc.getElementById("screen-panes");
@@ -16709,8 +16724,8 @@ function syncKeptActions() {
   const kept = Boolean(shownKeptId);
   if (el.massRenderKeep) {
     el.massRenderKeep.disabled = kept;
-    el.massRenderKeep.textContent = kept ? "On this job" : "Keep on this job";
-    el.massRenderKeep.title = kept ? "This picture is on the job" : "Keep this picture on the job";
+    el.massRenderKeep.textContent = kept ? "On this project" : "Keep on this project";
+    el.massRenderKeep.title = kept ? "This picture is on the project" : "Keep this picture on the project";
   }
   if (el.massRenderRemove) el.massRenderRemove.hidden = !kept;
   el.massKeptRow?.querySelectorAll("[data-asset-id]").forEach((btn) => {
@@ -16799,7 +16814,7 @@ async function showKeptPicture(assetId) {
 
 async function keepRenderImage() {
   if (!openProject?.id) {
-    setStatusMessage("Open a job to keep this picture.", "warn");
+    setStatusMessage("Open a project to keep this picture.", "warn");
     return;
   }
   if (shownKeptId) return;
@@ -16819,7 +16834,7 @@ async function keepRenderImage() {
     syncKeptActions();
     await loadKeptPictures();
     setStatusMessage(
-      kept?.alreadyKept ? "This picture is already on the job." : "Kept this picture on the job.",
+      kept?.alreadyKept ? "This picture is already on the project." : "Kept this picture on the project.",
       "ok",
     );
   } catch (error) {
@@ -16841,7 +16856,7 @@ async function removeKeptPicture() {
   }
   hideMassRender();
   await loadKeptPictures();
-  setStatusMessage("Removed the picture from the job.", "ok");
+  setStatusMessage("Removed the picture from the project.", "ok");
 }
 
 const VISUALIZE_PROMPT_KEY = "v2-visualize-prompt";
@@ -17928,7 +17943,7 @@ function paintDimension(c, dim, project, pxPerM, scale, { selected = false, line
   const look = textLook("dimension", dim);
   const label = dimensionLabel(dim);
   const ink = selected ? COLOUR.selection : "#1a1612";
-  const textInk = selected ? COLOUR.selection : label.replaced ? "#E82829" : look.colour;
+  const textInk = selected ? COLOUR.selection : label.replaced ? "#941519" : look.colour;
   const [ax, ay] = project(g.a.x, g.a.y);
   const [bx, by] = project(g.b.x, g.b.y);
   const len = Math.hypot(bx - ax, by - ay);
@@ -19406,7 +19421,7 @@ function drawActiveSheet() {
     // The outline is editor chrome, not ink: faint for every view, dashed red for the picked one.
     const picked = sheetPick?.kind === "viewport" && sheetPick.id === content.vp.id;
     sctx.save();
-    sctx.strokeStyle = picked ? "#E82829" : "rgba(26,22,18,0.16)";
+    sctx.strokeStyle = picked ? "#941519" : "rgba(26,22,18,0.16)";
     sctx.lineWidth = picked ? 1.5 : 1;
     sctx.setLineDash(picked ? [6, 4] : [2, 3]);
     sctx.strokeRect(px.x, px.y, px.w, px.h);
@@ -19452,7 +19467,7 @@ function drawSheetAnnotations(sctx, sheet, hits) {
   sctx.textBaseline = "alphabetic";
   for (const a of ensureAnnotations(sheet)) {
     const picked = sheetPick?.kind === "note" && sheetPick.id === a.id;
-    const ink = picked ? "#E82829" : "#1a1612";
+    const ink = picked ? "#941519" : "#1a1612";
     if (a.kind === "line") {
       const [x1, y1] = at(a.x1, a.y1);
       const [x2, y2] = at(a.x2, a.y2);
@@ -19482,7 +19497,7 @@ function drawSheetAnnotations(sctx, sheet, hits) {
   if (sheetTool === "line" && sheetLineStart && sheetHover) {
     const [x1, y1] = at(sheetLineStart.x, sheetLineStart.y);
     const [x2, y2] = at(sheetHover.x, sheetHover.y);
-    sctx.strokeStyle = "#E82829";
+    sctx.strokeStyle = "#941519";
     sctx.lineWidth = 1;
     sctx.setLineDash([4, 3]);
     sctx.beginPath();
@@ -19523,7 +19538,7 @@ function drawViewport(sctx, sheet, content, box, pxPerMm) {
           sctx.beginPath();
           pts.forEach((p, i) => (i ? sctx.lineTo(p[0], p[1]) : sctx.moveTo(p[0], p[1])));
           sctx.closePath();
-          sctx.fillStyle = "rgba(232,40,41,0.08)";
+          sctx.fillStyle = "rgba(148, 21, 25,0.08)";
           sctx.fill();
         }
         const ring = (form.profileLoops?.[0]?.curves || []).map((c) => c.start).filter(Boolean);
@@ -19642,7 +19657,7 @@ function drawViewport(sctx, sheet, content, box, pxPerMm) {
     }
     // Revision clouds linked to this sheet, and only this storey.
     for (const cloud of revisionCloudsForSheet(store.doc, sheet.id).filter(onSheetLevel)) {
-      sctx.strokeStyle = "#E82829";
+      sctx.strokeStyle = "#941519";
       sctx.lineWidth = 1.2;
       for (const arc of cloudArcs(cloud.rect)) {
         const [ax, ay] = project(arc.cx, arc.cy);
@@ -19652,7 +19667,7 @@ function drawViewport(sctx, sheet, content, box, pxPerMm) {
       }
       const [tx, ty] = project(cloud.rect.maxX, cloud.rect.minY);
       sctx.font = `600 ${Math.max(9, pxPerM * 0.12)}px "Source Sans 3", sans-serif`;
-      sctx.fillStyle = "#E82829";
+      sctx.fillStyle = "#941519";
       sctx.fillText(cloud.rev || "?", tx + 3, ty - 3);
     }
     drawSheetNorthAndScale(sctx, areaX, areaY, areaH, pxPerM, scaleN);
@@ -19696,7 +19711,7 @@ function drawViewport(sctx, sheet, content, box, pxPerMm) {
       const box = revisionCloudViewBox(cloud.rect, cut, z0, z1);
       if (!box) continue;
       const flipped = { minX: box.minU, minY: -box.maxV, maxX: box.maxU, maxY: -box.minV };
-      sctx.strokeStyle = "#E82829";
+      sctx.strokeStyle = "#941519";
       sctx.lineWidth = 1.2;
       for (const arc of cloudArcs(flipped)) {
         const [sx, sy] = projectUV(arc.cx, -arc.cy);
@@ -19706,7 +19721,7 @@ function drawViewport(sctx, sheet, content, box, pxPerMm) {
       }
       const [tx, ty] = projectUV(box.maxU, box.maxV);
       sctx.font = `600 ${Math.max(9, pxPerM * 0.12)}px "Source Sans 3", sans-serif`;
-      sctx.fillStyle = "#E82829";
+      sctx.fillStyle = "#941519";
       sctx.fillText(cloud.rev || "?", tx + 3, ty - 3);
     }
   }
@@ -20162,10 +20177,10 @@ async function loadRateBookChoices() {
 
 function rateBookFieldHtml() {
   if (!openProject) {
-    return `<p class="hint">This drawing is not a saved job, so the BOQ prices against the sample rate book.</p>`;
+    return `<p class="hint">This drawing is not a saved project, so the BOQ prices against the sample rate book.</p>`;
   }
   if (currentSession?.role !== "owner") {
-    return `<p class="hint">Only an owner can choose which rate book prices this job.</p>`;
+    return `<p class="hint">Only an owner can choose which rate book prices this project.</p>`;
   }
   if (!rateBookChoices) return `<p class="hint">Loading the firm's rate books…</p>`;
   const current = openProject.rateBookId || "";
@@ -20199,7 +20214,7 @@ async function setJobRateBook(value) {
     if (token !== rateBookSave) return;
     setStatusMessage(rateBook
       ? `Pricing against ${rateBook.name}.`
-      : "This job follows the firm's default, and none is set.", "ok");
+      : "This project follows the firm's default, and none is set.", "ok");
     refreshBoq();
     renderJobSettings();
   } catch (error) {
@@ -20977,7 +20992,7 @@ function drawAlignmentMarks() {
     if (!w) continue;
     const [sx, sy] = worldToScreen(w.x, w.y);
     ctx.save();
-    ctx.strokeStyle = page === showing ? "#E82829" : "rgba(232, 40, 41, 0.55)";
+    ctx.strokeStyle = page === showing ? "#941519" : "rgba(148, 21, 25, 0.55)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(sx - 9, sy);
@@ -20993,7 +21008,7 @@ function drawAlignmentMarks() {
   if (tool === "align" && hoverPoint) {
     const [hx, hy] = worldToScreen(hoverPoint.x, hoverPoint.y);
     ctx.save();
-    ctx.strokeStyle = "#E82829";
+    ctx.strokeStyle = "#941519";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(hx - 14, hy);
@@ -22214,6 +22229,38 @@ function attachStateText(obj) {
     return `On "${base.attachedTo.label}" at ${formatLengthMm(base.elevation)} mm, ${formatLengthMm(base.height)} mm high`;
   }
   return `Not attached — ${levelLabel} + ${formatLengthMm(obj.baseOffset || 0)} mm`;
+}
+
+/**
+ * What the Foundation tab says about this wall. The foundation wall and the
+ * footing are two things: the footing is an offer when the wall has none.
+ */
+function wallFoundationInfo(model) {
+  const wall = wallsCache.find((w) => w.id === model.wallId);
+  const wallApplies = Boolean(pack && wall?.drawn && foundationChoiceEligible(pack, wall));
+  const state = pack && wall?.drawn ? footingBatchState([{ kind: "segment", id: wall.id }]) : null;
+  const has = Boolean(state?.has);
+  const offer = Boolean(state?.eligible);
+  const footing = has ? "has" : offer ? "offer" : "none";
+  let footingText = "";
+  if (has) footingText = "There is a footing under this wall.";
+  else if (offer) footingText = "This wall has no footing yet. You can add one.";
+  else if (state?.foundation) footingText = "This wall is a foundation already, so it has no footing of its own.";
+  else if (state?.level) footingText = "Footings go under ground floor walls only.";
+  else footingText = "A footing is not offered for this wall.";
+  return {
+    footing,
+    footingText,
+    badge: has ? "On" : offer ? "No footing" : "",
+    aside: has ? "Footing" : offer ? "None" : "",
+    wallApplies,
+  };
+}
+
+/** The Base line under the height fields: said only when it adds something, an object attached to another or an attachment that is broken. */
+function attachLineText(obj) {
+  const base = resolvedBase(store.doc, pack, obj, drawnObjectHeight(pack, obj));
+  return base.warning || base.attachedTo ? attachStateText(obj) : "";
 }
 
 /** Drawn foundations filed on a storey that is not the foundation storey.
@@ -25263,7 +25310,7 @@ function drawCircleTrim() {
   const [sx, sy] = worldToScreen(hoverPoint.x, hoverPoint.y);
   ctx.beginPath();
   ctx.arc(sx, sy, trimCirclePx, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(232, 40, 41, 0.06)";
+  ctx.fillStyle = "rgba(148, 21, 25, 0.06)";
   ctx.fill();
   ctx.strokeStyle = "rgba(26, 22, 18, 0.55)";
   ctx.lineWidth = 1.25;
@@ -27798,10 +27845,16 @@ function stationIdForObject(stations, obj) {
 /** Drawn walls in the selection whose base and top can be set: not strip
  * footings, which have a depth, not a top. */
 function selectedBaseTopWalls() {
-  return store.selected
+  const walls = store.selected
     .filter((ref) => ref.kind === "segment")
     .map((ref) => objByRef(ref))
     .filter(baseTopEligible);
+  if (walls.length) return walls;
+  // A window or door is open in the wall's inspector: the height fields above
+  // it are still the wall's, so they read and set the wall that holds it.
+  const host = store.selected.length === 1 ? openingHostSegment() : null;
+  const hostWall = host ? objByRef(host) : null;
+  return baseTopEligible(hostWall) ? [hostWall] : [];
 }
 
 function baseTopEligible(seg) {
@@ -27813,7 +27866,8 @@ function levelWallIds(levelId) {
   return wallsOnLevel(store.doc.segments, levelId, { levelOf: (seg) => effectiveLevel(seg, pack), eligible: baseTopEligible });
 }
 
-el.ctxSelectLevelWalls?.addEventListener("click", () => {
+/** Ribbon, Walls: select every wall on the level of the selected wall(s), to set their base and top together. */
+function selectLevelWalls() {
   const f = summariseBaseTop(selectedBaseTopWalls().map(baseTopOf));
   const levelId = !f || f.baseLevel === VARIES ? activeLevel : f.baseLevel;
   const ids = levelWallIds(levelId);
@@ -27825,7 +27879,7 @@ el.ctxSelectLevelWalls?.addEventListener("click", () => {
   const name = wallLevelLabel((pack.levels || []).find((l) => l.id === levelId)) || "this level";
   setStatusMessage(`${ids.length} ${ids.length === 1 ? "wall" : "walls"} on ${name} selected.`, "ok");
   render();
-});
+}
 
 function baseTopOf(seg) {
   const drawn = wallsCache.find((w) => w.id === seg.id)?.height;
@@ -28007,15 +28061,6 @@ function syncWallLevels(segs) {
       ? `Base and top of ${list.length} walls${others > 0 ? ` (the other ${others} selected ${others === 1 ? "object is" : "objects are"} left as they are)` : ""}.`
       : "";
     setHidden(el.ctxWallLevelsCount, list.length <= 1);
-  }
-  if (el.ctxSelectLevelWalls) {
-    const levelId = f.baseLevel === VARIES ? activeLevel : f.baseLevel;
-    const onLevel = levelWallIds(levelId);
-    const all = onLevel.length > 0 && onLevel.length === list.length && list.every((seg) => onLevel.includes(seg.id));
-    el.ctxSelectLevelWalls.disabled = all;
-    el.ctxSelectLevelWalls.title = all
-      ? "Every wall on this level is already selected."
-      : `Select all ${onLevel.length} walls on ${wallLevelLabel((pack.levels || []).find((l) => l.id === levelId)) || "this level"}, to set their base and top together`;
   }
   const fmt = (m) => (m === VARIES ? "" : Math.abs(m) < 5e-4 ? "" : String(Math.round(m * 1000)));
   const varies = (input, value) => {
@@ -28526,7 +28571,9 @@ function setOpeningSize(field, raw, { allowZero = false } = {}) {
     render();
     return;
   }
+  const joined = adoptMatchingWindowType(opening);
   store.persist();
+  if (joined) setStatusMessage(`This window is type ${joined} again.`, "ok");
   render();
 }
 
@@ -28556,9 +28603,20 @@ function offerSharedWindowSize(opening) {
     id: opening.id,
     mark: opening.mark,
     count: peers.length + 1,
-    next: nextMark(store.doc, pack, "window"),
+    next: matchingWindowMark(store.doc, pack, opening) || nextMark(store.doc, pack, "window"),
   };
   return true;
+}
+
+/** A window whose size now matches an existing type takes that type's mark. */
+function adoptMatchingWindowType(opening) {
+  if (!opening || pendingWindowSize?.id === opening.id) return null;
+  const before = opening.mark;
+  const joined = rejoinWindowType(store.doc, pack, opening, "type");
+  if (!joined || String(joined).toUpperCase() === String(before || "").toUpperCase()) return null;
+  const entry = store.undoStack.at(-1);
+  if (entry && !entry.pending) entry.label = `Made this window type ${joined}`;
+  return joined;
 }
 
 function retitleWindowSizeOffer(pending, label) {
@@ -28579,15 +28637,27 @@ function settlePendingWindowSize(mode, { rerender = true } = {}) {
     const opening = (store.doc.openings || []).find((o) => o.id === pending.id);
     if (opening && mode === "all") {
       const changed = shareWindowSize(store.doc, pack, opening.id);
-      retitleWindowSizeOffer(pending, `Resized type ${opening.mark}: ${changed + 1} windows`);
-      store.persist();
-      setStatusMessage(`Resized type ${opening.mark}: ${changed + 1} windows now this size.`, "ok");
+      const before = opening.mark;
+      const joined = rejoinWindowType(store.doc, pack, opening, "type");
+      if (joined && String(joined).toUpperCase() !== String(before || "").toUpperCase()) {
+        retitleWindowSizeOffer(pending, `Made these windows type ${joined}`);
+        store.persist();
+        setStatusMessage(`These windows are type ${joined} again.`, "ok");
+      } else {
+        retitleWindowSizeOffer(pending, `Resized type ${opening.mark}: ${changed + 1} windows`);
+        store.persist();
+        setStatusMessage(`Resized type ${opening.mark}: ${changed + 1} windows now this size.`, "ok");
+      }
     } else if (opening) {
       const before = opening.mark;
-      const mark = splitWindowType(store.doc, pack, opening);
+      const joined = rejoinWindowType(store.doc, pack, opening, "opening");
+      const mark = joined || splitWindowType(store.doc, pack, opening);
       retitleWindowSizeOffer(pending, `Made this window type ${mark}`);
       store.persist();
-      setStatusMessage(`This window is now type ${mark}. ${before} is unchanged.`, "ok");
+      const left = windowsOfMark(store.doc, pack, before).length;
+      setStatusMessage(joined
+        ? (left ? `This window is type ${mark} again. ${before} is unchanged.` : `This window is type ${mark} again.`)
+        : `This window is now type ${mark}. ${before} is unchanged.`, "ok");
     }
   } finally {
     settlingWindowSize = false;
@@ -28756,6 +28826,23 @@ el.ctxOHeight?.addEventListener("change", (e) => {
   if (!setJoinerySize("height", e.target.value)) setOpeningSize("height", e.target.value);
 });
 el.ctxORise?.addEventListener("change", (e) => setOpeningSize("rise", e.target.value));
+
+/** From left: where the opening's left edge sits on the face being looked at. The picture's drag does the same edit. */
+el.ctxOLeft?.addEventListener("change", (e) => {
+  const face = selectedElevationFace();
+  const opening = soleOf("opening");
+  const left = typedMm(e.target.value, { allowZero: true });
+  if (!face || !opening || left === undefined || left === null) { finishKey = ""; render(); return; }
+  store.pushUndo(`Set the position of ${historyThing(store.primary)} to ${String(e.target.value).trim()} mm from the left`);
+  const done = applyOpeningEdit(store.doc, pack, face, opening.id, { left }, wallsCache);
+  if (!done) {
+    store.dropUndo();
+    render();
+    return;
+  }
+  store.persist();
+  render();
+});
 
 el.ctxRemove?.addEventListener("click", () => {
   const room = soleOf("room");
@@ -29145,7 +29232,7 @@ function syncScreenPanes(showFace, label = "", kind = "wall") {
     const waiting = refs.doc.getElementById("screen-waiting");
     if (waiting) waiting.hidden = showFace;
     refs.host.hidden = !showFace;
-    const job = store.doc.name || "Untitled job";
+    const job = store.doc.name || "Untitled project";
     const next = showFace && label
       ? (kind === "floor" ? `Floor · ${label}` : `Wall elevation · ${label}`)
       : `Elevation · ${job}`;
@@ -29456,6 +29543,12 @@ function leaveFinishEdit() {
  */
 function escapeOpenFace() {
   if (floorHostNow()) return escapeFloorPicture();
+  // The closed wall's inspector: Esc closes the open row, and leaves the wall selected.
+  if (!elevationOpen && !elevFinishDraft && inspectorRowOpen()) {
+    collapseInspectorRow();
+    render();
+    return true;
+  }
   const faceOpen = Boolean(elevationOpen && selectedElevationFace());
   if (!faceOpen && !elevFinishDraft) return false;
   if (elevFinishDraft) {
@@ -30942,7 +31035,7 @@ function drawFloorPlanMark() {
   ctx.lineJoin = "miter";
   ctx.lineCap = "square";
   ctx.setLineDash([]);
-  ctx.strokeStyle = "#E82829";
+  ctx.strokeStyle = "#941519";
   ctx.lineWidth = 3;
   if (floorFlash && !floorFlash.reduced) {
     const elapsed = performance.now() - floorFlash.start;
@@ -31686,6 +31779,7 @@ function commitTypedGap() {
   if (elevHeld && next.points) elevHeld.points = next.points.map((p) => ({ s: p.s, z: p.z }));
   const sameOffer = pendingWindowSize?.id === d.id
     && store.undoStack.at(-1)?.windowSizeOffer === d.id;
+  let joinedMark = null;
   const applyGap = () => {
     if (next.points) {
       const rect = !d.originOutline && !d.inserted && axisAlignedOutline(next.points);
@@ -31714,7 +31808,7 @@ function commitTypedGap() {
       const sized = applyOpeningEdit(store.doc, pack, face, d.id, edit, wallsCache)
         ? (store.doc.openings || []).find((o) => o.id === d.id)
         : null;
-      if (sized) offerSharedWindowSize(sized);
+      if (sized && !offerSharedWindowSize(sized)) joinedMark = adoptMatchingWindowType(sized);
     }
   };
   if (sameOffer) {
@@ -31729,7 +31823,9 @@ function commitTypedGap() {
   if (model && elevHeld) noteGapAxis(elevHeld, model);
   setStatusMessage(pendingWindowSize
     ? `Size changed on this ${pendingWindowSize.mark} window. Choose whether the other windows follow.`
-    : `Gap set to ${Math.round(mm)} mm.`, "ok");
+    : joinedMark
+      ? `This window is type ${joinedMark} again.`
+      : `Gap set to ${Math.round(mm)} mm.`, "ok");
 }
 
 /** Digits, Backspace, Enter, Escape and the arrows, while a corner or edge is held or dragged. */
@@ -32006,8 +32102,10 @@ function onElevationPointerDown(ev, layout) {
     }
     return;
   }
-  // The inspector graph is the way in, shown only while the face is closed.
-  // A click opens the face with what was clicked already selected there.
+  // The inspector picture shows the whole face, shown only while the face is
+  // closed. A click on a window, door or finish opens that row in the
+  // inspector and outlines it here. It does not open the face, and nothing
+  // else on the picture changes. Clicking the open one again closes it.
   if (ev.currentTarget === el.ctxElev && !(elevFinishDraft && elevFinishDraft.face.wallId === elevationFace.wallId)) {
     ev.preventDefault();
     closePreviewCallout();
@@ -32015,25 +32113,34 @@ function onElevationPointerDown(ev, layout) {
     if (foundHit?.dataset.elevFoundation) {
       if (offerDerivedFoundation(foundHit.dataset.elevFoundation)) return;
       store.selectOne({ kind: "segment", id: foundHit.dataset.elevFoundation });
-      openWallFace();
+      inspectorTab = "foundation";
       render();
       return;
     }
     const fillHit = ev.target.closest?.("[data-elev-fill]");
     if (fillHit) {
-      selectBand(fillHit.dataset.elevFill);
+      if (selectedBandId === fillHit.dataset.elevFill) {
+        collapseInspectorRow();
+        render();
+      } else {
+        selectBand(fillHit.dataset.elevFill, { open: false });
+      }
       return;
     }
     const openingHit = ev.target.closest?.("[data-elev-id]");
     faceAddPending = null;
     if (openingHit?.dataset.elevId) {
-      selectedBandId = null;
-      if (selectedElevObjectId() !== openingHit.dataset.elevId) selectElevHosted(openingHit.dataset.elevId);
+      if (selectedElevObjectId() === openingHit.dataset.elevId) {
+        collapseInspectorRow();
+      } else {
+        selectedBandId = null;
+        inspectorTab = "openings";
+        selectElevHosted(openingHit.dataset.elevId);
+      }
     } else {
       clearFinishPick();
       if (store.primary?.kind === "opening" || selectedJoineryId()) focusElevationWall();
     }
-    openWallFace();
     render();
     return;
   }
@@ -32548,6 +32655,9 @@ function endElevationDrag(commit) {
     const sized = (store.doc.openings || []).find((o) => o.id === d.id);
     if (sized && offerSharedWindowSize(sized)) {
       setStatusMessage(`Size changed on this ${sized.mark} window. Choose whether the other windows follow.`, "ok");
+    } else if (sized) {
+      const joined = adoptMatchingWindowType(sized);
+      if (joined) setStatusMessage(`This window is type ${joined} again.`, "ok");
     }
     if (d.part === "wall-top" && applied?.wallId && applied.wallId !== d.face.wallId) {
       elevationFace = { ...d.face, wallId: applied.wallId };
@@ -33560,6 +33670,7 @@ function syncElevationPreview() {
   }
   el.ctxElevWrap?.classList.toggle("is-open", elevationOpen);
   if (el.ctxElevFace) el.ctxElevFace.textContent = faceSideTitle(model);
+  syncElevationSideTabs(model);
   syncFinishPreviewCallout(model);
   const w = Math.max(120, Math.round(el.ctxElev?.clientWidth || 240));
   const draft = elevFinishDraft && elevFinishDraft.face.wallId === face.wallId ? elevFinishDraft : null;
@@ -33571,6 +33682,21 @@ function syncElevationPreview() {
   const drawn = elevationSvg(model, { width: w, height: 130, selectedId: selectedElevObjectId(), selectedBandId, draft, guides: elevationGuides(), locate, dropGuide: dropGuideZ(model.height, elevDropMm) });
   elevPreviewLayout = { scale: drawn.scale, scaleX: drawn.scaleX, scaleY: drawn.scaleY, originX: drawn.originX, originY: drawn.originY };
   el.ctxElev.innerHTML = drawn.svg;
+}
+
+/** The two faces of the wall as tabs over the picture. The picture is always the whole of the face on the tab. */
+function syncElevationSideTabs(model) {
+  const host = el.ctxElevTabs;
+  if (!host || !model) return;
+  const side = model.side === -1 ? -1 : 1;
+  const html = [1, -1].map((s) => {
+    const title = faceSideTitle({ wallId: model.wallId, side: s }) || (s === 1 ? "This face" : "Other face");
+    return `<button type="button" data-elev-side="${s}" aria-pressed="${s === side ? "true" : "false"}" class="${s === side ? "on" : ""}">${escapeHtml(title)}</button>`;
+  }).join("");
+  if (host.dataset.html !== html) {
+    host.innerHTML = html;
+    host.dataset.html = html;
+  }
 }
 
 /** The inspector picture of a selected room or slab. Clicking it opens the floor strip. */
@@ -33630,9 +33756,9 @@ function faceIdentity(model) {
 function syncFinishPanel(room, slab) {
   const host = el.ctxFinish;
   if (!host) return;
-  parkFaceInspectorFields();
   const model = room || slab ? null : finishFaceModel();
   if (!room && !slab && !model) {
+    parkFaceInspectorFields();
     setHidden(host, true);
     finishKey = "";
     finishAddOpen = null;
@@ -33648,6 +33774,7 @@ function syncFinishPanel(room, slab) {
   }
   const editingId = editingFinishRegion()?.id || null;
   if (room || slab) {
+    parkFaceInspectorFields();
     const kind = room ? "room" : "slab";
     const obj = room || slab;
     const regions = regionsOfSelection();
@@ -33687,24 +33814,41 @@ function syncFinishPanel(room, slab) {
     markHotFloor();
     return;
   }
-  const floorOpts = (kind, id) => ({
-    savedRegionId: finishSavedRegionId,
-    bareOn: bareFinishHost?.kind === kind && bareFinishHost?.id === id,
-    adding: finishAddOpen === "floor",
+  const openingId = faceWallSelected || placingFinishOn(model.wallId) ? null : selectedOpeningId();
+  const bandId = faceWallSelected ? null : selectedBandId;
+  // Selecting a row is what opens it, so the tab follows the selection. With
+  // nothing selected the tab is whichever one was last chosen.
+  if (openingId) inspectorTab = "openings";
+  else if (bandId) inspectorTab = "finishes";
+  const html = faceFinishHtml(store.doc, model, {
+    selectedId: bandId,
+    savedId: finishSavedBandId,
+    bareAsk: finishBareAsk,
+    bill: true,
+    openingId,
+    identity: faceIdentity(model),
+    tab: inspectorTab,
+    moreOpen: inspectorMoreOpen,
+    foundation: wallFoundationInfo(model),
   });
-  const html = (room ? roomFinishHtml(store.doc, room, editingId, floorOpts("room", room.id)) : slab ? slabFinishHtml(store.doc, slab, editingId, floorOpts("slab", slab.id)) : faceFinishHtml(store.doc, model, { selectedId: faceWallSelected ? null : selectedBandId, savedId: finishSavedBandId, adding: finishAddOpen === "face", bareAsk: finishBareAsk, bill: true, compact: true, openingId: faceWallSelected || placingFinishOn(model.wallId) ? null : selectedOpeningId(), faceOpen: elevationOpen, wallSelected: faceWallSelected, identity: faceIdentity(model) }))
-    + productsHtml(store.doc, { open: finishProductsOpen });
   if (html !== finishKey) {
     // A cleared key means the finish was just saved, so the panel has to catch up.
     // Otherwise leave an input alone while someone is still typing in it.
-    // Size fields were parked above, so rewriting the list does not destroy them.
     const typing = host.contains(activeEl()) && activeEl()?.matches?.("input");
     if (!(typing && finishKey)) {
+      // The size fields live in the rows, so they go home before the rows are rewritten.
+      parkFaceInspectorFields();
       finishKey = html;
       host.innerHTML = html;
     }
   }
   mountFaceInspectorFields();
+  scrollOpenInspectorRow();
+  const more = host.querySelector("[data-insp-more]");
+  if (more && !more.dataset.bound) {
+    more.dataset.bound = "1";
+    more.addEventListener("toggle", () => { inspectorMoreOpen = more.open; });
+  }
   if (editingId !== finishScrolledId) {
     finishScrolledId = editingId || null;
     if (editingId) host.querySelector(`[data-fin-region="${editingId}"]`)?.scrollIntoView({ block: "nearest" });
@@ -33964,12 +34108,15 @@ function setHoverBand(id) {
 }
 
 /** Pick a wall finish, in the list or on the elevation, and bring its card into view. */
-function selectBand(id) {
+function selectBand(id, { open = true } = {}) {
   if (id !== selectedBandId) dropElevGapHold();
   if (id) focusElevationWall();
   if (id) faceWallSelected = false;
   faceAddPending = null;
-  if (id) openWallFace();
+  // The inspector's list and its picture open the row where it is. Only the
+  // face editor itself brings the face up.
+  if (id && open) openWallFace();
+  if (id) inspectorTab = "finishes";
   selectedBandId = id;
   selectedElevVertex = null;
   finishKey = "";
@@ -33979,6 +34126,93 @@ function selectBand(id) {
     if (card.dataset.finBand === id) card.scrollIntoView({ block: "nearest" });
   });
 }
+
+// --- the wall inspector's tabs and rows -------------------------------------
+//
+// One component for the closed wall and the open face. A tab bar (Openings,
+// Finishes, Foundation), then an accordion per tab. A click on a row, on its
+// hit on the plan, or on its hit on the picture all end in the same place:
+// that row open in its tab. A second click, or Esc, closes it.
+
+/** A row of the wall inspector is open: a window or door, or a finish. */
+function inspectorRowOpen() {
+  return Boolean(el.dockContext?.classList.contains("is-wall-insp") && (selectedBandId || selectedOpeningId()));
+}
+
+/** Close the open row. The wall stays selected, so the height fields above it keep their wall. */
+function collapseInspectorRow() {
+  faceAddPending = null;
+  selectedBandId = null;
+  selectedElevVertex = null;
+  dropElevGapHold();
+  finishBareAsk = false;
+  finishKey = "";
+  faceWallSelected = Boolean(elevationOpen);
+  focusElevationWall();
+}
+
+function chooseInspectorTab(tab) {
+  if (!INSPECTOR_TABS.includes(tab)) return;
+  const same = tab === inspectorTab;
+  if (same && !selectedBandId && !selectedOpeningId()) return;
+  inspectorTab = tab;
+  // Opening a tab does not keep a row of the old one open. Foundation is the
+  // wall's own, so it needs the wall selected, not a window.
+  collapseInspectorRow();
+  render();
+}
+
+/** Open one row by its key, `opening:ID` or `band:ID`, switching to its tab first. */
+function openInspectorRow(key) {
+  const at = String(key).indexOf(":");
+  const kind = key.slice(0, at);
+  const id = key.slice(at + 1);
+  if (kind === "opening") {
+    faceWallSelected = false;
+    faceAddPending = null;
+    selectedBandId = null;
+    selectedElevVertex = null;
+    finishBareAsk = false;
+    finishKey = "";
+    inspectorTab = "openings";
+    store.selectOne({ kind: "opening", id });
+    render();
+  } else if (kind === "band") {
+    finishBareAsk = false;
+    selectBand(id, { open: false });
+  }
+}
+
+/** The same click on a row that is already open closes it. */
+function toggleInspectorRow(key, wasOpen) {
+  if (wasOpen) {
+    collapseInspectorRow();
+    render();
+    return;
+  }
+  openInspectorRow(key);
+}
+
+/** Bring the row that has just opened into view, once. */
+function scrollOpenInspectorRow() {
+  const key = inspectorRowOpen() ? `${selectedOpeningId() ? "opening" : "band"}:${selectedOpeningId() || selectedBandId}` : "";
+  if (key === inspectorOpenKey) return;
+  inspectorOpenKey = key;
+  if (key) el.ctxFinish?.querySelector(".acc-item.open")?.scrollIntoView({ block: "nearest" });
+}
+
+el.ctxElevTabs?.addEventListener("click", (e) => {
+  const btn = e.target.closest?.("[data-elev-side]");
+  if (!btn || !elevationFace) return;
+  if (Number(btn.dataset.elevSide) === (elevationFace.side === -1 ? -1 : 1)) return;
+  flipElevationFace();
+});
+
+el.ctxElevOpen?.addEventListener("click", () => editThisFace());
+
+el.wallTypeRef?.addEventListener("click", () => {
+  if (focusElevationWall()) render();
+});
 
 /** A click on the graph changes the inspector around it. Keep the graph still. */
 function holdInspectorGraph(run) {
@@ -34005,6 +34239,14 @@ function closePreviewCallout() {
 function syncFinishPreviewCallout(model) {
   const node = el.ctxElevCallout;
   if (!node) return;
+  // The row under the picture is the note now: it opens where it is listed.
+  // The picture only outlines what is open, so nothing pops up over it.
+  if (el.dockContext?.classList.contains("is-wall-insp")) {
+    previewCallout = null;
+    node.hidden = true;
+    node.innerHTML = "";
+    return;
+  }
   const openingId = selectedOpeningId();
   if (openingCalloutClosed && openingCalloutClosed !== openingId) openingCalloutClosed = null;
   let html = "";
@@ -34170,6 +34412,22 @@ el.elevBody?.addEventListener("pointerleave", () => {
 });
 
 el.ctxFinish?.addEventListener("click", (e) => {
+  const tabButton = e.target.closest?.("[data-insp-tab]");
+  if (tabButton) {
+    chooseInspectorTab(tabButton.dataset.inspTab);
+    return;
+  }
+  // "Finishes here" on a window: the finish opens on its own tab.
+  const jump = e.target.closest?.("[data-insp-goto]");
+  if (jump) {
+    openInspectorRow(jump.dataset.inspGoto);
+    return;
+  }
+  const rowToggle = e.target.closest?.("[data-insp-toggle]");
+  if (rowToggle) {
+    toggleInspectorRow(rowToggle.dataset.inspToggle, rowToggle.closest(".acc-item")?.classList.contains("open"));
+    return;
+  }
   if (e.target.closest?.("[data-fin='face-wall']")) {
     selectFaceWall();
     return;
@@ -34223,6 +34481,11 @@ el.ctxFinish?.addEventListener("click", (e) => {
   const slab = soleOf("slab");
   const row = btn.closest("[data-fin-rule],[data-fin-band],[data-fin-product],[data-fin-region]");
   const doc = store.doc;
+
+  if (action === "add-finish") {
+    beginOpenFinish();
+    return;
+  }
 
   if (action === "rule-add" && room) {
     const category = finishField("new-rule-category")?.value;
@@ -35204,46 +35467,80 @@ function restoreFold(node) {
 
 function faceOpeningFieldNodes() {
   return [
-    el.ctxOInstanceHead, el.ctxODoorNote, el.ctxOMarkWrap, el.ctxSillWrap, el.ctxORiseWrap,
+    el.ctxOInstanceHead, el.ctxODoorNote, el.ctxOMarkWrap, el.ctxOLeftWrap, el.ctxSillWrap, el.ctxORiseWrap,
     el.ctxOTypeHead, el.ctxOWidthWrap, el.ctxOHeightWrap, el.ctxOSizeNote, el.ctxOTypeNote, el.ctxOTypeChoice,
   ].filter(Boolean);
 }
 
-function faceWallFieldNodes() {
-  return [el.ctxWallLevels, el.ctxTopWrap, el.ctxWallHWrap, el.ctxAttachWrap].filter(Boolean);
+/** The foundation controls, by the slot of the Foundation tab they are moved into. */
+function foundationFieldSlots() {
+  return {
+    "foundation-wall": [el.ctxFoundationWrap],
+    footing: [el.ctxFootingWrap],
+    "foundation-more": [el.ctxFoundationTypeWrap, el.ctxFoundationOffsetWrap, el.ctxFoundationOwn],
+  };
 }
 
-/** Put the moved size fields back where the markup left them, before the finish list is rewritten. */
+/** Every real field the wall inspector moves into a row, so it can be put back before the rows are rewritten. */
+function wallInspectorMovedNodes() {
+  return [
+    ...faceOpeningFieldNodes(),
+    ...Object.values(foundationFieldSlots()).flat(),
+    el.ctxTypePicker,
+  ].filter(Boolean);
+}
+
+/** Put the moved fields back where the markup left them, before the rows are rewritten. */
 function parkFaceInspectorFields() {
-  for (const node of [...faceOpeningFieldNodes(), ...faceWallFieldNodes()]) {
+  for (const node of wallInspectorMovedNodes()) {
     pinFoldHome(node);
     restoreFold(node);
   }
 }
 
-/**
- * While the face is open, the header stays the wall. Width, height, offset
- * and sill sit under the opening row. Wall height and its settings sit under
- * the wall row. The block above the list does not change as the row changes.
- */
-function mountFaceInspectorFields() {
-  if (!el.dockContext?.classList.contains("is-face-open")) return;
-  const host = el.ctxFinish;
-  if (!host) return;
-  const face = selectedElevationFace();
-  if (face && placingFinishOn(face.wallId)) return;
-  if (faceWallSelected && store.primary?.kind === "segment") {
-    const slot = host.querySelector('[data-fin-fields="wall"]');
-    if (slot) slot.append(...faceWallFieldNodes());
-    return;
-  }
-  const openingId = selectedOpeningId();
-  if (!openingId) return;
-  const slot = host.querySelector(`[data-for-opening="${CSS.escape(openingId)}"]`);
-  if (slot) slot.append(...faceOpeningFieldNodes());
+/** Move `nodes` into `slot`, in order, touching only what is out of place. A field being typed in is not pulled from under the cursor. */
+function mountInto(slot, nodes) {
+  nodes.filter(Boolean).forEach((node, i) => {
+    if (slot.children[i] !== node) slot.insertBefore(node, slot.children[i] || null);
+  });
 }
 
-/** The open face reports the wall, even while a door, window, or finish on it is picked. */
+/**
+ * The wall inspector keeps the real fields, with their listeners and their
+ * syncing, and moves them to where the row is. The type picker sits in the
+ * pinned block while the wall is the subject, and under the opening's row
+ * while a window or door is. Mark, from left, sill, size and type sit under
+ * the open opening. The foundation controls sit in the Foundation tab.
+ */
+function mountFaceInspectorFields() {
+  if (!el.dockContext?.classList.contains("is-wall-insp")) return;
+  const host = el.ctxFinish;
+  if (!host) return;
+  const openingId = selectedOpeningId();
+  if (openingId) {
+    const slot = host.querySelector(`[data-for-opening="${CSS.escape(openingId)}"]`);
+    if (!slot) return;
+    // The picker's own "Type" label stands in for the group heading.
+    const nodes = faceOpeningFieldNodes().filter((node) => node !== el.ctxOTypeHead);
+    const at = nodes.indexOf(el.ctxOWidthWrap);
+    nodes.splice(at < 0 ? nodes.length : at, 0, el.ctxTypePicker);
+    mountInto(slot, nodes);
+    return;
+  }
+  if (el.wallTypeSlot) mountInto(el.wallTypeSlot, [el.ctxTypePicker]);
+  for (const [name, nodes] of Object.entries(foundationFieldSlots())) {
+    const slot = host.querySelector(`[data-wi-slot="${name}"]`);
+    if (slot) mountInto(slot, nodes);
+  }
+}
+
+/** The wall the inspector is about: the selected wall, or the drawn wall that holds the selected window or door. */
+function inspectorWallSegment() {
+  const ref = store.primary?.kind === "segment" ? store.primary : openingHostSegment();
+  return ref ? objByRef(ref) : null;
+}
+
+/** The wall inspector reports the wall, even while a door, window, or finish on it is open. */
 function pinFaceInspectorChrome() {
   setHidden(el.inspectBack, true);
   const face = selectedElevationFace();
@@ -35254,17 +35551,41 @@ function pinFaceInspectorChrome() {
   syncInspectKicker(seg?.name || seg?.id || wall?.name || sku?.name || "This wall");
 }
 
+/**
+ * Who the wall is, above the tabs, while a window or door is the open row:
+ * the type picker is the opening's then, so the wall's type reads as a line
+ * that selects the wall.
+ */
+function syncWallTypeRef(wall, openingOpen) {
+  const show = Boolean(wall && openingOpen);
+  setHidden(el.wallTypeRef, !show);
+  if (!show || !el.wallTypeRef) return;
+  const seg = (store.doc.segments || []).find((s) => s.id === wall.id);
+  const name = skuById(seg?.sku || wall.sku)?.name || "Wall";
+  if (el.wallTypeRefName && el.wallTypeRefName.textContent !== name) el.wallTypeRefName.textContent = name;
+  el.wallTypeRef.disabled = !seg;
+}
+
+/** From left, for the window or door open in the inspector. */
+function syncOpeningLeftField(opening) {
+  const face = opening ? selectedElevationFace() : null;
+  const model = face ? elevationModelNow(face) : null;
+  const row = model?.openings.find((o) => o.id === opening.id);
+  setHidden(el.ctxOLeftWrap, !row);
+  if (row && el.ctxOLeft && activeEl() !== el.ctxOLeft) el.ctxOLeft.value = String(Math.round(Math.max(0, row.offset) * 1000));
+}
+
 function setWallMoreTitle(text) {
   const summary = el.ctxWallMore?.querySelector("summary");
   if (summary && summary.textContent !== text) summary.textContent = text;
 }
 
-/** Wall millimetres sit behind one collapsed details. A selected floor does the same with level and the outline. */
+/** A selected floor keeps its level and outline behind one collapsed details. A wall has no such fold: its height is pinned above the tabs. */
 function syncWallSettingsFold(kind) {
   const details = el.ctxWallMore;
   const box = el.ctxWallMoreFields;
   if (!details || !box) return;
-  const wallNodes = [el.ctxTopWrap, el.ctxWallHWrap, el.ctxAttachWrap].filter(Boolean);
+  const wallNodes = [el.ctxTopWrap, el.ctxWallHWrap].filter(Boolean);
   const floorNodes = [el.ctxOLevelWrap, el.ctxWallHWrap, el.ctxConvert].filter(Boolean);
   for (const node of [...wallNodes, ...floorNodes]) pinFoldHome(node);
   const hostObj = store.primary ? objByRef(store.primary) : null;
@@ -35278,12 +35599,6 @@ function syncWallSettingsFold(kind) {
     return;
   }
   for (const node of floorNodes) if (!wallNodes.includes(node)) restoreFold(node);
-  if (kind === "segment") {
-    for (const node of wallNodes) box.append(node);
-    setWallMoreTitle("Attach and other settings");
-    setHidden(details, wallNodes.every((node) => node.hidden));
-    return;
-  }
   for (const node of wallNodes) restoreFold(node);
   setWallMoreTitle("Wall height and other settings");
   setHidden(details, true);
@@ -35373,7 +35688,7 @@ function syncPlanContext() {
     setHidden(el.ctxHWrap, true);
     if (el.dockContext) {
       el.dockContext.dataset.state = "edit";
-      el.dockContext.classList.remove("is-face-open");
+      el.dockContext.classList.remove("is-face-open", "is-wall-insp");
     }
     setHidden(el.ctxTypePicker, true);
     setHidden(el.inspectFields, true);
@@ -35433,17 +35748,24 @@ function syncPlanContext() {
   const editingProperty = propertySelected && !draft && refs.length === 0;
   const creating = !showInspect && !multi && !editingProperty && placingToolArmed();
   const dockState = editingProperty || showInspect || textRefs ? "edit" : multiTypeable ? "edit" : creating ? "create" : "empty";
-  // The open face is the editor, so the inspector is only who the wall is and
-  // its list. The type picker, status and cut level stay with the closed wall.
+  // The face being open does not change who the wall is: type, status, height
+  // and the tabs are the same inspector, closed or open. `wallInsp` is that
+  // inspector. It is the selected wall, or a window or door in a wall, and it
+  // keeps the wall pinned above the tabs while the open row is a window or door.
   const faceEditing = Boolean(elevationOpen && !draft && !multi && (linear || opening) && selectedElevationFace());
   const floorEditing = Boolean(floorHostNow() && !draft && !multi && (room || floorSlab));
+  const wallInsp = Boolean(!draft && !multi && (linear || opening) && selectedElevationFace() && tool !== "move" && tool !== "copy");
+  const wallInspSeg = wallInsp ? inspectorWallSegment() : null;
 
   if (el.dockContext) {
     el.dockContext.dataset.state = dockState;
     el.dockContext.classList.toggle("is-face-open", faceEditing || floorEditing);
+    el.dockContext.classList.toggle("is-wall-insp", wallInsp);
   }
-  setHidden(el.ctxTypePicker, faceEditing || !(showType || creating || room || multiTypeable));
-  if (faceEditing) setTypeFlyoutOpen(false);
+  if (!wallInsp) setHidden(el.wallTypeRef, true);
+  // While a window or door is open, the type picker is its own, in its row.
+  setHidden(el.ctxTypePicker, !(showType || creating || room || multiTypeable));
+  if (faceEditing && opening) setTypeFlyoutOpen(false);
   syncTypeCurrent();
   // Arming a draw tool makes picking a type the whole job, so open the chooser
   // straight away (it fills the inspector). Leaving create - either an empty
@@ -35487,7 +35809,7 @@ function syncPlanContext() {
   } else {
     syncInspectKicker("");
   }
-  if (faceEditing) pinFaceInspectorChrome();
+  if (wallInsp) pinFaceInspectorChrome();
 
   const placingShape = tool === "slab" || tool === "roof";
   const cuttingRoof = tool === "roof-cut";
@@ -35571,7 +35893,8 @@ function syncPlanContext() {
     setHidden(el.ctxHWrap, true);
     setHidden(el.wallOpts, true);
   }
-  syncFootingBatch(draft || faceEditing || placing || placingSep || tool !== "select" ? [] : refs);
+  // The wall's own Foundation tab asks about the wall, wherever the selection is.
+  syncFootingBatch(draft || placing || placingSep || tool !== "select" ? [] : (wallInsp && wallInspSeg ? [{ kind: "segment", id: wallInspSeg.id }] : refs));
   if (!placing && !placingSep && !showInspect && !showGeom && !creating && !editingProperty) {
     if (!roof) setHidden(el.roofCutPanel, true);
     planContextKey = "";
@@ -35579,6 +35902,10 @@ function syncPlanContext() {
     setHidden(el.ctxFloorWrap, true);
     setHidden(el.ctxFloor, true);
     floorCardKey = "";
+    // Nothing is selected, so nothing is open: the type picker and the fields
+    // come home before the rows that held them are hidden.
+    parkFaceInspectorFields();
+    setHidden(el.wallTypeRef, true);
     setHidden(el.ctxFinish, true);
     setHidden(el.ctxLenWrap, true);
     setHidden(el.ctxAngWrap, true);
@@ -35658,17 +35985,26 @@ function syncPlanContext() {
   setHidden(el.ctxPitch2Wrap, !gabled);
   setHidden(el.ctxRidgeNote, !gabled);
   setHidden(el.ctxTypeWrap, true);
+  // The status shown is the wall's. A window or door open in its row does not
+  // lend its own status to the pinned block, so there it only reads.
   syncInspectStatus(
-    faceEditing ? null : (multi ? (showMultiStatus ? multiStatusObjs : null) : ((showInspect || creating) ? obj : null)),
+    wallInsp ? wallInspSeg : (multi ? (showMultiStatus ? multiStatusObjs : null) : ((showInspect || creating) ? obj : null)),
     !multi && (draft || creating),
   );
+  if (el.ctxStatus) el.ctxStatus.disabled = Boolean(wallInsp && opening);
+  syncWallTypeRef(wallInsp ? wallsCache.find((w) => w.id === selectedElevationFace()?.wallId) : null, Boolean(wallInsp && opening));
+  // One line under Base, and only while the wall is attached to something or
+  // the attachment is broken. "Not attached" is the usual case and says nothing new.
   const attachable = Boolean(obj && ref && ATTACHABLE_KINDS.has(ref.kind));
-  setHidden(el.ctxAttachWrap, !attachable);
-  if (attachable && el.ctxAttach) el.ctxAttach.textContent = attachStateText(obj);
+  const attachObj = wallInsp ? wallInspSeg : (attachable ? obj : null);
+  const attachLine = attachObj ? attachLineText(attachObj) : "";
+  setHidden(el.ctxAttachWrap, !attachLine);
+  if (attachLine && el.ctxAttach) el.ctxAttach.textContent = attachLine;
   syncObjectLevel(obj && ref.kind !== "opening" && ref.kind !== "segment" && !faceEditing ? obj : null);
   syncWallTop(obj && ref.kind === "segment" && !draft ? obj : null);
-  syncWallLevels(!draft && ref?.kind === "segment" ? selectedBaseTopWalls() : null);
+  syncWallLevels(!draft && (ref?.kind === "segment" || wallInsp) ? selectedBaseTopWalls() : null);
   syncHeightFields(obj && !draft ? obj : null, ref?.kind);
+  syncOpeningLeftField(wallInsp && opening ? obj : null);
   syncWallSettingsFold(draft ? "segment" : ref?.kind);
   if (faceEditing) setHidden(el.ctxWallMore, true);
   syncElevationPreview();
@@ -36325,7 +36661,7 @@ function foundationTypeOptions(selected, mixed = false, markJob = false) {
   const job = foundationWallSkuId(pack, store.doc);
   const rows = foundationWallTypes(pack).map((s) => {
     const name = escapeHtml(s.name || s.id);
-    const tag = markJob && s.id === job ? " (job)" : "";
+    const tag = markJob && s.id === job ? " (project)" : "";
     return `<option value="${escapeHtml(s.id)}"${!mixed && s.id === selected ? " selected" : ""}>${name}${tag}</option>`;
   });
   if (mixed) rows.unshift(`<option value="" selected disabled>Mixed</option>`);
@@ -36389,7 +36725,7 @@ el.ctxFoundationType?.addEventListener("change", (e) => {
   render();
   if (skuId === foundationWallSkuId(pack, store.doc)) return;
   setStatusMessage(
-    `The foundation wall under ${walls.length > 1 ? "these walls" : "this wall"} is now ${name}. The rest of the job keeps its type.`,
+    `The foundation wall under ${walls.length > 1 ? "these walls" : "this wall"} is now ${name}. The rest of the project keeps its type.`,
     "ok",
     { label: "Use for every wall", run: () => setJobFoundationType(skuId, true) },
   );
@@ -36401,7 +36737,7 @@ function setJobFoundationType(skuId, everyWall = false) {
   const name = skuById(skuId)?.name || skuId;
   store.pushUndo(everyWall
     ? `Set every foundation wall to ${name}`
-    : `Set the job's foundation wall type to ${name}`);
+    : `Set the project's foundation wall type to ${name}`);
   store.doc.foundationWallSku = skuId === pack?.system?.defaultFoundationWallSku ? null : skuId;
   if (everyWall) clearFoundationSkus(store.doc);
   else tidyFoundationSkus(store.doc, pack);
@@ -36507,7 +36843,7 @@ function noteFirstFoundationWall() {
   foundationSeen = now;
   if (!fresh || elevDismissed(FOUNDATION_TOLD_KEY)) return;
   elevDismiss(FOUNDATION_TOLD_KEY);
-  setStatusMessage("A 220 mm foundation wall is drawn under each ground floor wall. To leave one out, untick \"Foundation wall under it\" on that wall, or turn them off for the job in the Levels panel.", "ok");
+  setStatusMessage("A 220 mm foundation wall is drawn under each ground floor wall. To leave one out, untick \"Foundation wall under it\" on that wall, or turn them off for the project in the Levels panel.", "ok");
 }
 
 el.ctxFoundationOwn?.addEventListener("click", () => {
@@ -37487,7 +37823,7 @@ function materialStripHtml(out) {
       <h3>Materials</h3>
       <p class="materials-summary">
         <span>${escapeHtml(materialSummary(s))}</span>
-        <button type="button" data-open="job-settings">Change in job settings</button>
+        <button type="button" data-open="job-settings">Change in project settings</button>
       </p>
       ${strengths ? `<div class="materials-fields">${strengths}
       </div>` : ""}

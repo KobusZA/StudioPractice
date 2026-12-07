@@ -168,7 +168,7 @@ export const RIBBON = [
       {
         label: "Project",
         items: [
-          { id: "project-info", label: "Job settings", command: "project-info" },
+          { id: "project-info", label: "Project settings", command: "project-info" },
         ],
       },
       {
@@ -214,6 +214,8 @@ export const RIBBON = [
           // (`contextOnly`): they act on one kind of selection.
           // "Split here" drags along the wall already selected. "Split" above asks which element, then does the same drag for a wall, beam or line.
           { id: "split-wall", label: "Split here", command: "split-wall", contextOnly: true },
+          // Moved out of the wall inspector: every wall on this wall's level, to set base and top together.
+          { id: "select-level-walls", label: "Select all on level", command: "select-level-walls", contextOnly: true },
           { id: "snap", label: "Snap end", command: "snap", needsSelection: true, contextOnly: true },
           // Opens the elevation strip under the plan. The name says that.
           { id: "edit-face", label: "Show face", command: "edit-face", contextOnly: true },
@@ -372,6 +374,7 @@ export const HINTS = {
   "room-sep": "Click one end, then the other. Ends snap to wall corners and faces. Type a length, as with a wall. A separation line bounds a room where there is no wall.",
   region: "Pick the fill on the tab, then click each corner. Click the first corner again, double-click, or press Enter to close it. The fill is ink on the drawing, not a floor.",
   finishes: "Picture of this floor. Add a finish, then cover the whole floor or draw an area. Floor types stay on Floors.",
+  "select-level-walls": "Select every wall on this wall's level, to set their base and top together.",
   "add-finish": "Add a finish, then choose where it goes. Nothing is added until then.",
   "finish-done": "Close this picture. The wall or floor stays selected.",
   dimensions: "Click two points, then click where the line goes. Pull it above or below for horizontal, to the side for vertical, or pick one on the tab. Drag the number to move it along or off the line. Double-click the number to add words or replace it.",
@@ -470,7 +473,7 @@ export const CONTEXT_TABS = {
       { label: "Edit", items: EDIT_COMMON },
       // Wall finishes is not a height. The trims also extend a wall that
       // stops short, so they sit together under that name.
-      { label: "Wall", items: ["split-wall", "snap", "join", "select-similar"] },
+      { label: "Wall", items: ["split-wall", "snap", "join", "select-similar", "select-level-walls"] },
       { label: "Trim and extend", items: ["trim-corner", "trim-single", "trim-circle"] },
       { label: "View", items: ["edit-face", "flip-face", "second-screen"] },
       { label: "Finishes", items: ["wall-finishes"] },

@@ -8,13 +8,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" href="../shared/brand/app-icon.png" type="image/png" />
-  <link rel="stylesheet" href="../shared/tokens.css" />
+  <link rel="stylesheet" href="../shared/tokens.css?v=20261207-bos" />
   <link rel="stylesheet" href="../shared/splash.css" />
   <link rel="stylesheet" href="./practice.css" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload in this tab skips it. -->
   <style>
-    #splash { position: fixed; inset: 0; z-index: 100; background: #01203C; }
+    #splash { position: fixed; inset: 0; z-index: 100; background: #011C40; }
     html.splash-skip #splash { display: none; }
   </style>
   <script>
@@ -68,29 +68,29 @@
 <div class="app" id="app" hidden>
   <div class="topbar">
     <div class="brand"><img class="brand-mark" src="../shared/brand/app-icon.png" alt="" /><div class="brand-name">Build Operating System</div></div>
-    <!-- Top-level destinations, not a job list. The register's rows live
+    <!-- Top-level destinations, not a project list. The register's rows live
          inside Register; a navigation element that is also the master list
          leaves the firm-wide view nowhere to be. -->
     <nav class="nav" id="nav" aria-label="Practice operations">
       <button type="button" data-view="practice" title="Firm-wide dashboard">Overview</button>
-      <button type="button" data-view="register" title="Every job, in one list">Jobs</button>
-      <button type="button" data-view="time" title="Your hours across all jobs">Timesheet</button>
+      <button type="button" data-view="register" title="Every project, in one list">Projects</button>
+      <button type="button" data-view="time" title="Your hours across all projects">Timesheet</button>
     </nav>
     <div class="spacer"></div>
-    <!-- Sticky selection: the job you were last in stays reachable in one
+    <!-- Sticky selection: the project you were last in stays reachable in one
          click while you wander off to Practice or Register, the way
          Vantagepoint keeps a hub's selection alive across applications.
          Hidden whenever there's nothing to be sticky about. -->
     <button class="btn btn-sm" id="current-job" hidden></button>
-    <button class="btn btn-sm" id="switch-job" hidden>Switch job <kbd>Ctrl K</kbd></button>
-    <button class="btn btn-sm" id="new-project">New job</button>
+    <button class="btn btn-sm" id="switch-job" hidden>Switch project <kbd>Ctrl K</kbd></button>
+    <button class="btn btn-sm" id="new-project">New project</button>
     <!-- Set-up-once pages, owner-only; renderChrome() reveals the menu.
          Kept out of #nav so the main bar is only daily-use destinations. -->
     <div class="settings" id="settings" hidden>
       <button class="btn btn-sm" type="button" id="settings-toggle" aria-haspopup="true" aria-expanded="false">Settings &#9662;</button>
       <div class="settings-menu" id="settings-menu" role="menu" hidden>
         <button type="button" role="menuitem" data-view="team">People<small>Staff and access</small></button>
-        <button type="button" role="menuitem" data-view="templates" id="nav-templates">Quote templates<small>What each kind of job is quoted from</small></button>
+        <button type="button" role="menuitem" data-view="templates" id="nav-templates">Quote templates<small>What each kind of project is quoted from</small></button>
         <button type="button" role="menuitem" data-view="rates" id="nav-rates">
           Rate book<small>What a BOQ prices a drawing against</small>
         </button>
@@ -107,13 +107,13 @@
   </div>
 </div>
 
-<!-- On demand, never resident. Switching job is a thing people do a few times
+<!-- On demand, never resident. Switching project is a thing people do a few times
      a day, which buys a keystroke rather than a third of the window. -->
-<div class="switcher" id="switcher" role="dialog" aria-modal="true" aria-label="Switch job" hidden>
+<div class="switcher" id="switcher" role="dialog" aria-modal="true" aria-label="Switch project" hidden>
   <div class="switcher-frame">
     <input id="switcher-query" type="text" autocomplete="off" spellcheck="false"
-           placeholder="Job code, description or client" aria-controls="switcher-list" />
-    <div id="switcher-list" role="listbox" aria-label="Jobs"></div>
+           placeholder="Project code, description or client" aria-controls="switcher-list" />
+    <div id="switcher-list" role="listbox" aria-label="Projects"></div>
   </div>
 </div>
 

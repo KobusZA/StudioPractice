@@ -171,7 +171,7 @@ export function createSheetUi(ctx) {
   window.addEventListener("beforeunload", (e) => {
     if (!uploading && !uploadFailed) return;
     e.preventDefault();
-    e.returnValue = "The plan file is not on the job yet.";
+    e.returnValue = "The plan file is not on the project yet.";
   });
 
   /**
@@ -1601,7 +1601,7 @@ export function createSheetUi(ctx) {
       }
       overlay.setAttribute("viewBox", `0 0 ${current.pixelWidth} ${current.pixelHeight}`);
       overlay.replaceChildren();
-      const ink = "#E82829";
+      const ink = "#941519";
       const dot = (p) => {
         const c = document.createElementNS(svgNS, "circle");
         c.setAttribute("cx", p.x);

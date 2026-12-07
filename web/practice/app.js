@@ -242,7 +242,7 @@ function warningsFor(project) {
       out.push({
         level: "med",
         title: project.status === "halted" ? "Halted" : "On hold",
-        body: "Time logged against a job in this state should be deliberate.",
+        body: "Time logged against a project in this state should be deliberate.",
       });
     }
     return out;
@@ -280,7 +280,7 @@ function warningsFor(project) {
       level: "med",
       title: `${money_.brokenRows} timesheet row${money_.brokenRows === 1 ? "" : "s"} cannot be priced`,
       body: "No end time, or hours logged and priced at nothing. Counted rather than hidden, "
-        + "because each one is captured value the job will never show.",
+        + "because each one is captured value the project will never show.",
     });
   }
   if (money_.unexplainedWrittenDown > 0) {
@@ -309,7 +309,7 @@ function warningsFor(project) {
       level: "med",
       title: "Fixed fee with no quoted figure",
       body: "Neither a fee schedule nor a budget estimate. Burn cannot be reported against a "
-        + "quote that does not exist, so this job is invisible to every overrun warning "
+        + "quote that does not exist, so this project is invisible to every overrun warning "
         + "until one of the two is entered.",
     });
   }
@@ -325,7 +325,7 @@ function warningsFor(project) {
     out.push({
       level: "med",
       title: project.status === "halted" ? "Halted" : "On hold",
-      body: "Time logged against a job in this state should be deliberate.",
+      body: "Time logged against a project in this state should be deliberate.",
     });
   }
   return out;
@@ -384,7 +384,7 @@ function byRisk(a, b) {
  * register it opens can never disagree about what they mean.
  */
 const REGISTER_FILTERS = {
-  all: { label: "All jobs", match: () => true },
+  all: { label: "All projects", match: () => true },
   over: {
     label: "Past the fee",
     match: (p) => p.financials.burn !== null && p.financials.burn > 1,
@@ -418,7 +418,7 @@ const REGISTER_FILTERS = {
  */
 const REGISTER_COLUMNS = [
   ["code", "Code", false],
-  ["name", "Job", false],
+  ["name", "Project", false],
   ["client", "Client", false],
   ["type", "Type", false],
   ["phase", "Phase", false],
@@ -668,7 +668,7 @@ function registerToolbar({ cards = false } = {}) {
   }).join("");
   const sort = cards ? `
       <label class="gallery-sort">Sort
-        <select id="gallery-sort" aria-label="Sort jobs">
+        <select id="gallery-sort" aria-label="Sort projects">
           ${[["edited", "Date edited"], ["code", "Code"], ["client", "Client"], ["risk", "Risk order"]]
             .map(([value, label]) => `<option value="${value}"${state.gallerySort === value ? " selected" : ""}>${label}</option>`)
             .join("")}
@@ -677,7 +677,7 @@ function registerToolbar({ cards = false } = {}) {
       <button class="chip" data-sort="risk" aria-pressed="${state.registerSort === "risk"}">Risk order</button>`;
   return `
     <div class="toolbar">
-      <div class="layout-toggle" role="group" aria-label="How jobs are shown">
+      <div class="layout-toggle" role="group" aria-label="How projects are shown">
         <button type="button" data-action="layout" data-layout="cards"
                 aria-pressed="${cards}">Cards</button>
         <button type="button" data-action="layout" data-layout="list"
@@ -693,21 +693,21 @@ function registerToolbar({ cards = false } = {}) {
 
 function registerHtml() {
   if (!state.projects.length) {
-    return emptyBlock("plan", `No jobs yet.<br />
-      The register is the spine: a job here needs no drawing, no template and no fee.<br />
-      Press <b>New job</b> and it will walk through each of those choices.<br />
-      <button class="btn btn-primary" type="button" data-action="new-job-empty">New job</button>`);
+    return emptyBlock("plan", `No projects yet.<br />
+      The register is the spine: a project here needs no drawing, no template and no fee.<br />
+      Press <b>New project</b> and it will walk through each of those choices.<br />
+      <button class="btn btn-primary" type="button" data-action="new-job-empty">New project</button>`);
   }
   const cards = state.registerLayout !== "list";
   const rows = cards ? filteredProjects() : visibleProjects();
   const toolbar = registerToolbar({ cards });
   if (cards) {
     return `
-      <h3 class="sec">All jobs <small>${rows.length} of ${state.projects.length} jobs</small></h3>
+      <h3 class="sec">All projects <small>${rows.length} of ${state.projects.length} projects</small></h3>
       ${toolbar}
-      ${rows.length ? galleryHtml(rows) : emptyBlock("search", "No job matches that.")}
-      <p class="note-line">Click a card to open the job. Double-click a card that has a drawing
-        to open the plan. A pin keeps that job in its own row at the top.</p>`;
+      ${rows.length ? galleryHtml(rows) : emptyBlock("search", "No project matches that.")}
+      <p class="note-line">Click a card to open the project. Double-click a card that has a drawing
+        to open the plan. A pin keeps that project in its own row at the top.</p>`;
   }
 
   const head = registerColumns().map(([key, label, numeric]) => {
@@ -742,18 +742,18 @@ function registerHtml() {
   }).join("");
 
   return `
-    <h3 class="sec">All jobs <small>${rows.length} of ${state.projects.length} jobs</small></h3>
+    <h3 class="sec">All projects <small>${rows.length} of ${state.projects.length} projects</small></h3>
     ${toolbar}
     ${rows.length ? `<table class="grid">
       <thead><tr>${head}</tr></thead>
       <tbody>${body}</tbody>
-    </table>` : emptyBlock("search", "No job matches that.")}
+    </table>` : emptyBlock("search", "No project matches that.")}
     <p class="note-line">${state.registerSort === "risk"
-    ? `Ordered by risk: past the fee first, worst realisation next, then jobs that have not
+    ? `Ordered by risk: past the fee first, worst realisation next, then projects that have not
        said anything yet.${canViewBilled()
     ? ` The bar reads left to right &mdash; invoiced, written down, on a draft, ready to
         invoice, not yet earned &mdash; and a dashed tail past its end is an overrun. Click a
-        segment to open the job at the rows behind it.`
+        segment to open the project at the rows behind it.`
     : ` Against the fee is captured hours over the quoted fee. The fee itself, and what has
         been billed of it, are an owner's to see.`}`
     : "Sorted by that column. Click it again to reverse, or pick Risk to go back."}</p>`;
@@ -797,12 +797,12 @@ function renderChrome() {
   el("nav").classList.toggle("in-job", inJob);
   if (inJob) {
     pill.innerHTML = `${esc(job.code || "no code")} <span class="muted">${esc(job.name || "Untitled")}</span>`;
-    pill.title = "You are in this job";
+    pill.title = "You are in this project";
   } else if (showPill) {
     pill.innerHTML = `${esc(job.code || "no code")} <span class="muted">&rarr; ${esc(job.name || "Untitled")}</span>`;
     pill.title = state.selectedPhaseRef
-      ? `Back to ${job.code || "the job"}, viewing ${state.selectedPhaseRef} on ${state.tab || "overview"}`
-      : `Back to ${job.code || "the job"} you were in, on the ${state.tab || "overview"} tab`;
+      ? `Back to ${job.code || "the project"}, viewing ${state.selectedPhaseRef} on ${state.tab || "overview"}`
+      : `Back to ${job.code || "the project"} you were in, on the ${state.tab || "overview"} tab`;
   }
 }
 
@@ -932,7 +932,7 @@ function renderMain() {
   main.innerHTML = `
     <div class="proj-head${arriving ? " arriving" : ""}">
       <nav class="crumbs" aria-label="Breadcrumb">
-        <button type="button" data-action="go-register" title="Back to the list of all jobs">&lsaquo; All jobs</button>
+        <button type="button" data-action="go-register" title="Back to the list of all projects">&lsaquo; All projects</button>
       </nav>
       <div class="proj-head-row">
         <div>
@@ -1229,7 +1229,7 @@ async function goToDrawing(project) {
  */
 function previewHtml(project, { size = "sm", opens = "job" } = {}) {
   if (!project?.drawingId) return "";
-  const who = project.code || project.name || "this job";
+  const who = project.code || project.name || "this project";
   // From the practice page a thumbnail opens the job, like everything else on
   // that page. From the job header it opens the planner, because that is what
   // the button beside it already says and the job is already open.
@@ -1333,7 +1333,7 @@ function recentCardsHtml(opened) {
       stamp.n += 1;
       return jobCardHtml(project, { arrive: true, delay });
     }).join("")}</div>
-    <p class="recent-more"><button type="button" class="link-btn" data-action="go-register">All jobs →</button></p>`;
+    <p class="recent-more"><button type="button" class="link-btn" data-action="go-register">All projects →</button></p>`;
 }
 
 // --- where the job has got to -----------------------------------------------
@@ -1369,7 +1369,7 @@ function phaseStripHtml(project) {
 
   if (!phases.length && !current) {
     return `<div class="phase-strip empty-strip">
-      <p class="note-line" style="margin:0">No phase list on this job. Phases come from the
+      <p class="note-line" style="margin:0">No phase list on this project. Phases come from the
         fee schedule or the type's task list; this one has neither, so where it has got to
         can still be recorded by hand.</p>
       ${phasePickerHtml(project, [])}
@@ -1397,7 +1397,7 @@ function phaseStripHtml(project) {
 
   return `<div class="phase-strip">
     <div class="phase-head">
-      <h2>Where this job is</h2>
+      <h2>Where this project is</h2>
       ${current
     ? `<p>In <b>${esc(current)}</b>${days === null ? "" : ` for ${dayCount(days)}`}${
       currentListed ? "" : ' <span class="pill warn">not on the fee schedule</span>'}</p>`
@@ -1413,7 +1413,7 @@ function phasePickerHtml(project, phases) {
   if (!state.phasePicker) {
     return `<div class="phase-actions">
       <button class="btn btn-sm" type="button" data-action="phase-picker">
-        ${state.phases?.current ? "Move to another phase" : "Record where this job is"}
+        ${state.phases?.current ? "Move to another phase" : "Record where this project is"}
       </button>
     </div>`;
   }
@@ -1461,16 +1461,16 @@ function phaseWarningsHtml() {
   return `<div class="warn-list" style="margin-top:12px">
     ${unclaimed.length ? `<div class="w med">
       <span class="sev">Watch</span>
-      <b>${money(total)} quoted on phases the job has already passed, not yet certified</b>
+      <b>${money(total)} quoted on phases the project has already passed, not yet certified</b>
       <p>${unclaimed.map((phase) => esc(phase.ref)).join(", ")}. Work the client has been
         told is behind them is work that is harder to invoice the longer it waits.</p>
     </div>` : ""}
     ${undone.length ? `<div class="w med">
       <span class="sev">Watch</span>
-      <b>Tasks still open on phases the job has moved past</b>
+      <b>Tasks still open on phases the project has moved past</b>
       <p>${undone.map((phase) => `${esc(phase.ref)} (${phase.tasksTotal - phase.tasksStruck - phase.tasksDone} left)`).join(", ")}.
         Either they were not needed &mdash; in which case strike them, and the list will say
-        somebody decided that &mdash; or the job moved on without them.</p>
+        somebody decided that &mdash; or the project moved on without them.</p>
     </div>` : ""}
   </div>`;
 }
@@ -1512,7 +1512,7 @@ function renderSwitcher() {
             title="Burn">${percent(burn)}</span>`}
         </button>`;
     }).join("")
-    : '<div class="switcher-empty">No job matches that.</div>';
+    : '<div class="switcher-empty">No project matches that.</div>';
   node.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
 }
 
@@ -1577,9 +1577,9 @@ function greetingHtml() {
     ? state.projects.filter(REGISTER_FILTERS.unbilled.match).length
     : 0;
   const rest = over
-    ? `${countPhrase(over, "job is", "jobs are")} past ${over === 1 ? "its" : "their"} fee.`
+    ? `${countPhrase(over, "project is", "projects are")} past ${over === 1 ? "its" : "their"} fee.`
     : unbilled
-      ? `${countPhrase(unbilled, "job has", "jobs have")} been worked and never billed.`
+      ? `${countPhrase(unbilled, "project has", "projects have")} been worked and never billed.`
       : "Everything agrees.";
   const date = new Date().toLocaleDateString("en-ZA", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
@@ -1660,10 +1660,10 @@ function practiceHtml() {
   const jobs = state.projects;
   if (!jobs.length) {
     return emptyBlock("plan", `
-      <h3>Welcome. Start with your first job.</h3>
-      A job is one piece of work for one client. It needs only a code to exist.<br />
-      Then, from the job: set its fee, log time against it, and, if you need one, start a drawing.<br />
-      <button class="btn btn-primary" type="button" data-action="new-job-empty">Create your first job</button>`);
+      <h3>Welcome. Start with your first project.</h3>
+      A project is one piece of work for one client. It needs only a code to exist.<br />
+      Then, from the project: set its fee, log time against it, and, if you need one, start a drawing.<br />
+      <button class="btn btn-primary" type="button" data-action="new-job-empty">Create your first project</button>`);
   }
   const open = jobs.filter((p) => p.status === "open");
   const overFee = jobs.filter(REGISTER_FILTERS.over.match);
@@ -1712,7 +1712,7 @@ function practiceHtml() {
     ${greetingHtml()}
     <div class="kpis">
       <button class="kpi" type="button" data-goto-filter="all">
-        <div class="lbl">Open jobs</div>
+        <div class="lbl">Open projects</div>
         ${countVal(open.length)}
         <div class="sub">${jobs.length} in the register altogether</div>
         <div class="go">Open the register &rarr;</div>
@@ -1727,21 +1727,21 @@ function practiceHtml() {
     </div>
     <p class="note-line">Time captured and no certificate at all is the gap the workbook could
       not show: each invoice was compiled by hand from whichever rows somebody noticed, so an
-      unbilled job looked exactly like a quiet one.</p>
+      unbilled project looked exactly like a quiet one.</p>
 
     ${canViewBilled() && quotedJobs.length ? `
     <h3 class="sec">Against the fee
-      <small>every job with a fee, added up &mdash; ${quotedJobs.length} of ${jobs.length}</small>
+      <small>every project with a fee, added up &mdash; ${quotedJobs.length} of ${jobs.length}</small>
     </h3>
     ${feeBar(aggregate, { linkTab: false })}
     <p class="note-line">The same bar, the same segments and the same words as a register row and
-      a job header; only the width is the whole practice rather than one job.
+      a project header; only the width is the whole practice rather than one project.
       ${jobs.length - quotedJobs.length > 0
-    ? `${jobs.length - quotedJobs.length} job${jobs.length - quotedJobs.length === 1 ? " has" : "s have"}
+    ? `${jobs.length - quotedJobs.length} project${jobs.length - quotedJobs.length === 1 ? " has" : "s have"}
        neither a fee schedule nor a budget estimate and ${jobs.length - quotedJobs.length === 1 ? "is" : "are"}
        left out rather than counted at a fee of zero &mdash; which would make every percentage here
        read better than it is.`
-    : "Every job in the register has a fee to measure against."}</p>` : ""}
+    : "Every project in the register has a fee to measure against."}</p>` : ""}
 
     ${readyToInvoiceHtml()}
 
@@ -1800,7 +1800,7 @@ function unrecoverableReportHtml() {
 
   if (!byReason.size && !unnamed.length) {
     return `<h3 class="sec">Unrecoverable, by reason</h3>
-      ${emptyBlock("ticks", "Nothing has been written down, and no fixed-fee job is past its fee.")}`;
+      ${emptyBlock("ticks", "Nothing has been written down, and no fixed-fee project is past its fee.")}`;
   }
   const rows = [...byReason.entries()].sort((a, b) => b[1].amount - a[1].amount);
   const total = cents(rows.reduce((sum, [, entry]) => sum + entry.amount, 0));
@@ -1815,7 +1815,7 @@ function unrecoverableReportHtml() {
       <small>${money(total)} written down${open ? `, ${money(open)} more past a fee with no reason yet` : ""}</small>
     </h3>
     <table class="grid">
-      <thead><tr><th>Reason</th><th>Jobs</th><th class="num">Amount</th></tr></thead>
+      <thead><tr><th>Reason</th><th>Projects</th><th class="num">Amount</th></tr></thead>
       <tbody>
         ${rows.map(([code, entry]) => `<tr>
           <td>${esc(label(code))}${code === "legacy_unspecified" ? ' <span class="pill err">unexplained</span>' : ""}</td>
@@ -1830,7 +1830,7 @@ function unrecoverableReportHtml() {
       </tbody>
     </table>
     <p class="note-line">Written-down amounts are from issued certificates only. &ldquo;Past the
-      fee&rdquo; is captured beyond the quote on fixed-fee and capped jobs, less anything already
+      fee&rdquo; is captured beyond the quote on fixed-fee and capped projects, less anything already
       written down: work the client will not be asked to pay for and that nobody has given a
       reason. Time-and-materials overruns are billable, so they are not counted.</p>`;
 }
@@ -1848,11 +1848,11 @@ function readyToInvoiceHtml() {
   const total = cents(queue.reduce((sum, p) => sum + p.financials.uncertifiedCaptured, 0));
   return `
     <h3 class="sec">Ready to invoice
-      <small>${money(total)} across ${queue.length} job${queue.length === 1 ? "" : "s"}, largest first</small>
+      <small>${money(total)} across ${queue.length} project${queue.length === 1 ? "" : "s"}, largest first</small>
     </h3>
     <table class="grid">
       <thead><tr>
-        <th>Code</th><th>Job</th><th>Client</th><th>Basis</th>
+        <th>Code</th><th>Project</th><th>Client</th><th>Basis</th>
         <th>Last certificate</th><th class="num">Uncertified</th><th></th>
       </tr></thead>
       <tbody>${queue.map((project) => {
@@ -1886,7 +1886,7 @@ function readyToInvoiceHtml() {
     </table>
     <p class="note-line"><b>Draft it</b> starts a draft certificate and pulls the unbilled hours,
       from the day after the last issued certificate's period ended up to today &mdash; or the
-      whole job where none has been issued. The draft is a draft: nothing reaches the client
+      whole project where none has been issued. The draft is a draft: nothing reaches the client
       until it is issued, and an hour already on a line is skipped, so the range can overlap
       without charging twice.</p>`;
 }
@@ -1914,7 +1914,7 @@ function whereTheWorkIsHtml() {
     </h3>
     ${stated.length ? `<table class="grid">
       <thead><tr>
-        <th>Code</th><th>Job</th><th>Phase</th><th class="num">Sitting there</th>
+        <th>Code</th><th>Project</th><th>Phase</th><th class="num">Sitting there</th>
       </tr></thead>
       <tbody>${stated.map((project) => {
     const days = daysSince(project.phaseSince);
@@ -1926,11 +1926,11 @@ function whereTheWorkIsHtml() {
           <td class="num">${dayCount(days)}</td>
         </tr>`;
   }).join("")}</tbody>
-    </table>` : emptyBlock("plan", `No open job has a phase recorded.<br />
-      Open one and press <b>Record where this job is</b>; the register will start being able
+    </table>` : emptyBlock("plan", `No open project has a phase recorded.<br />
+      Open one and press <b>Record where this project is</b>; the register will start being able
       to answer &ldquo;what is at council&rdquo; without anybody opening a file.`)}
     ${stated.length && silent.length ? `<p class="note-line">${silent.length} open
-      job${silent.length === 1 ? " has" : "s have"} no phase recorded
+      project${silent.length === 1 ? " has" : "s have"} no phase recorded
       (${silent.slice(0, 5).map((p) => esc(p.code || "no code")).join(", ")}${
   silent.length > 5 ? ` and ${silent.length - 5} more` : ""}). They are missing from the
       list above rather than counted as if they were at the start.</p>` : ""}`;
@@ -1955,7 +1955,7 @@ function attentionHtml() {
   }
   return `
     <h3 class="sec">Needs attention
-      <small>${flagged.length} job${flagged.length === 1 ? "" : "s"} the numbers are arguing about</small>
+      <small>${flagged.length} project${flagged.length === 1 ? "" : "s"} the numbers are arguing about</small>
     </h3>
     <div class="warn-list">${flagged.map(({ project, warnings }) => `
       <div class="w high">
@@ -2043,12 +2043,12 @@ function feeScheduleHtml(project) {
           absorbs it would make every variance above read better than it is.</p>
       </div></div>` : ""}
       ${showBars ? `
-      <p class="note-line">Each bar is the same shape as the job's own, one phase wide: a job can
+      <p class="note-line">Each bar is the same shape as the project's own, one phase wide: a project can
         sit comfortably inside its fee overall and have spent one phase twice over, and the
         second sentence is the one that changes what anybody does. A bar that is all
         &ldquo;not yet earned&rdquo; means nothing has been tagged to that phase, which is not
         the same as nothing having been done: time and certificate lines both carry the phase as
-        a field somebody fills in, and an untagged hour counts against the job without counting
+        a field somebody fills in, and an untagged hour counts against the project without counting
         against any phase of it.</p>` : ""}
       <p class="note-line">A negative figure is an overrun on that phase, and it is not an
         error &mdash; it is the number the firm needs before the next one is quoted. The
@@ -2056,7 +2056,7 @@ function feeScheduleHtml(project) {
         estimate${f.budgetEstimate === null
     ? (canViewBilled() ? " (none entered)" : " (hidden from this role)")
     : ` of ${money(f.budgetEstimate)}`} is only used when there is no schedule.</p>`
-    : emptyBlock("plan", `No fee schedule on this job.<br />
+    : emptyBlock("plan", `No fee schedule on this project.<br />
         Burn is measured against the register's budget estimate
         ${f.budgetEstimate === null
     ? (canViewBilled()
@@ -2432,7 +2432,7 @@ function overviewHtml(project) {
 
 function detailsHtml(project) {
   return `
-    <h3 class="sec">Details <small>the register entry: job, billing and client</small></h3>
+    <h3 class="sec">Details <small>the register entry: project, billing and client</small></h3>
     ${registerFormHtml(project)}`;
 }
 
@@ -2521,9 +2521,9 @@ function tasksHtml(project) {
     return `
       <h3 class="sec">Tasks</h3>
       ${emptyBlock("plan", type?.isPlaceholder
-    ? `No tasks yet. ${esc(type.name)} has no fee template, so add the tasks this job needs.`
-    : "No task list on this job. Tasks are cloned from the project type's fee template when "
-      + "the job is registered; this one had no type, or none with a template.")}
+    ? `No tasks yet. ${esc(type.name)} has no fee template, so add the tasks this project needs.`
+    : "No task list on this project. Tasks are cloned from the project type's fee template when "
+      + "the project is registered; this one had no type, or none with a template.")}
       ${addForm}`;
   }
 
@@ -2600,7 +2600,7 @@ function tasksHtml(project) {
   return `
     <h3 class="sec sec-with-actions">
       <span>Tasks
-        <small>${fromTemplate} from the ${esc(type?.name || project.typeCode || "job's")} template${
+        <small>${fromTemplate} from the ${esc(type?.name || project.typeCode || "project's")} template${
   added ? ` &middot; ${added} added` : ""}
           &middot; ${done} done${struck ? ` &middot; ${struck} struck` : ""}</small></span>
       <span class="sec-actions">
@@ -2637,7 +2637,7 @@ function registerFormHtml(project) {
 
   return `
     <form class="form" data-form="update" data-project="${esc(project.id)}">
-      <h4 class="form-group">Job</h4>
+      <h4 class="form-group">Project</h4>
       <div class="fields">
         <div class="field">
           <label for="f-code">Project code</label>
@@ -2678,7 +2678,7 @@ function registerFormHtml(project) {
         ${isOwner() ? `
         <div class="field">
           <label for="f-rate-book">Rate book
-            <span class="hint" tabindex="0" title="What a BOQ of this job's drawing prices against. Editing that book later does not re-price a job already quoted; a new year's prices are a new book.">?</span></label>
+            <span class="hint" tabindex="0" title="What a BOQ of this project's drawing prices against. Editing that book later does not re-price a project already quoted; a new year's prices are a new book.">?</span></label>
           <select id="f-rate-book" name="rateBookId">
             <option value="">${esc(firmDefaultLabel(state.rateBooks))}</option>
             ${state.rateBooks.map((book) => `
@@ -2702,7 +2702,7 @@ function registerFormHtml(project) {
         </div>
         <div class="field">
           <label for="f-projected-cost">Projected cost
-            <span class="hint" tabindex="0" title="Everything the job is expected to cost the firm: staff, consultants, printing, fees you carry. Profit and margin are worked out against the quote.">?</span></label>
+            <span class="hint" tabindex="0" title="Everything the project is expected to cost the firm: staff, consultants, printing, fees you carry. Profit and margin are worked out against the quote.">?</span></label>
           <input id="f-projected-cost" name="projectedCost" type="number" step="0.01" min="0"
                  value="${project?.projectedCost ?? ""}" />
         </div>` : `
@@ -2815,7 +2815,7 @@ function readComposerFields() {
 function composerStepError() {
   const job = state.newJob;
   if (job.step === 0 && !codeKey(job.code)) {
-    return "A project code is the one thing a job needs before it can exist.";
+    return "A project code is the one thing a project needs before it can exist.";
   }
   if (job.step === 0 && codeClash(job.code)) {
     job.whyOpen = true;
@@ -2825,7 +2825,7 @@ function composerStepError() {
     return "Choose a type, or choose to leave it unclassified. Either is a finished answer.";
   }
   if (job.step === 2 && job.billingBasis === null) {
-    return "Choose how this job will be billed, or choose that it is not decided yet.";
+    return "Choose how this project will be billed, or choose that it is not decided yet.";
   }
   return "";
 }
@@ -2839,10 +2839,10 @@ function typeGuide(type) {
     return "Nothing is copied. Classify it later from the register; until then there is no task list and no fee schedule.";
   }
   if (type.isPlaceholder) {
-    return "No pre-built tasks. The job opens with an empty list, and you add the tasks this particular job needs. Time, certificates and burn still work; the fee schedule is entered by hand.";
+    return "No pre-built tasks. The project opens with an empty list, and you add the tasks this particular project needs. Time, certificates and burn still work; the fee schedule is entered by hand.";
   }
   return TYPE_GUIDE[type.code]
-    || "Copies this type's tasks and a fee schedule built from the same template, so the two agree on the day the job opens.";
+    || "Copies this type's tasks and a fee schedule built from the same template, so the two agree on the day the project opens.";
 }
 
 function choiceCard(field, value, checked, title, body) {
@@ -2960,7 +2960,7 @@ function composerTypeStep(job) {
     </div>
     <div class="choice-group">
       <h2>Registered, with no template yet</h2>
-      <p class="note-line" style="margin-top:0">An empty list is the finished state for these, not a missing file. You write the tasks the job actually has.</p>
+      <p class="note-line" style="margin-top:0">An empty list is the finished state for these, not a missing file. You write the tasks the project actually has.</p>
       <div class="choices choices-compact">${rows(placeholders)}</div>
       <div id="detail-placeholder" class="type-detail-slot"></div>
     </div>
@@ -3025,7 +3025,7 @@ function roadmapBodyHtml(job) {
   }
   if (roadmap.error) {
     return `<p class="note-line">The sequence could not be loaded. The type can still be chosen;
-      the job is built from it when it is created.</p>`;
+      the project is built from it when it is created.</p>`;
   }
   const phases = (roadmap.phases || []).map((phase) => {
     const tasks = phase.tasks || [];
@@ -3037,7 +3037,7 @@ function roadmapBodyHtml(job) {
     </details></li>`;
   }).join("");
   return `<ol class="roadmap-phases">${phases}</ol>
-    <p class="note-line">This sequence is copied onto the job. Tasks can be added or struck
+    <p class="note-line">This sequence is copied onto the project. Tasks can be added or struck
       afterwards. The firm's template is unchanged.</p>`;
 }
 
@@ -3099,11 +3099,11 @@ function composerBillingStep(job) {
   return `
     <div class="choices">
       ${choiceCard("billingBasis", "fixed_fee", basis === "fixed_fee", "Fixed fee",
-        "Certificates follow the fee split. Time past a phase stays on the job as variance; it is not added to what the client is asked to pay. That variance is how you see a phase was under-quoted before you quote the next one.")}
+        "Certificates follow the fee split. Time past a phase stays on the project as variance; it is not added to what the client is asked to pay. That variance is how you see a phase was under-quoted before you quote the next one.")}
       ${choiceCard("billingBasis", "time_and_materials", basis === "time_and_materials", "Time &amp; materials",
         "Certificate lines are built from the time logged, at the captured amount. Giving part of that up is a write-down with a reason on the certificate. The timesheet row itself is never reduced.")}
       ${choiceCard("billingBasis", "", basis === "", "Not decided yet",
-        "The job can open without a basis. Set it on the register before the first certificate. Burn can still be measured against a budget, or against a fee schedule once one exists.")}
+        "The project can open without a basis. Set it on the register before the first certificate. Burn can still be measured against a budget, or against a fee schedule once one exists.")}
     </div>
     <div class="form" style="margin-top:14px">
       <div class="field" style="max-width:280px">
@@ -3118,9 +3118,9 @@ function composerBillingStep(job) {
         <input id="nj-projected-cost" data-field="projectedCost" type="number" step="0.01" min="0"
                value="${esc(job.projectedCost)}" placeholder="Leave blank to use the type's usual" />
       </div>
-      <p class="note-line">What you expect the job to cost the firm, all in. If the type has a
-        usual cost share set under Settings > Quote templates, a job starts from that and this can stay blank;
-        otherwise leave it blank and cost the job later from its page.</p>` : ""}
+      <p class="note-line">What you expect the project to cost the firm, all in. If the type has a
+        usual cost share set under Settings > Quote templates, a project starts from that and this can stay blank;
+        otherwise leave it blank and cost the project later from its page.</p>` : ""}
     </div>`;
 }
 
@@ -3139,7 +3139,7 @@ function composerClientStep(job) {
       ${row("Budget", job.budgetEstimate === "" ? "None" : money(Number(job.budgetEstimate)))}
       ${canViewBilled() ? row("Projected cost", job.projectedCost === "" ? "From the type, if it has one" : money(Number(job.projectedCost))) : ""}
     </dl>
-    <p class="composer-lead">Status starts as open. Hold, halt and complete are set once the job exists, and a drawing is attached later from the job itself.</p>
+    <p class="composer-lead">Status starts as open. Hold, halt and complete are set once the project exists, and a drawing is attached later from the project itself.</p>
     <div class="form">
       <div class="fields">
         <div class="field">
@@ -3247,10 +3247,10 @@ function paintCodeNote() {
 }
 
 const COMPOSER_COPY = [
-  ["Name the job", "A code is enough to open the register. Everything after this step can be decided now or left for the job itself."],
-  ["What kind of work is it?", "The type decides what lands on the job today: a copied task list and fee schedule, an empty list you write yourself, or nothing until you classify it."],
+  ["Name the project", "A code is enough to open the register. Everything after this step can be decided now or left for the project itself."],
+  ["What kind of work is it?", "The type decides what lands on the project today: a copied task list and fee schedule, an empty list you write yourself, or nothing until you classify it."],
   ["How will it be billed?", "The basis decides what a certificate is allowed to claim. The budget is the figure burn uses until a fee schedule replaces it."],
-  ["Who is it for?", "Client and property are the register entry. Neither is required to create the job, and both can be filled in afterwards."],
+  ["Who is it for?", "Client and property are the register entry. Neither is required to create the project, and both can be filled in afterwards."],
 ];
 
 /** 1 when the next step is arriving, -1 when going back. Consumed by the next render. */
@@ -3310,10 +3310,10 @@ function renderComposer() {
   el("composer-body").innerHTML = `
     <div class="composer-layout">
       <div class="composer-intro">
-        <p class="composer-kicker">New job</p>
+        <p class="composer-kicker">New project</p>
         <h1 id="composer-title" tabindex="-1">${title}</h1>
         <p class="composer-lead">${lead}</p>
-        <nav class="composer-steps" aria-label="New job steps">
+        <nav class="composer-steps" aria-label="New project steps">
           <ol>
             ${NEW_JOB_STEPS.map(([, label], index) => {
               const done = index < job.step;
@@ -3345,7 +3345,7 @@ function renderComposer() {
           <div class="actions">
             ${job.step ? '<button class="btn" type="button" data-action="composer-back">Back</button>' : ""}
             <button class="btn btn-primary" type="submit"${job.saving ? " disabled" : ""}>
-              ${last ? "Create job" : "Continue"}</button>
+              ${last ? "Create project" : "Continue"}</button>
             <div class="spacer"></div>
             <button class="btn" type="button" data-action="composer-cancel">Cancel</button>
           </div>
@@ -3407,7 +3407,7 @@ async function submitNewJob() {
     });
   } catch (error) {
     job.saving = false;
-    const message = error instanceof ApiError ? error.message : "Could not create the job";
+    const message = error instanceof ApiError ? error.message : "Could not create the project";
     if (/already in use/i.test(message)) {
       composerMotion = job.step === 0 ? 0 : -1;
       job.step = 0;
@@ -3535,7 +3535,7 @@ function timeHtml(project) {
         : state.entries;
       return `<h3 class="sec">Entries <small>${filtered.length} row${filtered.length === 1 ? "" : "s"}${
         state.selectedPhaseRef && filtered.length !== state.entries.length
-          ? ` of ${state.entries.length} on this job` : ""}</small></h3>
+          ? ` of ${state.entries.length} on this project` : ""}</small></h3>
     ${filtered.length ? `
       <div class="scroller"><table class="grid">
         <thead><tr>
@@ -3578,7 +3578,7 @@ function timeHtml(project) {
       ? emptyBlock("clock", `No time logged with a phase matching <b>${esc(state.selectedPhaseRef)}</b>.<br />
           Time is only tagged to a phase when the Phase field on the log form matches the
           fee schedule's label &mdash; pick it from the suggestions to be sure.`)
-      : emptyBlock("clock", `No time logged against this job.<br />
+      : emptyBlock("clock", `No time logged against this project.<br />
         Captured value is what the work actually cost the firm, whatever is eventually billed.`)}`;
     })()}`;
 }
@@ -3607,7 +3607,7 @@ function certificatesHtml(project) {
                 data-certificate="${esc(c.id)}">${open?.id === c.id ? "Close" : "Open"}</button></td>
           </tr>`).join("")}</tbody>
       </table>`
-    : emptyBlock("certificate", "Nothing has been certified on this job.")}
+    : emptyBlock("certificate", "Nothing has been certified on this project.")}
 
     ${canViewBilled() ? `
     <div class="actions">
@@ -3670,7 +3670,7 @@ function ceilingNoticeHtml(certificate) {
   return `
     <div class="ceiling-notice${over ? " over" : ""} no-print">
       <div>
-        <b>This job's fee is a ceiling: ${money(c.quoted)}.</b>
+        <b>This project's fee is a ceiling: ${money(c.quoted)}.</b>
         ${c.priorNet > 0 ? `Other certificates already claim ${money(c.priorNet)}, leaving ${money(c.room)}.` : ""}
         This certificate nets ${money(c.net)}${over
     ? `, which is <b>${money(c.excess)}</b> past it. It will not issue as it stands.`
@@ -3861,7 +3861,7 @@ function billableTasksHtml(certificate) {
         <p class="note-line">Each line is tagged with the phase it was quoted under, so the fee
           schedule can show it against that phase rather than only in the total. A task is
           billable once.</p>`
-    : emptyBlock("ticks", "Every task on this job is either billed already or struck. A task is billable once.")}
+    : emptyBlock("ticks", "Every task on this project is either billed already or struck. A task is billable once.")}
     </form>`;
 }
 
@@ -4074,7 +4074,7 @@ function myTimeHtml() {
       <input type="hidden" name="date" value="${esc(mt.day)}" />
       <div class="fields">
         <div class="field">
-          <label for="mt-project">Job</label>
+          <label for="mt-project">Project</label>
           <div class="combo">
             <input id="mt-project" name="projectCode" required autocomplete="off"
                    data-combo-input data-lpignore="true" data-1p-ignore data-bwignore
@@ -4171,7 +4171,7 @@ function myTimeHtml() {
       <div>
         <h1>Timesheet</h1>
         <p class="note-line">${isOwner() && person && mt.personId !== state.session.userId
-    ? `${esc(person.email)}'s log` : "Your log"} across every job, the last ${MY_TIME_DAYS} days.
+    ? `${esc(person.email)}'s log` : "Your log"} across every project, the last ${MY_TIME_DAYS} days.
           A wrong row is withdrawn, not corrected.</p>
       </div>
       <div class="mt-controls">
@@ -4204,7 +4204,7 @@ function myTimeHtml() {
         ${rows.length ? `
         <div class="scroller"><table class="grid">
           <thead><tr>
-            <th>Time</th><th class="num">Duration</th><th>Job</th><th>Activity</th><th>Description</th>
+            <th>Time</th><th class="num">Duration</th><th>Project</th><th>Activity</th><th>Description</th>
             ${billed ? '<th class="num">Captured</th>' : ""}<th></th>
           </tr></thead>
           <tbody>${rows.map((entry) => {
@@ -4236,7 +4236,7 @@ async function submitMyTime(form, values) {
   const mt = state.myTime;
   const project = projectByCode(values.projectCode);
   if (!project) {
-    toast("That code is not on the register. Pick a job from the list.", true);
+    toast("That code is not on the register. Pick a project from the list.", true);
     form.querySelector("#mt-project").focus();
     return;
   }
@@ -4918,7 +4918,7 @@ function wireApp() {
         // The all-hours pull is right for time and materials and is exactly
         // what a capped fee forbids, so the draft opens with the fix proposed
         // rather than looking finished.
-        toast(`Draft ${draft.seq} is ${money(pastCeiling)} past this job's fee ceiling. `
+        toast(`Draft ${draft.seq} is ${money(pastCeiling)} past this project's fee ceiling. `
           + "Write that down before it can be issued.", true);
         return;
       }
@@ -5222,7 +5222,7 @@ function wireApp() {
       form.reset();
       const burn = result.financials.burn;
       toast(burn !== null && burn > 1
-        ? `Logged. This job is now at ${percent(burn)} of its fee.`
+        ? `Logged. This project is now at ${percent(burn)} of its fee.`
         : `Logged ${money(result.entry.capturedAmount)}.`);
       await refresh();
     } else if (kind === "mytime") {

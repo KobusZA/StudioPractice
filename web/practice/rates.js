@@ -221,8 +221,8 @@ function html() {
     <div class="tpl">
       <h1>Rate book</h1>
       <p class="note-line">What a BOQ prices a drawing against. The drawing app measures the
-        quantities; this says what each one costs. A job prices against the book it was registered
-        with, so editing a book here does not re-price a job that has already been quoted.</p>
+        quantities; this says what each one costs. A project prices against the book it was registered
+        with, so editing a book here does not re-price a project that has already been quoted.</p>
       <p class="note-line">A SKU with no line prices at "&mdash;" on the BOQ, and is left out of
         the total. That is deliberate: a blank gets queried, a wrong number gets built.</p>
       <div class="tpl-bar">
@@ -237,7 +237,7 @@ function html() {
         <label for="rate-from">Effective from</label>
         <input type="date" id="rate-from" value="${esc(draft.effectiveFrom)}" />
         ${draft.isDefault
-    ? `<span class="pill" title="New jobs are registered against this book">default</span>`
+    ? `<span class="pill" title="New projects are registered against this book">default</span>`
     : `<button type="button" class="btn btn-sm" data-act="make-default">Make default</button>`}
         <button type="button" class="btn btn-sm" data-act="duplicate">Duplicate book</button>
         ${book && book.projects === 0 && !draft.isDefault
@@ -248,8 +248,8 @@ function html() {
         <input type="text" id="rate-note" value="${esc(draft.note)}" placeholder="Where these prices came from" />
       </div>
       <p class="note-line">Next year's prices are this year's book duplicated and edited, not typed
-        over: the jobs quoted off the old one still point at it.${book && book.projects
-    ? ` ${book.projects} ${book.projects === 1 ? "job prices" : "jobs price"} against this book.` : ""}</p>` : ""}
+        over: the projects quoted off the old one still point at it.${book && book.projects
+    ? ` ${book.projects} ${book.projects === 1 ? "project prices" : "projects price"} against this book.` : ""}</p>` : ""}
       ${draft.error && draft.lines ? `<p class="note-line tpl-error">${esc(draft.error)}</p>` : ""}
       ${body}
       ${ready ? `
@@ -397,7 +397,7 @@ function bind(host, ctx) {
         await api.putRateBook(draft.id, toPayload());
         await loadBooks();
         await load(draft.id);
-        ctx.toast("Rate book saved. Jobs already quoted keep the prices they were quoted at.");
+        ctx.toast("Rate book saved. Projects already quoted keep the prices they were quoted at.");
       } catch (error) {
         draft.error = error.message;
       }
@@ -410,7 +410,7 @@ function bind(host, ctx) {
         await api.setDefaultRateBook(draft.id);
         await loadBooks();
         draft.isDefault = true;
-        ctx.toast("New jobs will be registered against this book.");
+        ctx.toast("New projects will be registered against this book.");
       } catch (error) {
         draft.error = error.message;
       }
