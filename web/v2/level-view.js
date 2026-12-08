@@ -751,7 +751,7 @@ export function roofEavesElevation(level) {
   return level.elevation + rise + ROOF_EAVES_LIFT_M;
 }
 
-// --- Active cut panel: names, heights and rail labels ---------------------
+// --- Levels panel: names, heights and the stack drawing -------------------
 
 const ORDINAL_FLOORS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"];
 
@@ -765,7 +765,7 @@ function spelledLevelName(text) {
 }
 
 /**
- * A level's name for the Active cut panel: the leading number as a muted
+ * A level's name for the Levels panel: the leading number as a muted
  * code, and the rest spelled out ("01 GFL" -> { code: "01", name: "Ground floor" }).
  * Display only: ids and the names used elsewhere are untouched.
  */
@@ -798,69 +798,285 @@ export function sectionMm(metres, signed = false) {
   return abs;
 }
 
-/**
- * A section sketch of the storeys, fitted to the picture. A short building
- * (a foundation a few hundred millimetres under the ground floor, one room
- * above it) uses the whole height, so the floors do not collapse into the
- * ground band. Taller storeys stay in proportion. Labels move off their
- * ticks only when two floors would share a line.
- *
- * `levels` are storeys with `elevation` in metres and an optional
- * `floorToCeiling`. Returns null when there is nothing to draw.
- */
-export function overviewStack(levels, activeId, { width = 250, height = 150 } = {}) {
-  const storeys = [...(levels || [])]
-    .filter((l) => l && Number.isFinite(l.elevation))
-    .sort((a, b) => a.elevation - b.elevation);
-  if (!storeys.length) return null;
+/** Fewer than this many levels are drawn. At this many, and over, they are listed. */
+export const LEVELS_LIST_FROM = 10;
 
-  const top = 14;
-  const bottom = height - 12;
-  const lo = storeys[0].elevation;
-  let hi = storeys[storeys.length - 1].elevation;
-  let ceilingZ = null;
-  for (const l of storeys) {
-    if (Number.isFinite(l.floorToCeiling) && l.floorToCeiling > 0.05) {
-      const z = l.elevation + l.floorToCeiling;
-      if (z > hi) hi = z;
-      if (ceilingZ == null || z > ceilingZ) ceilingZ = z;
+const LEVELS_DRAW_W = 296;
+const LEVELS_LIST_H = 420;
+
+function stackNum(v) {
+  return Math.round(v * 10) / 10;
+}
+
+function stackEsc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function stackClass(...parts) {
+  return parts.filter(Boolean).join(" ");
+}
+
+/**
+ * Where each level sits along the building, and whether a floor is drawn there.
+ * `slabs` are `{ levelId, points }` with `points` as `[x, y]` pairs, in plan
+ * metres. The long direction is the axis the slabs cover most. A floor's run
+ * is the middle of its slab on that axis, 0 at the low end and 1 at the high
+ * end, flipped so a floor higher up the slope sits further right. A level
+ * with no slab keeps the run of the level below it until one has a floor.
+ * Returns `{ id, floor, run }` in the same order as `levels`.
+ */
+export function slabRuns(levels, slabs) {
+  const rows = (levels || []).filter((l) => l && Number.isFinite(l.elevation));
+  const pointsByLevel = new Map();
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let any = false;
+  for (const slab of slabs || []) {
+    const pts = (slab?.points || []).filter((p) => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
+    if (!slab?.levelId || pts.length < 3) continue;
+    any = true;
+    const bag = pointsByLevel.get(slab.levelId) || [];
+    for (const p of pts) {
+      bag.push(p);
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
+    pointsByLevel.set(slab.levelId, bag);
+  }
+  const alongX = !any || (maxX - minX) >= (maxY - minY);
+  const lo = alongX ? minX : minY;
+  const hi = alongX ? maxX : maxY;
+  const span = hi - lo;
+  const order = [...rows].sort((a, b) => a.elevation - b.elevation || String(a.id).localeCompare(String(b.id)));
+  const placed = order.map((level) => {
+    const pts = pointsByLevel.get(level.id);
+    const floor = Boolean(pts && pts.length >= 3);
+    let t = null;
+    if (floor && span > 1e-6) {
+      let a = Infinity;
+      let b = -Infinity;
+      for (const p of pts) {
+        const c = alongX ? p[0] : p[1];
+        if (c < a) a = c;
+        if (c > b) b = c;
+      }
+      t = (((a + b) / 2) - lo) / span;
+    } else if (floor) {
+      t = 0;
+    }
+    return { id: level.id, floor, t };
+  });
+  const floored = placed.filter((p) => p.floor && p.t != null);
+  if (floored.length >= 2 && floored[floored.length - 1].t < floored[0].t - 1e-6) {
+    for (const p of placed) if (p.t != null) p.t = 1 - p.t;
+  }
+  let carry = 0;
+  const byId = new Map();
+  for (const p of placed) {
+    if (p.floor && p.t != null) carry = p.t;
+    byId.set(p.id, { floor: p.floor, run: carry });
+  }
+  return rows.map((level) => ({ id: level.id, ...(byId.get(level.id) || { floor: false, run: 0 }) }));
+}
+
+function finiteLevels(levels) {
+  return (levels || []).filter((l) => l && Number.isFinite(l.elevation));
+}
+
+/**
+ * The Levels drawing. Under ten levels, floors are lines to scale: `floor`
+ * draws a bar, and a level with no floor is a dashed mark. `run` (0 to 1)
+ * shifts a bar right when floors step up a slope. At ten levels and over,
+ * the same heights become ticks on a strip beside a list. Null when there
+ * is nothing to draw. No walls, roof or earth.
+ */
+export function levelsStack(levels, { selectedId = null } = {}) {
+  const rows = finiteLevels(levels);
+  if (!rows.length) return null;
+  return rows.length >= LEVELS_LIST_FROM ? listStack(rows, selectedId) : drawStack(rows, selectedId);
+}
+
+function drawStack(levels, selectedId) {
+  const zs = levels.map((l) => l.elevation);
+  const zLo = Math.min(0, ...zs) - 0.4;
+  const zHi = Math.max(0, ...zs) + 0.5;
+  const span = zHi - zLo || 1;
+  const px = Math.min(44, Math.max(22, 300 / span));
+  const top = 16;
+  const height = top + span * px + 20;
+  const yOf = (z) => top + (zHi - z) * px;
+  const runs = levels.map((l) => Number(l.run) || 0);
+  const r0 = Math.min(...runs);
+  const r1 = Math.max(...runs);
+  const stepped = r1 - r0 > 0.04;
+  const barW = stepped ? 26 : 44;
+  const xLeft = 6;
+  const xRight = 104;
+  const xOf = (run) => (stepped
+    ? xLeft + ((run - r0) / (r1 - r0)) * (xRight - xLeft - barW)
+    : (xLeft + xRight - barW) / 2);
+  const items = levels.map((level) => {
+    const run = Number(level.run) || 0;
+    const floor = Boolean(level.floor);
+    const x = xOf(run);
+    const lineW = floor ? barW : Math.min(barW, 26);
+    return {
+      id: level.id,
+      elevation: level.elevation,
+      floor,
+      ground: Math.abs(level.elevation) < 0.001,
+      selected: level.id === selectedId,
+      run,
+      x,
+      x2: x + lineW,
+      y: yOf(level.elevation),
+      barW,
+    };
+  });
+  const labelYs = railLabelYs(items.map((it) => it.y), 22, 12, height - 14);
+  items.forEach((it, i) => { it.labelY = labelYs[i]; });
+  return {
+    mode: "draw",
+    width: LEVELS_DRAW_W,
+    height,
+    gradeY: yOf(0),
+    xLeft,
+    xRight,
+    items,
+    gaps: drawGaps(items, yOf),
+  };
+}
+
+/** Spaces between neighbours tall enough to offer a new level, plus one above the top. */
+function drawGaps(items, yOf) {
+  const order = [...items].sort((a, b) => a.elevation - b.elevation);
+  const gaps = [];
+  for (let i = 0; i < order.length - 1; i += 1) {
+    const lo = order[i];
+    const hi = order[i + 1];
+    if (Math.abs(hi.y - lo.y) < 34) continue;
+    const z = (lo.elevation + hi.elevation) / 2;
+    gaps.push({ z, y: yOf(z), y0: lo.y - 12, y1: hi.y + 12 });
+  }
+  const top = order[order.length - 1];
+  if (top && top.y > 36) gaps.push({ z: top.elevation + 3, y: 14, y0: 4, y1: top.y - 12 });
+  return gaps;
+}
+
+function listYScale(levels) {
+  const zs = levels.map((l) => l.elevation);
+  const zLo = Math.min(0, ...zs) - 0.45;
+  const zHi = Math.max(0, ...zs) + 0.55;
+  const span = zHi - zLo || 1;
+  const pad = 14;
+  const inner = LEVELS_LIST_H - pad * 2;
+  return { y: (z) => pad + ((zHi - z) / span) * inner };
+}
+
+function listStack(levels, selectedId) {
+  const scale = listYScale(levels);
+  const order = [...levels].sort((a, b) => a.elevation - b.elevation);
+  const ticks = order.map((level) => ({
+    id: level.id,
+    elevation: level.elevation,
+    y: scale.y(level.elevation),
+    floor: Boolean(level.floor),
+    ground: Math.abs(level.elevation) < 0.001,
+    selected: level.id === selectedId,
+  }));
+  const gaps = [];
+  for (let i = 0; i < order.length - 1; i += 1) {
+    const y0 = scale.y(order[i].elevation) - 6;
+    const y1 = scale.y(order[i + 1].elevation) + 6;
+    if (y0 - y1 < 8) continue;
+    gaps.push({
+      z: (order[i].elevation + order[i + 1].elevation) / 2,
+      y: (y0 + y1) / 2,
+      y0,
+      y1,
+    });
+  }
+  const top = order[order.length - 1];
+  if (top) {
+    const yTop = scale.y(top.elevation);
+    const y0 = 4;
+    const y1 = yTop - 6;
+    if (y1 - y0 >= 8) gaps.push({ z: top.elevation + 3, y: (y0 + y1) / 2, y0, y1 });
+  }
+  return {
+    mode: "list",
+    width: 28,
+    height: LEVELS_LIST_H,
+    gradeY: scale.y(0),
+    ticks,
+    gaps,
+    rowIds: [...levels].sort((a, b) => b.elevation - a.elevation || String(a.id).localeCompare(String(b.id))).map((l) => l.id),
+  };
+}
+
+/**
+ * The stack as SVG. Every hit rectangle is `fill="transparent"`: an SVG
+ * rect defaults to black, and a hit with no fill paints as a solid block.
+ */
+export function levelsStackSvg(stack) {
+  if (!stack) return "";
+  return stack.mode === "list" ? listStackSvg(stack) : drawStackSvg(stack);
+}
+
+function drawStackSvg(stack) {
+  const parts = [];
+  parts.push(`<line class="grade" pointer-events="none" x1="4" y1="${stackNum(stack.gradeY)}" x2="${stack.xRight}" y2="${stackNum(stack.gradeY)}" />`);
+  for (const it of stack.items) {
+    const on = it.selected ? "on" : "";
+    const ground = it.ground ? "ground" : "";
+    const id = stackEsc(it.id);
+    if (it.floor) {
+      parts.push(`<line class="${stackClass("slab", ground, on)}" data-mark="${id}" fill="none" pointer-events="none" x1="${stackNum(it.x)}" y1="${stackNum(it.y)}" x2="${stackNum(it.x2)}" y2="${stackNum(it.y)}" />`);
+    } else {
+      parts.push(`<path class="${stackClass("ref", ground, on)}" data-mark="${id}" fill="none" pointer-events="none" d="M ${stackNum(it.x)} ${stackNum(it.y)} H ${stackNum(it.x2)}" />`);
+      parts.push(`<circle class="${stackClass("head", ground, on)}" data-mark="${id}" fill="#fff" pointer-events="none" cx="${stackNum(it.x2 + 4)}" cy="${stackNum(it.y)}" r="2.6" />`);
+    }
+    const from = it.floor ? it.x2 + 2 : it.x2 + 8;
+    const lead = 112;
+    if (Math.abs(it.labelY - it.y) > 3) {
+      parts.push(`<path class="leader" fill="none" pointer-events="none" d="M ${stackNum(from)} ${stackNum(it.y)} H ${stackNum(from + 6)} L ${lead} ${stackNum(it.labelY)}" />`);
+    } else {
+      parts.push(`<line class="leader" fill="none" pointer-events="none" x1="${stackNum(from)}" y1="${stackNum(it.y)}" x2="${lead}" y2="${stackNum(it.y)}" />`);
     }
   }
-  // Under about a metre of stack, still fill the picture. Otherwise the
-  // foundation and the ground floor share a pixel.
-  const span = Math.max(hi - lo, 1);
-  const pad = span * 0.1;
-  const zTop = hi + pad;
-  const zBot = lo - pad;
-  const yOf = (z) => top + ((zTop - z) / (zTop - zBot)) * (bottom - top);
-
-  const ticks = storeys.map((l) => yOf(l.elevation));
-  const labelYs = railLabelYs(ticks, 14, top + 3, bottom - 2);
-  const grade = 0 >= zBot && 0 <= zTop;
-  let ceilingY = null;
-  if (ceilingZ != null && ceilingZ > storeys[storeys.length - 1].elevation + 0.05) {
-    const y = yOf(ceilingZ);
-    if (y > top && ticks.every((t) => Math.abs(t - y) >= 8)) ceilingY = y;
+  for (const it of stack.items) {
+    const id = stackEsc(it.id);
+    parts.push(`<rect class="hit" fill="transparent" data-level="${id}" data-id="${id}" data-hot="${id}" x="${stackNum(it.x - 4)}" y="${stackNum(it.y - 7)}" width="${stackNum(it.barW + 14)}" height="14" />`);
   }
+  stack.gaps.forEach((gap, i) => {
+    const topY = Math.min(gap.y0, gap.y1);
+    parts.push(`<rect class="hit" fill="transparent" data-gap="${i}" x="${stack.xLeft}" y="${stackNum(topY)}" width="${stack.xRight - stack.xLeft}" height="${stackNum(Math.abs(gap.y1 - gap.y0))}" />`);
+  });
+  return `<svg class="levels-svg" viewBox="0 0 ${stack.width} ${stackNum(stack.height)}" width="${stack.width}" height="${stackNum(stack.height)}" aria-label="Levels to scale">${parts.join("")}</svg>`;
+}
 
-  return {
-    width,
-    height,
-    x1: 14,
-    x2: 104,
-    labelX: 118,
-    earthY: grade ? yOf(0) : (lo < 0 ? top : bottom - 16),
-    grade,
-    ceilingY,
-    wallTop: ceilingY == null ? ticks[ticks.length - 1] : ceilingY,
-    wallBot: ticks[0],
-    floors: storeys.map((l, i) => ({
-      id: l.id,
-      y: ticks[i],
-      labelY: labelYs[i],
-      active: l.id === activeId,
-    })),
-  };
+function listStackSvg(stack) {
+  const parts = [];
+  parts.push(`<line class="grade" pointer-events="none" x1="3" y1="${stackNum(stack.gradeY)}" x2="25" y2="${stackNum(stack.gradeY)}" />`);
+  parts.push(`<line pointer-events="none" x1="14" y1="12" x2="14" y2="${stack.height - 12}" stroke="#8C98A0" stroke-width="1" />`);
+  for (const tick of stack.ticks) {
+    const half = tick.selected ? 9 : tick.floor ? 6 : 4;
+    const id = stackEsc(tick.id);
+    const cls = stackClass("tick", tick.ground && "ground", tick.selected && "on", tick.floor ? "floor" : "datum");
+    parts.push(`<line class="${cls}" data-mark="${id}" pointer-events="none" x1="${14 - half}" y1="${stackNum(tick.y)}" x2="${14 + half}" y2="${stackNum(tick.y)}" />`);
+    parts.push(`<rect class="hit" fill="transparent" data-level="${id}" data-id="${id}" data-hot="${id}" x="0" y="${stackNum(tick.y - 5)}" width="28" height="10" />`);
+  }
+  stack.gaps.forEach((gap, i) => {
+    const topY = Math.min(gap.y0, gap.y1);
+    parts.push(`<rect class="hit" fill="transparent" data-gap="${i}" x="0" y="${stackNum(topY)}" width="28" height="${stackNum(Math.abs(gap.y0 - gap.y1))}" />`);
+  });
+  return `<svg class="levels-svg" viewBox="0 0 28 ${stack.height}" width="28" height="${stack.height}" aria-label="Whole building, to scale">${parts.join("")}</svg>`;
 }
 
 /**

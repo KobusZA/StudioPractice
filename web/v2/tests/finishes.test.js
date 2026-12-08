@@ -20,6 +20,8 @@ import {
   createFinishRegion,
   createFinishRun,
   faceArcScale,
+  facePlanSide,
+  faceSideLabel,
   materializeFinishRing,
   dependentsOfWalls,
   finishBillNote,
@@ -957,15 +959,25 @@ test("an open face lists the wall, then openings, finishes, and the room rule ap
   const ruleId = model.finishBands.find((b) => b.source === "rule").id;
   const openingId = model.openings[0].id;
 
-  // The tab bar: Openings | Finishes | Foundation, counts are neutral badges.
+  // The tab bar: Levels | Openings | Finishes | Foundation. A wall opens on Levels.
   const opens = faceFinishHtml(doc, model, { ...base, tab: "openings", openingId });
-  const tabAt = (id) => opens.indexOf(`data-insp-tab="${id}"`);
-  assert.ok(tabAt("openings") >= 0 && tabAt("openings") < tabAt("finishes") && tabAt("finishes") < tabAt("foundation"), "tab order");
+  const tabAt = (html, id) => html.indexOf(`data-insp-tab="${id}"`);
+  assert.ok(tabAt(opens, "levels") >= 0 && tabAt(opens, "levels") < tabAt(opens, "openings") && tabAt(opens, "openings") < tabAt(opens, "finishes") && tabAt(opens, "finishes") < tabAt(opens, "foundation"), "tab order");
   assert.ok(opens.includes('class="insp-count">1<'), "the openings tab counts the window");
   assert.ok(!/insp-count[^>]*(warn|is-bad)/.test(opens), "counts are never warning colours");
+  assert.match(opens, /1 opening · 1 window, 0 doors/, "the openings pane carries the tally");
   assert.ok(opens.includes('class="acc-item open"') && opens.includes(`data-for-opening="${openingId}"`), "the open window has a slot for its real fields");
   assert.ok(opens.includes(`data-insp-toggle="opening:${openingId}"`) && opens.includes('aria-expanded="true"'));
   assert.ok(!opens.includes("elev-preview") && !opens.includes("v2-ctx-elev"), "the picture is pinned by the inspector, not drawn here");
+  assert.ok(!opens.includes('data-wi-slot="levels"') && !opens.includes('data-fin-block="levels"'), "the level fields are not on Openings");
+
+  const levels = faceFinishHtml(doc, model, base);
+  assert.ok(levels.includes('data-insp-tab-now="levels"') && levels.includes('data-insp-tab="levels" aria-selected="true"'), "a wall opens on Levels");
+  assert.ok(levels.includes('data-fin-block="levels"') && levels.includes('data-wi-slot="levels"'), "Levels is a slot for the real fields");
+  assert.ok(!levels.includes("v2-ctx-base-level") && !levels.includes("v2-ctx-wall-height") && !levels.includes("Select all walls"), "the slot does not duplicate the inputs");
+  assert.ok(!levels.includes('data-fin-block="openings"') && !levels.includes('data-fin-block="finishes"') && !levels.includes('data-fin-block="foundation"'), "the other panes are not under Levels");
+  const wrong = faceFinishHtml(doc, model, { ...base, tab: "nope" });
+  assert.ok(wrong.includes('data-insp-tab-now="levels"'), "an unknown tab falls back to Levels");
 
   // Finishes: the add button first, then the list in order, the room rule apart.
   const html = faceFinishHtml(doc, model, { ...base, tab: "finishes" });
@@ -982,6 +994,9 @@ test("an open face lists the wall, then openings, finishes, and the room rule ap
   const plasterAt = html.indexOf("from the wall type");
   if (plasterAt >= 0) assert.ok(plasterAt < html.indexOf(`data-fin-band="${tileId}"`), "the wall type's finish comes first");
   assert.ok(html.includes("No product yet") && !/is-warn|fin-warn/.test(html), "a finish without a product keeps its area and is not an error");
+  assert.match(html, /data-insp-tab="finishes"[^>]*>Finishes<span class="insp-count">\d+<\/span><span class="insp-dot" title="[^"]+"><\/span>/, "a missing product is a small dot on the Finishes tab");
+  assert.ok(!html.includes("insp-count warn"), "the dot is not a warning count");
+  assert.ok(!html.includes('data-wi-slot="levels"'), "the level fields are not on Finishes");
   assert.ok(!html.includes("clash") && !html.includes(">Finished "));
   assert.ok(!html.includes("data-fin-newband") && !html.includes("fin-mini"), "no add form in the list");
 
@@ -992,12 +1007,40 @@ test("an open face lists the wall, then openings, finishes, and the room rule ap
   assert.ok(tile.includes("Reshape on the face") && tile.includes('data-fin="band-remove"'));
 
   // Foundation: the foundation wall and the footing are two rows.
-  const found = faceFinishHtml(doc, model, { ...base, tab: "foundation", foundation: { footing: "offer", wallApplies: true, badge: "No footing" } });
+  const found = faceFinishHtml(doc, model, { ...base, tab: "foundation", foundation: { footing: "offer", wallApplies: true, on: false } });
   assert.ok(found.includes('data-wi-slot="foundation-wall"') && found.includes('data-wi-slot="footing"') && found.includes('data-wi-slot="foundation-more"'));
   assert.ok(found.includes('data-insp-more') && found.includes("None under this wall yet"));
+  assert.match(found, /class="insp-dot fnd"/);
+  assert.doesNotMatch(found, /insp-dot fnd on/);
+  assert.ok(!found.includes("No footing") && !found.includes('data-wi-slot="levels"'), "foundation is an on/off dot, and the level fields are not on this tab");
+  const foundOn = faceFinishHtml(doc, model, { ...base, tab: "foundation", foundation: { footing: "has", wallApplies: true, on: true } });
+  assert.match(foundOn, /class="insp-dot fnd on"/);
 
   const bare = faceFinishHtml(doc, { ...model, openings: [], finishBands: model.finishBands.filter((b) => b.source !== "rule") }, { ...base, tab: "finishes" });
   assert.ok(!bare.includes(">Room rule<"), "the room rule section waits until a rule applies");
   const none = faceFinishHtml(doc, { ...model, openings: [] }, { ...base, tab: "openings" });
   assert.ok(none.includes("No windows or doors in this wall"));
+  assert.ok(none.includes("No openings"), "an empty list says so in the pane");
+  assert.ok(!/data-insp-tab="openings"[^>]*>Openings<span class="insp-count"/.test(none), "a zero stays off the Openings tab");
+});
+
+test("a wall with no room names its faces by the plan, not as outside", () => {
+  const across = { x1: 0, y1: 1, x2: 4, y2: 1, thickness: 0.11 };
+  assert.equal(facePlanSide(across, 1), "Bottom");
+  assert.equal(facePlanSide(across, -1), "Top");
+  assert.equal(faceSideLabel({ rooms: [] }, across, 1), "Bottom side");
+  assert.equal(faceSideLabel({ rooms: [] }, across, -1), "Top side");
+
+  const up = { x1: 2, y1: 0, x2: 2, y2: 3, thickness: 0.11 };
+  assert.equal(faceSideLabel({ rooms: [] }, up, 1), "Left side");
+  assert.equal(faceSideLabel({ rooms: [] }, up, -1), "Right side");
+});
+
+test("a room on one side keeps the other face as Outside", () => {
+  const wall = { x1: 0, y1: 0, x2: 4, y2: 0, thickness: 0.11, roomIds: ["kitchen"] };
+  const doc = {
+    rooms: [{ id: "kitchen", name: "Kitchen", shape: { kind: "rect", x: 0, y: 0, w: 4, h: 3 } }],
+  };
+  assert.equal(faceSideLabel(doc, wall, 1), "Kitchen side");
+  assert.equal(faceSideLabel(doc, wall, -1), "Outside");
 });

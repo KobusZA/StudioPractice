@@ -61,7 +61,9 @@ import {
   stationDisplay,
   sectionMm,
   railLabelYs,
-  overviewStack,
+  slabRuns,
+  levelsStack,
+  levelsStackSvg,
   sectionPartShown,
   planShowableLevels,
   levelAllowsCeiling,
@@ -70,7 +72,7 @@ import {
   parseLevelMm,
   lookDownLevelId,
   wallTopLevel,
-} from "./level-view.js?v=20261204-levels-overview";
+} from "./level-view.js?v=20261208-levels-stack";
 import {
   VARIES,
   applyBaseTop,
@@ -288,13 +290,13 @@ import { clearShapeLink, enclosedFace, exteriorOuterFaces, footprintFace, footpr
 import { DEFAULT_REGION_CONVENTION, REGION_CONVENTIONS, hatchLines, regionConvention } from "./region.js?v=20261111-annot3";
 import { ELEVATION_SNAP, FINISH_MIN_M, OPENING_MIN_M, addFoundationUnderWall, addFoundationsUnderWalls, alignOutlineShift, applyBandEdit, applyJoineryFaceEdit, applyOpeningEdit, applyOutlinePoints, applyTypedGap, applyWallTopEdit, axisAlignedOutline, dropGuideZ, elevationModel, faceRefForSelection, foundationTypes, includeDropGuide, maxTypedGap, openingSnapEdges, resizeArchRise, resizeOpeningCorner, snapElevation, translateOutlineEdge, viewedFaceCorners, wallFoundationState } from "./wall-elevation.js?v=20261111-footing-batch";
 import { FACE_CORNER_ALONG, FACE_CORNER_TRAVEL, FACE_CUE_INTRO_MS, FACE_CUE_PULSE_MS, FACE_CUE_REST_ALPHA, FACE_PAN_MS, faceCornerMarks, faceCueZoom, faceFrameShift } from "./face-plan-cue.js?v=20261107-face-frame";
-import { createFinishRegion, createFinishRun, dependentsOfWalls, faceArcScale, finishBillNote, finishEditRing, finishProductById, floorCoverage, libraryLine, materializeFinishRing, planWallFinishMarks, presetFromRoom, roomsBySide, rulesFromPreset, savePreset } from "./finish-model.js?v=20261201-bare-walls";
+import { createFinishRegion, createFinishRun, dependentsOfWalls, faceArcScale, faceSideLabel, finishBillNote, finishEditRing, finishProductById, floorCoverage, libraryLine, materializeFinishRing, planWallFinishMarks, presetFromRoom, rulesFromPreset, savePreset } from "./finish-model.js?v=20261208-face-side";
 import { FINISH_CATEGORIES, finishId, finishSwatch, normalizeFinishProducts, normalizeFinishSettings } from "./finish-data.js";
-import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261201-bare-walls";
+import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261208-wall-levels";
 import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261116-align-dots";
 import { FLOOR_TYPE_GROUPS, alignFloorPoint, faceToPlan, floorBox, floorFaceOf, floorFrameFromHold, floorHoldCentered, floorPictureSvg, planToFace, resolveFloorFinishOpen, trackFloorHold } from "./floor-picture.js?v=20261108-floor-scale";
 import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationOffsetFor, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationOffset, setWallFoundationSku, tidyFoundationOffsets, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261203-foundation-overlay";
-import { ceilingElevation, floorBuildUpStated, groundStorey, isCeilingSlab, onGroundStorey, spotLevelLabel, storeyOf } from "./floor-levels.js?v=20261201-slab-datum";
+import { ceilingElevation, floorBuildUpStated, groundStorey, isCeilingSlab, isFloorSlab, onGroundStorey, spotLevelLabel, storeyOf } from "./floor-levels.js?v=20261201-slab-datum";
 import { migrateToSlabDatum } from "./slab-datum.js?v=20261201-slab-datum";
 import { findJoinTarget, resolveJoin, sideTowardTarget } from "./wall-join.js?v=20261022-corner-b";
 import {
@@ -1389,9 +1391,9 @@ let finishProductsOpen = false;
 // not in the document, not undone, and not saved. Which row is open is not
 // stored here at all. It is read off the selection (`selectedOpeningId()` for a
 // window or door, `selectedBandId` for a finish), so the plan, the picture and
-// the list can never disagree about which one row is open.
-const INSPECTOR_TABS = ["openings", "finishes", "foundation"];
-let inspectorTab = "openings";
+// the list can never disagree about which one row is open. A wall opens on Levels.
+const INSPECTOR_TABS = ["levels", "openings", "finishes", "foundation"];
+let inspectorTab = "levels";
 let inspectorMoreOpen = false;
 // The row that was open at the last sync, so a row that has just opened is scrolled into view once.
 let inspectorOpenKey = "";
@@ -3772,7 +3774,7 @@ function openLevelInsert() {
   const suggestion = levelSuggestion();
   if (el.levelName) el.levelName.value = suggestion.name;
   if (el.levelElevation) el.levelElevation.value = String(Math.round(suggestion.elevation * 1000));
-  if (el.levelHint) el.levelHint.textContent = LEVEL_PANEL_HINT;
+  setLevelHint(LEVEL_PANEL_HINT, false);
   if (el.levelReference) el.levelReference.checked = false;
   if (el.levelParent) {
     const storeys = (pack.levels || []).filter((l) => l.elevation >= 0 && !l.parentId && !isReferenceLevel(l));
@@ -3780,9 +3782,17 @@ function openLevelInsert() {
       .concat(storeys.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name || l.id)}</option>`))
       .join("");
   }
+  // The popover is anchored under the Add level button, which only exists on
+  // the full Levels tab. Come back to that tab so the popover has a place.
+  if (levelsSmall || levelsTab !== "levels") {
+    levelsSmall = false;
+    levelsTab = "levels";
+  }
+  renderLevelsPanel();
   render();
   el.levelName?.focus();
   el.levelName?.select();
+  el.levelPanel?.scrollIntoView({ block: "nearest" });
 }
 
 function closeLevelInsert() {
@@ -3790,9 +3800,41 @@ function closeLevelInsert() {
   render();
 }
 
+function setLevelHint(message, warn) {
+  if (!el.levelHint) return;
+  el.levelHint.textContent = message;
+  el.levelHint.classList.toggle("is-warn", Boolean(warn));
+}
+
+/** The Add level popover is a live form, so a redraw lifts it out before replacing the pane HTML. */
+function liftLevelPanel() {
+  const panel = el.levelPanel;
+  const widget = el.levelWidget;
+  if (!panel || !widget || panel.parentElement === widget) return;
+  widget.append(panel);
+}
+
+/** Park the popover under the Add level button while it is open, and hide it otherwise.
+ * Sections, callouts, and the small list have no slot, so leaving Levels dismisses it. */
+function placeLevelPanel() {
+  const panel = el.levelPanel;
+  if (!panel) return;
+  const onLevels = !levelsSmall && levelsTab === "levels";
+  if (!levelInsertOpen || !onLevels) {
+    if (!onLevels) levelInsertOpen = false;
+    panel.hidden = true;
+    return;
+  }
+  const slot = document.getElementById("v2-level-insert-slot");
+  if (slot) slot.append(panel);
+  else if (el.levelWidget && panel.parentElement !== el.levelWidget) el.levelWidget.append(panel);
+  panel.hidden = false;
+  if (el.levelWidget) el.levelWidget.hidden = false;
+}
+
 function syncLevelPanel() {
-  if (!el.levelPanel) return;
-  el.levelPanel.hidden = !levelInsertOpen;
+  placeLevelPanel();
+  if (!levelInsertOpen && el.levelWidget && widgetLevels.length === 1) el.levelWidget.hidden = true;
 }
 
 /** Commit the panel's two fields, or report the one reason they were refused. */
@@ -3812,22 +3854,22 @@ function commitLevelInsert() {
   };
   if (elevationRaw === "") {
     const message = "Enter the level's height in millimetres above L0, e.g. 6000.";
-    if (el.levelHint) el.levelHint.textContent = message;
+    setLevelHint(message, true);
     setStatusMessage(message, "warn");
     return;
   }
   const check = addLevelFromSpec(spec);
   if (!check.ok) {
-    if (el.levelHint) el.levelHint.textContent = check.message;
+    setLevelHint(check.message, true);
     setStatusMessage(check.message, "warn");
     return;
   }
   levelInsertOpen = false;
-  if (el.levelHint) el.levelHint.textContent = LEVEL_PANEL_HINT;
+  setLevelHint(LEVEL_PANEL_HINT, false);
   render();
 }
 
-const LEVEL_PANEL_HINT = "The next level the template defines, or the top one plus a storey. Change either to suit.";
+const LEVEL_PANEL_HINT = "Suggested from the template. Change if needed.";
 
 /** Add a level to the job, or return the one reason it was refused. Shared by
  * the Add level panel and Insert level in a section. A plain storey where
@@ -3965,12 +4007,10 @@ function openingsPhrase(cats) {
   return "Doors and windows";
 }
 
-// --- Active cut panel: section + labelled elevation rail -----------------
-// Ported from active-cut-panel-mock.html. The section is a schematic
-// single-bay cutaway - not the real plan geometry, and the roof rise is a
-// fixed constant since nothing here has real roof geometry to draw. Every
-// station is labelled on the rail, so the drawing, the rail and the list
-// are one control. Real geometry stays on the plan canvas.
+// --- Levels panel -------------------------------------------------------
+// Under ten levels the stack is drawn to scale (levels-stack-mock.html).
+// At ten and over it becomes a list with a scale strip. Real geometry
+// stays on the plan canvas: this drawing is floors and level heads only.
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HOUSE_PAD = 14;
 const HOUSE_LABEL_GAP = 21;
@@ -4014,6 +4054,9 @@ let activeStationId = null;
 let levelsSmall = false;
 let levelsTab = "levels";
 let levelsEditing = null;
+/** Hover in the stack: a level id to preview, or a gap index to offer a new level. */
+let levelsHoverId = null;
+let levelsGap = null;
 /** The card field to put the cursor in after the next redraw ("name", ...). */
 let levelsFocus = null;
 let levelsCardKey = "";
@@ -4069,7 +4112,7 @@ function drawLevelSwitcher() {
     if (home) activeLevel = home.id;
   }
   widgetLevels = levels;
-  if (el.levelWidget) el.levelWidget.hidden = levels.length < 2;
+  if (el.levelWidget) el.levelWidget.hidden = levels.length < 2 && !levelInsertOpen;
   if (!levels.length || !el.levelWidget) return;
 
   houseStations = buildHouseStations(levels);
@@ -4091,8 +4134,10 @@ function panelLevelRows() {
 
 function renderLevelsPanel() {
   const widget = el.levelWidget;
-  // The screed and foundation fields are real inputs with listeners, so a
-  // redraw has to lift them out before the pane's HTML is replaced.
+  // The screed, foundation and Add level fields are real inputs with
+  // listeners, so a redraw has to lift them out before the pane's HTML
+  // is replaced.
+  liftLevelPanel();
   const block = document.getElementById("v2-slab-block");
   if (block && widget && !widget.contains(block)) widget.append(block);
   else if (block && block.parentElement?.id === "v2-level-slot") widget.append(block);
@@ -4103,7 +4148,8 @@ function renderLevelsPanel() {
   const sizeBtn = document.getElementById("v2-levels-size");
   if (sizeBtn) {
     const title = levelsSmall ? "Full size" : "Make it small";
-    sizeBtn.textContent = levelsSmall ? "\u21e5" : "\u21e4";
+    const path = levelsSmall ? "M6 3l5 5-5 5" : "M10 3 5 8l5 5";
+    sizeBtn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
     sizeBtn.title = title;
     sizeBtn.setAttribute("aria-label", title);
   }
@@ -4120,29 +4166,24 @@ function renderLevelsPanel() {
   if (full) full.hidden = levelsSmall;
   if (mini) mini.hidden = !levelsSmall;
 
+  levelsHoverId = null;
+  levelsGap = null;
   const station = houseStations[activeStationIndex()];
   const level = widgetLevels.find((l) => l.id === activeLevel);
   const bar = document.getElementById("v2-levels-bar");
-  if (bar && level) {
-    const d = levelDisplayName(level);
-    const elev = station?.kind === "ceiling" ? station.elevation : level.elevation;
-    bar.innerHTML = `${houseKindPhrase(station?.kind)} · <strong>${escapeHtml((d.code ? `${d.code} ` : "") + d.name)}</strong> · ${sectionMm(elev, true)} mm`;
-  }
+  if (bar && level) bar.innerHTML = levelsBarHtml(level, station);
+  paintLevelsPreview();
   if (levelsSmall) {
     renderLevelsMini(mini);
-    return;
-  }
-  if (levelsTab === "sections") {
+    parkSlabBlock(false);
+  } else if (levelsTab === "sections") {
     renderSectionsPane(pane, sections);
     parkSlabBlock(false);
-    return;
-  }
-  if (levelsTab === "callouts") {
+  } else if (levelsTab === "callouts") {
     renderCalloutsPane(pane, callouts);
     parkSlabBlock(false);
-    return;
-  }
-  renderLevelRows(pane);
+  } else renderLevelRows(pane);
+  placeLevelPanel();
 }
 
 function renderLevelsMini(mini) {
@@ -4155,42 +4196,36 @@ function renderLevelsMini(mini) {
     const d = levelDisplayName(l);
     return `<li><button type="button" data-pick="${escapeHtml(l.id)}" class="${l.id === activeLevel ? "is-editing" : ""}" title="${escapeHtml(d.name)}"><span>${escapeHtml(d.code || d.name.slice(0, 3))}</span><span class="mini-mm">${sectionMm(l.elevation, true)}</span></button></li>`;
   }).join("");
-  mini.innerHTML = `<div class="levels-mini-seg">${plan("floor", "Floor")}${plan("ceiling", "Ceiling")}</div><ul class="levels-mini">${rows}</ul><div class="levels-mini-views"><button type="button" class="levels-mini-sec" data-levels-open="sections">Sections<br><span class="levels-count">${(store.doc?.sections || []).length}</span></button><button type="button" class="levels-mini-sec" data-levels-open="callouts">Callouts<br><span class="levels-count">${(store.doc?.callouts || []).length}</span></button></div>`;
+  const sectionsN = (store.doc?.sections || []).length;
+  const calloutsN = (store.doc?.callouts || []).length;
+  const miniView = (tab, label, n) => `<button type="button" class="levels-mini-sec" data-levels-open="${tab}" title="${label}" aria-label="${label}, ${n}">${label}<br><span class="levels-count">${n}</span></button>`;
+  mini.innerHTML = `<div class="levels-mini-seg">${plan("floor", "Floor")}${plan("ceiling", "Ceiling")}</div><ul class="levels-mini">${rows}</ul><div class="levels-mini-views">${miniView("sections", "Sections", sectionsN)}${miniView("callouts", "Callouts", calloutsN)}</div>`;
 }
 
 function renderLevelRows(pane) {
-  const faded = new Set(fadedPlanLevels(pack?.levels, activeLevel, { isolate: false, shown: planShownLevels }).map((f) => f.levelId));
+  const faded = fadedLevelIds();
   const level = widgetLevels.find((l) => l.id === activeLevel);
   const allows = level && levelAllowsCeiling(level, store.doc?.levelsWithoutCeiling);
   const hasStation = houseStations.some((s) => s.levelId === activeLevel && s.kind === "ceiling");
   const onCeiling = houseStations[activeStationIndex()]?.kind === "ceiling";
-  // Rows are pickers and never change height: the selected level's settings
-  // are in the card under the list, so clicking through levels does not move
-  // the rows you are about to click.
-  const rows = panelLevelRows().map((l) => {
-    if (isReferenceLevel(l)) {
-      return `<li class="is-ref"><div class="levels-row"><span></span><span class="levels-name">${escapeHtml(l.name || l.id)}</span><span class="levels-mm">${sectionMm(l.elevation, true)}</span><span></span></div></li>`;
-    }
-    const on = l.id === activeLevel;
-    const d = levelDisplayName(l);
-    const show = `<label class="levels-show"><input type="checkbox" data-plan-level="${escapeHtml(l.id)}" ${on || faded.has(l.id) ? "checked" : ""} ${on ? "disabled" : ""} aria-label="Show ${escapeHtml(d.name)} faded" /></label>`;
-    return `<li class="${on ? "is-editing" : ""}" data-level="${escapeHtml(l.id)}"><div class="levels-row" title="Double-click to rename"><span class="levels-code">${escapeHtml(d.code)}</span><span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${sectionMm(l.elevation, true)}</span>${show}</div></li>`;
-  }).join("");
+  const foundation = level && levelIsFoundation(level);
   const others = panelLevelRows().some((l) => !isReferenceLevel(l) && l.id !== activeLevel && faded.has(l.id));
   pane.innerHTML = `
     <div class="levels-seg" role="group" aria-label="Plan type">
       <button type="button" data-plan="floor" aria-pressed="${!onCeiling}">Floor plan</button>
-      <button type="button" data-plan="ceiling" aria-pressed="${onCeiling}" ${allows && hasStation ? "" : "disabled"}>Ceiling plan</button>
+      <button type="button" data-plan="ceiling" aria-pressed="${onCeiling}" ${allows && hasStation ? "" : "disabled"}${foundation ? ' title="The foundation has no ceiling plan"' : ""}>Ceiling plan</button>
     </div>
     <p class="levels-eyebrow"><span>Level · mm from L0</span><span>Show</span></p>
-    <ul class="levels-list">${rows}</ul>
+    ${levelsOverview(faded)}
+    <p class="levels-keys"><kbd>↑</kbd> <kbd>↓</kbd> a level &nbsp; <kbd>PgUp</kbd> <kbd>PgDn</kbd> five</p>
     <div class="levels-actions">
       <button type="button" id="v2-add-level">Add level</button>
       <button type="button" class="levels-link" id="v2-only-level">${others ? "Only this level" : "Show the level below"}</button>
     </div>
-    ${level ? levelCard(level, allows, onCeiling) : ""}
-    <details class="levels-overview"><summary>Overview</summary>${levelsOverview()}</details>`;
+    <div id="v2-level-insert-slot"></div>
+    ${level ? levelCard(level, allows, onCeiling) : ""}`;
   parkSlabBlock(true);
+  scrollLevelsList();
   if (levelsFocus) {
     const field = pane.querySelector(`[data-level-field="${levelsFocus}"]`);
     if (field && !field.disabled) { field.focus(); field.select(); }
@@ -4288,40 +4323,105 @@ function parkSlabBlock(intoRow) {
   }
 }
 
-function overviewLabel(level) {
-  const d = levelDisplayName(level);
-  const mm = sectionMm(level.elevation, true);
-  const named = `${d.code ? `${d.code} ` : ""}${d.name}`.trim();
-  return named.length <= 18 ? `${named} ${mm}` : `${d.code || d.name} ${mm}`;
+function fadedLevelIds() {
+  return new Set(fadedPlanLevels(pack?.levels, activeLevel, { isolate: false, shown: planShownLevels }).map((f) => f.levelId));
 }
 
-function levelsOverview() {
-  const storeys = widgetLevels.filter((l) => !isReferenceLevel(l) && !l.parentId && Number.isFinite(l.elevation));
-  const stack = overviewStack(storeys, activeLevel);
+/** Floor slabs on each storey, as plan polygons, for the stack's run. */
+function floorSlabSamples() {
+  if (!pack) return [];
+  const out = [];
+  for (const slab of store.doc?.slabs || []) {
+    if (!isFloorSlab(pack, slab)) continue;
+    const levelId = storeyOf(pack.levels, effectiveLevel(slab, pack));
+    const points = shapePolygon(slab.shape);
+    if (points.length >= 3) out.push({ levelId, points });
+  }
+  return out;
+}
+
+function levelHasDrawnFloor(levelId) {
+  return floorSlabSamples().some((slab) => slab.levelId === levelId);
+}
+
+/** The plan line in the header. A level with no slab still opens its plan. */
+function levelsBarHtml(level, station) {
+  if (!level) return "";
+  const kind = station?.kind;
+  const view = kind === "ceiling" ? "Ceiling plan" : kind === "foundation" ? "Foundation plan" : "Floor plan";
+  if (kind !== "ceiling" && !levelHasDrawnFloor(level.id)) return `${view} · no floor drawn yet`;
+  const d = levelDisplayName(level);
+  const elev = kind === "ceiling" ? station.elevation : level.elevation;
+  const named = `${d.code ? `${d.code} ` : ""}${d.name}`;
+  return `${view} · <strong>${escapeHtml(named)}</strong> · ${sectionMm(elev, true)} mm`;
+}
+
+function levelsShowBox(level, faded) {
+  if (isReferenceLevel(level)) return "";
+  const d = levelDisplayName(level);
+  const on = level.id === activeLevel;
+  return `<label class="levels-show"><input type="checkbox" data-plan-level="${escapeHtml(level.id)}" ${on || faded.has(level.id) ? "checked" : ""} ${on ? "disabled" : ""} aria-label="Show ${escapeHtml(d.name)} faded" /></label>`;
+}
+
+function levelsPick(level, { current, floor }) {
+  const d = levelDisplayName(level);
+  const id = escapeHtml(level.id);
+  const mm = sectionMm(level.elevation, true);
+  if (isReferenceLevel(level)) {
+    return `<div class="levels-pick is-ref" data-hot="${id}"><span class="levels-code"></span><span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${mm}</span></div>`;
+  }
+  return `<button type="button" class="levels-pick${floor ? "" : " is-datum"}" data-level="${id}" data-id="${id}" data-hot="${id}" ${current ? 'aria-current="true"' : ""} title="${escapeHtml(`${d.name}, ${mm} mm from L0`)}"><span class="levels-code">${escapeHtml(d.code)}</span><span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${mm}</span></button>`;
+}
+
+function gapHeightLabel(metres) {
+  const shown = sectionMm(metres, true);
+  return shown.startsWith("+") ? shown.slice(1) : shown;
+}
+
+function levelsAddButtons(gaps) {
+  return gaps.map((gap, i) => (
+    `<button type="button" class="levels-add" data-gap="${i}" data-z="${gap.z}" style="top:${Math.round((gap.y - 9) * 10) / 10}px">+ ${gapHeightLabel(gap.z)}</button>`
+  )).join("");
+}
+
+function scrollLevelsList() {
+  const scroller = document.querySelector("#v2-levels-pane .levels-rows");
+  const row = scroller?.querySelector('[aria-current="true"]');
+  if (!scroller || !row) return;
+  const top = row.offsetTop;
+  const bottom = top + row.offsetHeight;
+  if (top < scroller.scrollTop) scroller.scrollTop = top;
+  else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight;
+}
+
+/** The drawn stack under ten levels, or the list and its scale strip at ten and over. */
+function levelsOverview(faded = fadedLevelIds()) {
+  const rows = panelLevelRows();
+  const runById = new Map(slabRuns(rows, floorSlabSamples()).map((row) => [row.id, row]));
+  const input = rows.map((level) => ({
+    id: level.id,
+    elevation: level.elevation,
+    floor: Boolean(runById.get(level.id)?.floor),
+    run: runById.get(level.id)?.run || 0,
+  }));
+  const stack = levelsStack(input, { selectedId: activeLevel });
   if (!stack) return "";
-  const n = (v) => Math.round(v * 10) / 10;
-  const byId = new Map(storeys.map((l) => [l.id, l]));
-  const earthW = stack.labelX - 8;
-  const earth = `<rect class="levels-ov-earth" x="0" y="${n(stack.earthY)}" width="${earthW}" height="${n(Math.max(0, stack.height - stack.earthY))}" />`;
-  const grade = stack.grade
-    ? `<line class="levels-ov-grade" x1="0" y1="${n(stack.earthY)}" x2="${earthW}" y2="${n(stack.earthY)}" />`
-    : "";
-  const wall = stack.wallBot - stack.wallTop > 2
-    ? `<line class="levels-ov-wall" x1="${stack.x1}" y1="${n(stack.wallTop)}" x2="${stack.x1}" y2="${n(stack.wallBot)}" />`
-    : "";
-  const ceiling = stack.ceilingY == null
-    ? ""
-    : `<line class="levels-ov-ceil" x1="${stack.x1}" y1="${n(stack.ceilingY)}" x2="${stack.x2}" y2="${n(stack.ceilingY)}" />`;
-  const floors = stack.floors.map((f) => {
-    const level = byId.get(f.id);
-    const on = f.active ? " is-on" : "";
-    const found = levelIsFoundation(level) ? " is-found" : "";
-    const leader = Math.abs(f.labelY - f.y) > 1
-      ? `<path class="levels-ov-leader" d="M ${stack.x2} ${n(f.y)} H ${stack.x2 + 6} L ${stack.labelX - 4} ${n(f.labelY)}" />`
-      : "";
-    return `<line class="levels-ov-floor${on}${found}" x1="${stack.x1}" y1="${n(f.y)}" x2="${stack.x2}" y2="${n(f.y)}" />${leader}<text class="levels-ov-text${on}" x="${stack.labelX}" y="${n(f.labelY)}">${escapeHtml(overviewLabel(level))}</text>`;
+  const byId = new Map(rows.map((level) => [level.id, level]));
+  const svg = levelsStackSvg(stack);
+  const adds = levelsAddButtons(stack.gaps);
+  if (stack.mode === "list") {
+    const list = stack.rowIds.map((id) => {
+      const level = byId.get(id);
+      const placed = runById.get(id);
+      return `<li>${levelsPick(level, { current: id === activeLevel, floor: placed?.floor })}${levelsShowBox(level, faded)}</li>`;
+    }).join("");
+    return `<div class="levels-frame" id="v2-levels-frame" tabindex="0"><div class="levels-many">${svg}<ol class="levels-rows">${list}</ol>${adds}</div></div>`;
+  }
+  const labels = stack.items.map((item) => {
+    const level = byId.get(item.id);
+    return `<li style="top:${Math.round((item.labelY - 11) * 10) / 10}px">${levelsPick(level, { current: item.selected, floor: item.floor })}${levelsShowBox(level, faded)}</li>`;
   }).join("");
-  return `<svg viewBox="0 0 ${stack.width} ${stack.height}" class="levels-ov" role="img" aria-label="The levels, from the foundation up">${earth}${grade}${wall}${ceiling}${floors}</svg>`;
+  return `<div class="levels-frame" id="v2-levels-frame" tabindex="0"><div class="levels-stack">${svg}<ol class="levels-labels">${labels}</ol>${adds}</div></div>`;
 }
 
 function renderSectionsPane(pane, sections) {
@@ -4624,7 +4724,7 @@ function renderLevelCut() {
 function selectStationIndex(idx, { keepSelection = false } = {}) {
   const s = houseStations[idx];
   if (!s) return;
-  const level = widgetLevels[s.levelIndex];
+  const level = widgetLevels.find((l) => l.id === s.levelId) || widgetLevels[s.levelIndex];
   const levelChanged = level && level.id !== activeLevel;
   if (s.id === activeStationId && !levelChanged) return;
   activeStationId = s.id;
@@ -4709,6 +4809,13 @@ function onLevelsClick(e) {
   const plan = t.closest("[data-plan]");
   if (plan && !plan.disabled) { selectPlanKind(plan.dataset.plan); return; }
   if (t.closest("#v2-add-level")) { openLevelInsert(); return; }
+  const gap = t.closest("#v2-levels-frame [data-gap]");
+  if (gap && !t.closest("[data-level], label, input")) {
+    const host = gap.closest("#v2-levels-frame");
+    const btn = gap.matches("button[data-z]") ? gap : host?.querySelector(`button[data-gap="${CSS.escape(gap.dataset.gap)}"]`);
+    if (btn) addLevelInGap(btn.dataset.z);
+    return;
+  }
   if (t.closest("#v2-only-level")) { onlyThisLevel(); return; }
   if (t.closest("#v2-new-section")) { startSectionCut(); return; }
   if (t.closest("#v2-new-callout")) { startCalloutCrop(); return; }
@@ -4735,11 +4842,7 @@ function onLevelsClick(e) {
   if (t.closest("input, select, label, details, .levels-details")) return;
   const row = t.closest("[data-level]");
   if (!row) return;
-  if (row.dataset.level !== activeLevel) {
-    levelsEditing = null;
-    const idx = houseStations.findIndex((s) => s.levelId === row.dataset.level && s.kind !== "ceiling");
-    if (idx >= 0) selectStationIndex(idx);
-  }
+  pickPanelLevel(row.dataset.level);
 }
 
 function onLevelsChange(e) {
@@ -4775,6 +4878,110 @@ function onLevelsInput(e) {
   renderLevelsPanel();
   const again = document.getElementById(find === "section" ? "v2-section-find" : "v2-callout-find");
   if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+}
+
+function pickPanelLevel(id) {
+  const idx = houseStations.findIndex((s) => s.levelId === id && s.kind !== "ceiling");
+  if (idx < 0) return;
+  if (id !== activeLevel) levelsEditing = null;
+  selectStationIndex(idx);
+  document.getElementById("v2-levels-frame")?.focus({ preventScroll: true });
+}
+
+/** A level in a gap, through the same Add level path the button uses, so undo works. */
+function addLevelInGap(metres) {
+  if (!pack) return;
+  const elevation = Math.round(Number(metres) * 1000) / 1000;
+  if (!Number.isFinite(elevation)) return;
+  const name = suggestLevelName(pack.levels, elevation);
+  const spec = { name, elevation, kind: null, parentId: null };
+  const plan = addLevelPlan(pack.levels || [], store.doc.floorsRevealed, spec);
+  const check = addLevelFromSpec(spec);
+  if (!check.ok) return;
+  const id = plan.kind === "reveal"
+    ? plan.levelId
+    : (pack.levels || []).find((l) => l.userSupplied && l.name === name && Math.abs((l.elevation ?? 0) - elevation) < 1e-4)?.id;
+  if (!id) return;
+  pickPanelLevel(id);
+}
+
+function paintLevelsPreview() {
+  const el = document.getElementById("v2-levels-preview");
+  if (!el) return;
+  const level = levelsHoverId && (widgetLevels || []).find((l) => l.id === levelsHoverId);
+  if (!level || level.id === activeLevel) {
+    el.classList.remove("is-on");
+    el.textContent = "\u00a0";
+    return;
+  }
+  const d = levelDisplayName(level);
+  el.classList.add("is-on");
+  el.textContent = `Preview · ${d.name} · ${sectionMm(level.elevation, true)} mm`;
+}
+
+function applyLevelsHover() {
+  const frame = document.getElementById("v2-levels-frame");
+  const id = levelsHoverId && levelsHoverId !== activeLevel ? levelsHoverId : "";
+  if (frame) {
+    for (const node of frame.querySelectorAll("[data-mark], [data-hot]")) {
+      if (node.tagName.toLowerCase() === "rect") continue;
+      const mark = node.dataset.mark || "";
+      const hot = node.dataset.hot || "";
+      node.classList.toggle("hot", Boolean(id && (mark === id || hot === id)));
+    }
+    for (const btn of frame.querySelectorAll("button[data-gap]")) {
+      btn.classList.toggle("is-on", btn.dataset.gap === levelsGap);
+    }
+  }
+  paintLevelsPreview();
+}
+
+function setLevelsHover(id, gap) {
+  if (id === levelsHoverId && gap === levelsGap) return;
+  levelsHoverId = id;
+  levelsGap = gap;
+  applyLevelsHover();
+}
+
+function onLevelsPointerOver(e) {
+  const frame = e.target.closest?.("#v2-levels-frame");
+  if (!frame) return;
+  const gap = e.target.closest("[data-gap]");
+  if (gap && frame.contains(gap)) {
+    setLevelsHover(null, gap.dataset.gap);
+    return;
+  }
+  const hot = e.target.closest("[data-hot]");
+  setLevelsHover(hot && frame.contains(hot) ? hot.dataset.hot : null, null);
+}
+
+function onLevelsPointerOut(e) {
+  const frame = document.getElementById("v2-levels-frame");
+  if (!frame || !e.target.closest?.("#v2-levels-frame")) return;
+  const next = e.relatedTarget;
+  if (next && frame.contains(next)) return;
+  setLevelsHover(null, null);
+}
+
+function onLevelsFrameKey(e) {
+  if (levelsTab !== "levels" || levelsSmall) return;
+  if (e.target.closest?.("input, select, textarea")) return;
+  if (!e.target.closest?.("#v2-levels-frame")) return;
+  const order = panelLevelRows().filter((l) => !isReferenceLevel(l)).sort((a, b) => a.elevation - b.elevation);
+  if (!order.length) return;
+  let at = order.findIndex((l) => l.id === activeLevel);
+  if (at < 0) at = 0;
+  let index = null;
+  if (e.key === "ArrowUp") index = at + 1;
+  else if (e.key === "ArrowDown") index = at - 1;
+  else if (e.key === "PageUp") index = at + 5;
+  else if (e.key === "PageDown") index = at - 5;
+  else if (e.key === "Home") index = 0;
+  else if (e.key === "End") index = order.length - 1;
+  else return;
+  e.preventDefault();
+  const next = order[Math.max(0, Math.min(order.length - 1, index))];
+  if (next && next.id !== activeLevel) pickPanelLevel(next.id);
 }
 
 function onLevelsKey(e) {
@@ -4859,6 +5066,9 @@ function wireLevelWidget() {
   widget.addEventListener("change", onLevelsChange);
   widget.addEventListener("input", onLevelsInput);
   widget.addEventListener("keydown", onLevelsKey);
+  widget.addEventListener("keydown", onLevelsFrameKey);
+  widget.addEventListener("pointerover", onLevelsPointerOver);
+  widget.addEventListener("pointerout", onLevelsPointerOut);
   widget.addEventListener("focusout", (e) => {
     const input = e.target.closest?.("[data-level-field]");
     // A redraw that removes the focused field is not the user leaving it.
@@ -4879,7 +5089,8 @@ function wireLevelWidget() {
     }
   });
   widget.addEventListener("dblclick", (e) => {
-    if (e.target.closest("input, select, button, label")) return;
+    if (e.target.closest("input, select, label")) return;
+    if (e.target.closest("button") && !e.target.closest("[data-level]")) return;
     const row = e.target.closest("[data-level]");
     if (!row) return;
     const idx = houseStations.findIndex((s) => s.levelId === row.dataset.level && s.kind !== "ceiling");
@@ -13610,7 +13821,7 @@ function bindPanelResize(handle, { get, set, invert }) {
     return Number.isFinite(n) ? n : fallback;
   };
   const writeVar = (name, px) => {
-    const other = name === "--levels" ? readVar("--dock", 320) : readVar("--levels", 300);
+    const other = name === "--levels" ? readVar("--dock", 320) : readVar("--levels", 320);
     const room = (root?.clientWidth || 0) - other - 280;
     // The levels panel names every cut on its rail; narrower truncates them.
     const min = name === "--levels" ? 270 : 220;
@@ -13618,7 +13829,7 @@ function bindPanelResize(handle, { get, set, invert }) {
     root?.style.setProperty(name, `${Math.round(clamped)}px`);
   };
   bindPanelResize(document.getElementById("v2-resize-levels"), {
-    get: () => readVar("--levels", 300),
+    get: () => readVar("--levels", 320),
     set: (width) => writeVar("--levels", width),
     invert: false,
   });
@@ -22251,7 +22462,7 @@ function wallFoundationInfo(model) {
   return {
     footing,
     footingText,
-    badge: has ? "On" : offer ? "No footing" : "",
+    on: Boolean((wallApplies && wall && foundationChoice(wall) !== false) || has),
     aside: has ? "Footing" : offer ? "None" : "",
     wallApplies,
   };
@@ -23764,6 +23975,10 @@ function onPointerDown(ev) {
       store.selectOne(hit);
     }
     // The wall is the selection. A finish picked earlier must not take Delete.
+    // Selecting the wall itself opens Levels and closes any open row.
+    if (!ev.shiftKey && hit.kind === "segment" && store.selected.length === 1 && store.primary?.kind === "segment") {
+      inspectorTab = "levels";
+    }
     if (clearFinishPick() && hit.kind === "segment") {
       setStatusMessage("Wall selected. Delete asks before the wall is removed.", "ok");
     }
@@ -26143,6 +26358,7 @@ function onPointerUp(ev) {
     const tap = Math.hypot(box.w, box.h) * cam.scale < 4;
     if (drag.shift) store.toggleRefs(hits);
     else if (!(tap && drag.holdRoute)) store.setSelection(hits);
+    if (store.selected.length === 1 && store.primary?.kind === "segment") inspectorTab = "levels";
     if (clearFinishPick() && store.selected.length && store.selected.every((r) => r.kind === "segment")) {
       setStatusMessage("Wall selected. Delete asks before the wall is removed.", "ok");
     }
@@ -29620,6 +29836,7 @@ function closeOpenFace() {
 
 /** The open face is editing the wall, not a finish or an opening. */
 function selectFaceWall() {
+  inspectorTab = "levels";
   faceAddPending = null;
   selectedBandId = null;
   selectedElevVertex = null;
@@ -29955,10 +30172,20 @@ function placeElevCoach() {
  */
 function faceSideTitle(model) {
   const wall = wallsCache.find((w) => w.id === model?.wallId);
-  if (!wall) return "";
-  const ids = [...(roomsBySide(store.doc, wall)[model.side] || [])];
-  const names = ids.map((id) => (store.doc.rooms || []).find((r) => r.id === id)?.name).filter(Boolean);
-  return names.length ? `${names.join(" and ")} side` : "Outside";
+  return faceSideLabel(store.doc, wall, model?.side);
+}
+
+/** Why a face tab has that name, for the button tooltip. */
+function faceSideHint(label) {
+  const toward = {
+    "Top side": "The face toward the top of the plan",
+    "Bottom side": "The face toward the bottom of the plan",
+    "Left side": "The face toward the left of the plan",
+    "Right side": "The face toward the right of the plan",
+  };
+  if (toward[label]) return toward[label];
+  if (label === "Outside") return "No room on this face";
+  return label ? `The ${label}` : "";
 }
 
 function wallProductName(wall) {
@@ -30057,7 +30284,10 @@ function syncFaceEditor() {
     return;
   }
   el.faceEditor?.classList.remove("is-foundation");
-  faceQueryAll("[data-face-place]").forEach((btn) => { btn.hidden = false; });
+  faceQueryAll("[data-face-place]").forEach((btn) => {
+    if (btn.dataset.facePlace === "150" || btn.dataset.facePlace === "1200") return;
+    btn.hidden = false;
+  });
   setHidden(el.faceFoundationAdd, true);
   fillFaceTypeSelect();
   const drafting = Boolean(elevFinishDraft && elevFinishDraft.face?.wallId === model?.wallId);
@@ -30098,7 +30328,10 @@ function syncFaceEditor() {
     const kind = opening.category === "door" ? "Door" : opening.head === "arch" ? "Arch" : opening.category === "opening" ? "Opening" : "Window";
     if (el.faceWhich) el.faceWhich.textContent = opening.name || kind;
     const riseNote = opening.head === "arch" && opening.rise > 0 ? `, rise ${Math.round(opening.rise * 1000)}` : "";
-    if (el.faceMeta) el.faceMeta.textContent = `${kind} · ${Math.round(opening.width * 1000)} × ${Math.round(opening.height * 1000)}${riseNote}`;
+    if (el.faceMeta) {
+      el.faceMeta.hidden = false;
+      el.faceMeta.textContent = `${kind} · ${Math.round(opening.width * 1000)} × ${Math.round(opening.height * 1000)}${riseNote}`;
+    }
     if (el.faceSwatch) el.faceSwatch.style.background = "#fffdf8";
     setHidden(el.faceBill, true);
     return;
@@ -30116,8 +30349,13 @@ function syncFaceEditor() {
     setHidden(el.faceBill, !billNote);
   }
   if (pending) {
+    el.faceEditor?.classList.add("is-adding");
+    setHidden(el.faceBill, true);
     if (el.faceWhich) el.faceWhich.textContent = "New finish";
-    if (el.faceMeta) el.faceMeta.textContent = "Choose where it goes. Nothing is added until then. Colour and exact millimetres come after.";
+    if (el.faceMeta) {
+      el.faceMeta.textContent = "";
+      el.faceMeta.hidden = true;
+    }
     if (el.faceSwatch) el.faceSwatch.style.background = finishSwatch(el.faceType?.value || "paint");
     faceQueryAll("[data-face-place]").forEach((btn) => {
       btn.setAttribute("aria-pressed", "false");
@@ -30131,6 +30369,7 @@ function syncFaceEditor() {
   const label = FINISH_CATEGORIES[band.category]?.label || band.category;
   if (el.faceWhich) el.faceWhich.textContent = same.length > 1 && index > 0 ? `${label} ${index} of ${same.length}` : label;
   if (el.faceMeta) {
+    el.faceMeta.hidden = false;
     el.faceMeta.textContent = band.source === "default" ? "From the wall type" : bandFaceLine(band, model);
   }
   if (el.faceSwatch) el.faceSwatch.style.background = band.fill || finishSwatch(band.category);
@@ -30188,7 +30427,10 @@ function syncFoundationEditor(model) {
   const kicker = faceById("v2-face-place-kicker");
   if (kicker) kicker.textContent = "Place this foundation";
   if (el.faceWhich) el.faceWhich.textContent = "New foundation";
-  if (el.faceMeta) el.faceMeta.textContent = `${Math.round(offer.depth * 1000)} mm deep. Nothing is added until you place it under the wall.`;
+  if (el.faceMeta) {
+    el.faceMeta.hidden = false;
+    el.faceMeta.textContent = `${Math.round(offer.depth * 1000)} mm deep. Nothing is added until you place it under the wall.`;
+  }
   if (el.faceSwatch) el.faceSwatch.style.background = "#d4cbbd";
 }
 
@@ -32138,7 +32380,11 @@ function onElevationPointerDown(ev, layout) {
         selectElevHosted(openingHit.dataset.elevId);
       }
     } else {
+      // The empty face is the wall. Levels opens and the row closes.
+      inspectorTab = "levels";
       clearFinishPick();
+      finishBareAsk = false;
+      finishKey = "";
       if (store.primary?.kind === "opening" || selectedJoineryId()) focusElevationWall();
     }
     render();
@@ -33691,7 +33937,8 @@ function syncElevationSideTabs(model) {
   const side = model.side === -1 ? -1 : 1;
   const html = [1, -1].map((s) => {
     const title = faceSideTitle({ wallId: model.wallId, side: s }) || (s === 1 ? "This face" : "Other face");
-    return `<button type="button" data-elev-side="${s}" aria-pressed="${s === side ? "true" : "false"}" class="${s === side ? "on" : ""}">${escapeHtml(title)}</button>`;
+    const hint = faceSideHint(title);
+    return `<button type="button" data-elev-side="${s}" title="${escapeHtml(hint)}" aria-pressed="${s === side ? "true" : "false"}" class="${s === side ? "on" : ""}">${escapeHtml(title)}</button>`;
   }).join("");
   if (host.dataset.html !== html) {
     host.innerHTML = html;
@@ -34129,10 +34376,11 @@ function selectBand(id, { open = true } = {}) {
 
 // --- the wall inspector's tabs and rows -------------------------------------
 //
-// One component for the closed wall and the open face. A tab bar (Openings,
-// Finishes, Foundation), then an accordion per tab. A click on a row, on its
+// One component for the closed wall and the open face. A tab bar (Levels,
+// Openings, Finishes, Foundation), then one pane. A click on a row, on its
 // hit on the plan, or on its hit on the picture all end in the same place:
-// that row open in its tab. A second click, or Esc, closes it.
+// that row open in its tab. A second click, or Esc, closes it. Selecting the
+// wall itself opens Levels.
 
 /** A row of the wall inspector is open: a window or door, or a finish. */
 function inspectorRowOpen() {
@@ -34211,7 +34459,9 @@ el.ctxElevTabs?.addEventListener("click", (e) => {
 el.ctxElevOpen?.addEventListener("click", () => editThisFace());
 
 el.wallTypeRef?.addEventListener("click", () => {
-  if (focusElevationWall()) render();
+  inspectorTab = "levels";
+  collapseInspectorRow();
+  render();
 });
 
 /** A click on the graph changes the inspector around it. Keep the graph still. */
@@ -35481,9 +35731,11 @@ function foundationFieldSlots() {
   };
 }
 
-/** Every real field the wall inspector moves into a row, so it can be put back before the rows are rewritten. */
+/** Every real field the wall inspector moves into a tab or a row, so it can be put back before the rows are rewritten. */
 function wallInspectorMovedNodes() {
   return [
+    el.ctxWallLevels,
+    el.ctxAttachWrap,
     ...faceOpeningFieldNodes(),
     ...Object.values(foundationFieldSlots()).flat(),
     el.ctxTypePicker,
@@ -35509,25 +35761,33 @@ function mountInto(slot, nodes) {
  * The wall inspector keeps the real fields, with their listeners and their
  * syncing, and moves them to where the row is. The type picker sits in the
  * pinned block while the wall is the subject, and under the opening's row
- * while a window or door is. Mark, from left, sill, size and type sit under
- * the open opening. The foundation controls sit in the Foundation tab.
+ * while a window or door is. Base, offsets, top, and height sit in the
+ * Levels tab, with the attach line under them. Mark, from left, sill, size
+ * and type sit under the open opening. The foundation controls sit in the
+ * Foundation tab.
  */
 function mountFaceInspectorFields() {
   if (!el.dockContext?.classList.contains("is-wall-insp")) return;
   const host = el.ctxFinish;
   if (!host) return;
   const openingId = selectedOpeningId();
-  if (openingId) {
-    const slot = host.querySelector(`[data-for-opening="${CSS.escape(openingId)}"]`);
-    if (!slot) return;
+  const openingSlot = openingId
+    ? host.querySelector(`[data-for-opening="${CSS.escape(openingId)}"]`)
+    : null;
+  if (openingSlot) {
     // The picker's own "Type" label stands in for the group heading.
     const nodes = faceOpeningFieldNodes().filter((node) => node !== el.ctxOTypeHead);
     const at = nodes.indexOf(el.ctxOWidthWrap);
     nodes.splice(at < 0 ? nodes.length : at, 0, el.ctxTypePicker);
-    mountInto(slot, nodes);
+    mountInto(openingSlot, nodes);
     return;
   }
+  // Levels is showing, including when the wall is the subject and the opening
+  // row is not in this pane. The five fields have to land in the slot or the
+  // pinned-block rule hides them.
   if (el.wallTypeSlot) mountInto(el.wallTypeSlot, [el.ctxTypePicker]);
+  const levelsSlot = host.querySelector('[data-wi-slot="levels"]');
+  if (levelsSlot) mountInto(levelsSlot, [el.ctxWallLevels, el.ctxAttachWrap]);
   for (const [name, nodes] of Object.entries(foundationFieldSlots())) {
     const slot = host.querySelector(`[data-wi-slot="${name}"]`);
     if (slot) mountInto(slot, nodes);
@@ -35580,7 +35840,7 @@ function setWallMoreTitle(text) {
   if (summary && summary.textContent !== text) summary.textContent = text;
 }
 
-/** A selected floor keeps its level and outline behind one collapsed details. A wall has no such fold: its height is pinned above the tabs. */
+/** A selected floor keeps its level and outline behind one collapsed details. A wall's base and top are the Levels tab, so this fold stays shut. */
 function syncWallSettingsFold(kind) {
   const details = el.ctxWallMore;
   const box = el.ctxWallMoreFields;

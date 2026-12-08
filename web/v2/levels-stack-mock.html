@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Levels — drawn, then listed</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body {
+      margin: 0; min-height: 100%;
+      background: var(--bg-primary); color: var(--ink);
+      font-family: var(--font-ui); font-size: 15px;
+    }
+    body { padding: 28px 32px 56px; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    h1 { font-family: var(--font-display); font-weight: 500; font-size: 1.55rem; margin: 0 0 6px; }
+    .lede { color: var(--ink-soft); max-width: 74ch; margin: 0 0 18px; line-height: 1.45; }
+    kbd { font-size: 0.75rem; border: 1px solid var(--hairline-strong); padding: 0 5px; background: #fff; border-radius: 3px; }
+
+    .presets { display: inline-flex; margin: 0 0 22px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
+    .presets button { border: 0; background: transparent; padding: 6px 12px; color: var(--ink-soft); }
+    .presets button[aria-pressed="true"] { background: var(--chrome); color: #fff; }
+    .presets button:focus-visible { outline: 2px solid var(--copper); outline-offset: -2px; }
+
+    .stage { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; align-items: start; max-width: 980px; }
+    .widget { width: 320px; background: #fff; border: 1px solid var(--hairline-strong); box-shadow: var(--lift-1); }
+    .widget header { padding: 10px 12px 11px; background: var(--chrome); color: #fff; }
+    .eyebrow { margin: 0 0 2px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.62); font-weight: 700; }
+    .cut-name { margin: 0; font-size: 1.02rem; font-weight: 700; }
+    .cut-name .code { font-weight: 600; color: rgba(255,255,255,0.62); margin-right: 6px; font-variant-numeric: tabular-nums; }
+    .cut-meta { margin: 2px 0 0; font-size: 0.82rem; color: rgba(255,255,255,0.78); font-variant-numeric: tabular-nums; }
+    .preview {
+      margin: 2px 0 0; min-height: 1.15em;
+      font-size: 0.75rem; line-height: 1.15em;
+      color: rgba(255,255,255,0.92); font-variant-numeric: tabular-nums;
+      visibility: hidden;
+    }
+    .preview.on { visibility: visible; }
+
+    .body { padding: 10px 12px 12px; }
+    .seg { display: flex; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 10px; }
+    .seg button { flex: 1; border: 0; background: #fff; padding: 5px 8px; font-size: 0.86rem; color: var(--ink-soft); }
+    .seg button[aria-pressed="true"] { background: var(--copper-tint-8); color: var(--copper); font-weight: 700; }
+    .seg button:disabled { color: var(--ink-muted); background: var(--bg-primary); }
+    .seg button:focus-visible, .kind button:focus-visible { outline: 2px solid var(--copper); outline-offset: -2px; }
+
+    .section-head {
+      display: flex; justify-content: space-between;
+      font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;
+      color: var(--ink-muted); margin-bottom: 4px;
+    }
+    .section-head span:last-child { letter-spacing: 0; text-transform: none; font-weight: 600; }
+    .mode-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+    .keys { margin: 4px 0 0; font-size: 12px; color: var(--ink-muted); }
+
+    .frame { outline: none; }
+    .frame:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+    .stack { position: relative; }
+    .stack svg { display: block; }
+    .labels { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+    .labels li { position: absolute; left: 118px; right: 0; height: 22px; pointer-events: none; }
+    .labels button, .rows button {
+      pointer-events: auto; width: 100%; height: 22px;
+      display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px; align-items: center;
+      border: 0; background: transparent; padding: 0 4px; text-align: left; font-size: 13px; border-radius: 3px;
+    }
+    .code { color: var(--ink-muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+    .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .elev { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-size: 12px; }
+    button.hot { background: var(--bg-hover); }
+    button[aria-current="true"] { background: var(--copper-tint-8); box-shadow: inset 2px 0 0 var(--copper); font-weight: 700; }
+    button[aria-current="true"] .name,
+    button[aria-current="true"] .elev,
+    button[aria-current="true"] .code { color: var(--copper); }
+    button:focus-visible { outline: 2px solid var(--copper); outline-offset: -1px; }
+
+    .many { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px; height: 420px; }
+    .many svg { width: 28px; height: 420px; }
+    .rows { list-style: none; margin: 0; padding: 0; overflow: auto; height: 420px; }
+    .rows li { margin: 0; }
+    .rows button { height: 28px; }
+    .rows button.is-datum .name { color: var(--ink-soft); font-weight: 400; }
+
+    svg .hit { fill: transparent; pointer-events: auto; cursor: pointer; }
+    svg .slab { fill: none; stroke: rgba(1, 28, 64, 0.82); stroke-width: 3.25; stroke-linecap: butt; }
+    svg .slab.ground { stroke: #3A6F8F; }
+    svg .slab.on { stroke: var(--copper); stroke-width: 3.5; }
+    svg .slab.hot { stroke: var(--copper); stroke-dasharray: 3 2; }
+    svg .tick.on, svg .ref.on, svg .head.on { stroke: var(--copper); }
+    svg .tick.hot, svg .ref.hot, svg .head.hot { stroke: var(--copper); opacity: 0.55; }
+    svg .ref { fill: none; stroke: var(--ink-soft); stroke-width: 1.05; stroke-dasharray: 2.2 2; }
+    svg .head { fill: #fff; stroke: var(--ink-soft); stroke-width: 1.15; }
+    svg .head.on { fill: #fff; }
+    svg .grade { stroke: var(--ink); stroke-width: 1.15; }
+    svg .leader { fill: none; stroke: var(--ink-muted); stroke-width: 0.8; }
+    svg .tick { stroke: var(--ink-soft); stroke-width: 1.15; }
+    svg .tick.floor { stroke: var(--ink); stroke-width: 1.6; }
+    svg .tick.ground { stroke: #3A6F8F; stroke-width: 2; }
+    svg .tick.datum { stroke-dasharray: 1.5 1.8; }
+    svg .tick.on { stroke: var(--copper); }
+    button.add {
+      position: absolute; left: 4px; z-index: 2;
+      width: auto; height: 18px; padding: 0 8px;
+      display: none; pointer-events: none;
+      font-size: 11px; font-weight: 600; color: var(--ink-soft);
+      background: #fff; border: 1px dashed var(--hairline-strong); border-radius: 99px;
+      box-shadow: var(--lift-1);
+    }
+    button.add.show { display: inline-flex; align-items: center; pointer-events: auto; }
+    .many button.add { left: 32px; }
+    button.add:hover { color: var(--copper); border-color: var(--copper); }
+
+    .notes h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.1rem; margin: 0 0 10px; }
+    .notes ul { margin: 0; padding-left: 18px; line-height: 1.5; max-width: 62ch; }
+    .notes li { margin-bottom: 8px; }
+    .notes strong { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Levels — drawn, then listed</h1>
+  <p class="lede">
+    Nine levels and under are drawn to scale: a thin bar where the level has a floor, a dashed line with a level head where it is only a height.
+    Floors that step up a slope shift to the right. The ground line stays flat.
+    Ten levels and over become a list, with a strip beside it that keeps every height to scale.
+    The earlier rail study is <a href="active-cut-panel-mock.html">active-cut-panel-mock.html</a>.
+  </p>
+    <div class="presets" role="group" aria-label="Example building">
+    <button type="button" data-preset="house" aria-pressed="true">House, 4 levels</button>
+    <button type="button" data-preset="slope" aria-pressed="false">Slope, 8 levels</button>
+    <button type="button" data-preset="block" aria-pressed="false">Block, 15 levels</button>
+  </div>
+
+  <div class="stage">
+    <aside class="widget" aria-label="Levels">
+      <header>
+        <p class="eyebrow">Levels</p>
+        <p class="cut-name" id="cut-name"></p>
+        <p class="cut-meta" id="cut-meta"></p>
+        <p class="preview" id="preview">&nbsp;</p>
+      </header>
+      <div class="body">
+        <div class="seg" role="group" aria-label="Plan type">
+          <button type="button" id="plan-floor" data-plan="floor" aria-pressed="true">Floor plan</button>
+          <button type="button" id="plan-ceiling" data-plan="ceiling" aria-pressed="false">Ceiling plan</button>
+        </div>
+        <div class="section-head"><span>Level</span><span>mm from L0</span></div>
+        <div class="frame" id="frame" tabindex="0"></div>
+        <p class="mode-note" id="mode-note"></p>
+        <p class="keys"><kbd>↑</kbd> <kbd>↓</kbd> a level &nbsp; <kbd>PgUp</kbd> <kbd>PgDn</kbd> five</p>
+      </div>
+    </aside>
+    <section class="notes">
+      <h2>What to look at</h2>
+      <ul>
+        <li><strong>Hover previews.</strong> The level under the pointer draws faintly and the header names it. The current level stays until you click.</li>
+        <li><strong>Add in the gap.</strong> Hover the space between two levels. A level appears halfway between them, with no floor yet, and it still opens a plan.</li>
+        <li><strong>The ground floor is blue.</strong> The other floors stay navy, so L0 reads as the datum even when another level is selected. The selected level is red either way.</li>
+        <li><strong>Block</strong> is fifteen levels, so it lists them. The strip stays to scale, and the ground tick is the same blue. Adding still works from the gaps in the strip.</li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    const FIT = 10;
+    const SVG_W = 296;
+
+    function blockPreset() {
+      const levels = [
+        { id: "fnd", code: "00", name: "Foundation", elevation: -6.4, floor: true, foundation: true },
+        { id: "b1", code: "B1", name: "Basement", elevation: -3.2, floor: true },
+        { id: "g", code: "01", name: "Ground floor", elevation: 0, floor: true },
+      ];
+      let z = 3.15;
+      for (let n = 1; n <= 11; n++) {
+        levels.push({
+          id: "l" + n,
+          code: String(n + 1).padStart(2, "0"),
+          name: n === 1 ? "First floor" : "Level " + n,
+          elevation: z,
+          floor: true,
+        });
+        z += 3.15;
+      }
+      levels.push({ id: "par", code: "", name: "Parapet", elevation: z + 0.45, floor: false });
+      return levels;
+    }
+
+    const PRESETS = {
+      house: [
+        { id: "fnd", code: "00", name: "Foundation", elevation: -0.6, floor: true, foundation: true, run: 0 },
+        { id: "g", code: "01", name: "Ground floor", elevation: 0, floor: true, run: 0 },
+        { id: "f1", code: "02", name: "First floor", elevation: 3, floor: true, run: 0 },
+        { id: "wp", code: "", name: "Wall plate", elevation: 5.7, floor: false, run: 0 },
+      ],
+      slope: [
+        { id: "fnd", code: "00", name: "Foundation", elevation: -0.6, floor: true, foundation: true, run: 0 },
+        { id: "low", code: "01", name: "Lower floor", elevation: 0, floor: true, run: 0.08 },
+        { id: "g", code: "02", name: "Ground floor", elevation: 1.5, floor: true, run: 0.28 },
+        { id: "ter", code: "03", name: "Terrace", elevation: 2.7, floor: true, run: 0.46 },
+        { id: "land", code: "03a", name: "Landing", elevation: 3.45, floor: true, run: 0.58 },
+        { id: "f1", code: "04", name: "First floor", elevation: 4.5, floor: true, run: 0.72 },
+        { id: "up", code: "05", name: "Upper floor", elevation: 6, floor: true, run: 0.88 },
+        { id: "wp", code: "", name: "Wall plate", elevation: 7.15, floor: false, run: 0.88 },
+      ],
+      block: blockPreset(),
+    };
+
+    const frame = document.getElementById("frame");
+    let levels = [];
+    let selectedId = null;
+    let plan = "floor";
+    let hoverId = null;
+    let gapHover = null;
+    let seq = 1;
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    }
+    function n(v) { return Math.round(v * 10) / 10; }
+    function fmtMm(metres) {
+      const mm = Math.round(metres * 1000);
+      const abs = String(Math.abs(mm)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+      if (mm < 0) return "\u2212" + abs;
+      if (mm > 0) return "+" + abs;
+      return "0";
+    }
+    const selected = () => levels.find((l) => l.id === selectedId);
+    const fits = () => levels.length < FIT;
+
+    function mount(preset) {
+      levels = preset.map((l) => ({ run: 0, ...l }));
+      plan = "floor";
+      hoverId = null;
+      gapHover = null;
+      seq = 1;
+      const ground = levels.find((l) => l.floor && Math.abs(l.elevation) < 1e-6);
+      selectedId = (ground || levels.find((l) => l.floor) || levels[0]).id;
+      render();
+    }
+
+    function yScale(pad, height) {
+      const zs = levels.map((l) => l.elevation);
+      const zLo = Math.min(0, ...zs) - 0.45;
+      const zHi = Math.max(0, ...zs) + 0.55;
+      const span = zHi - zLo || 1;
+      const inner = height - pad * 2;
+      return { zLo, zHi, y: (z) => pad + ((zHi - z) / span) * inner };
+    }
+
+    function spread(items, minY, maxY) {
+      const gap = 22;
+      const order = items.slice().sort((a, b) => a.y - b.y);
+      const ys = order.map((it) => it.y);
+      for (let i = 1; i < ys.length; i++) if (ys[i] < ys[i - 1] + gap) ys[i] = ys[i - 1] + gap;
+      if (ys.length && ys[ys.length - 1] > maxY) {
+        ys[ys.length - 1] = maxY;
+        for (let i = ys.length - 2; i >= 0; i--) if (ys[i] > ys[i + 1] - gap) ys[i] = ys[i + 1] - gap;
+      }
+      order.forEach((it, i) => { it.labelY = Math.max(minY, Math.min(maxY, ys[i])); });
+    }
+
+    function renderGraphic() {
+      const zs = levels.map((l) => l.elevation);
+      const zLo = Math.min(0, ...zs) - 0.4;
+      const zHi = Math.max(0, ...zs) + 0.5;
+      const span = zHi - zLo || 1;
+      const px = Math.min(44, Math.max(22, 300 / span));
+      const top = 16;
+      const H = top + span * px + 20;
+      const yOf = (z) => top + (zHi - z) * px;
+      const runs = levels.map((l) => l.run || 0);
+      const r0 = Math.min(...runs);
+      const r1 = Math.max(...runs);
+      const stepped = r1 - r0 > 0.04;
+      const barW = stepped ? 26 : 44;
+      const xLeft = 6;
+      const xRight = 104;
+      const xOf = (run) => stepped
+        ? xLeft + ((run - r0) / (r1 - r0)) * (xRight - xLeft - barW)
+        : (xLeft + xRight - barW) / 2;
+
+      const items = levels.map((l) => ({ ...l, y: yOf(l.elevation), x: xOf(l.run || 0) }));
+      spread(items, 12, H - 14);
+
+      const parts = [];
+      const gradeY = yOf(0);
+      parts.push(`<line class="grade" x1="4" y1="${n(gradeY)}" x2="${xRight}" y2="${n(gradeY)}" />`);
+
+      for (const it of items) {
+        const on = it.id === selectedId ? "on" : "";
+        const ground = Math.abs(it.elevation) < 0.001 ? "ground" : "";
+        const end = it.x + (it.floor ? barW : Math.min(barW, 26));
+        const extra = it.foundation ? 5 : 0;
+        if (it.floor) {
+          parts.push(`<line class="slab ${ground} ${on}" data-mark="${it.id}" x1="${n(it.x - extra)}" y1="${n(it.y)}" x2="${n(end + extra)}" y2="${n(it.y)}" />`);
+        } else {
+          parts.push(`<path class="ref ${on}" data-mark="${it.id}" d="M ${n(it.x)} ${n(it.y)} H ${n(end)}" />`);
+          parts.push(`<circle class="head ${on}" data-mark="${it.id}" cx="${n(end + 4)}" cy="${n(it.y)}" r="2.6" />`);
+        }
+        const from = it.floor ? end + extra + 2 : end + 8;
+        const jog = Math.abs(it.labelY - it.y) > 3;
+        const lead = 112;
+        if (jog) parts.push(`<path class="leader" d="M ${n(from)} ${n(it.y)} H ${n(from + 6)} L ${lead} ${n(it.labelY)}" />`);
+        else parts.push(`<line class="leader" x1="${n(from)}" y1="${n(it.y)}" x2="${lead}" y2="${n(it.y)}" />`);
+        parts.push(`<rect class="hit" data-id="${it.id}" data-hot="${it.id}" x="${n(it.x - 4)}" y="${n(it.y - 7)}" width="${n(barW + 14)}" height="14" />`);
+      }
+
+      const gaps = gapList(items, yOf);
+      gaps.forEach((g, i) => {
+        const topY = Math.min(g.y0, g.y1);
+        const h = Math.abs(g.y1 - g.y0);
+        parts.push(`<rect class="hit" data-gap="${i}" x="${xLeft}" y="${n(topY)}" width="${xRight - xLeft}" height="${n(h)}" />`);
+      });
+
+      const rows = items.map((it) => `<li style="top:${n(it.labelY - 11)}px">${rowHtml(it)}</li>`).join("");
+      const adds = gaps.map((g, i) => addButton(g, i, g.y - 9)).join("");
+      frame.innerHTML = `<div class="stack">
+        <svg viewBox="0 0 ${SVG_W} ${n(H)}" width="${SVG_W}" height="${n(H)}" aria-label="Levels to scale">${parts.join("")}</svg>
+        <ol class="labels">${rows}</ol>
+        ${adds}
+      </div>`;
+      document.getElementById("mode-note").textContent =
+        `${levels.length} levels, drawn to scale. Hover a level to preview it. Hover a gap to add one.`;
+    }
+
+    /** Spaces between neighbours that are tall enough to offer a new level. */
+    function gapList(items, yOf) {
+      const order = items.slice().sort((a, b) => a.elevation - b.elevation);
+      const gaps = [];
+      for (let i = 0; i < order.length - 1; i++) {
+        const lo = order[i];
+        const hi = order[i + 1];
+        if (Math.abs(hi.y - lo.y) < 34) continue;
+        const z = (lo.elevation + hi.elevation) / 2;
+        gaps.push({
+          z, run: ((lo.run || 0) + (hi.run || 0)) / 2,
+          y: yOf(z), y0: lo.y - 12, y1: hi.y + 12,
+        });
+      }
+      const top = order[order.length - 1];
+      if (top && top.y > 36) {
+        const z = top.elevation + 3;
+        gaps.push({ z, run: top.run || 0, y: 14, y0: 4, y1: top.y - 12 });
+      }
+      return gaps;
+    }
+
+    function addButton(g, i, top) {
+      return `<button type="button" class="add" data-gap="${i}" data-z="${g.z}" data-run="${g.run || 0}" style="top:${n(top)}px">+ ${fmtMm(g.z)}</button>`;
+    }
+
+    function renderList() {
+      const scale = yScale(14, 420);
+      const order = levels.slice().sort((a, b) => a.elevation - b.elevation);
+      const ticks = order.map((l) => {
+        const y = scale.y(l.elevation);
+        const on = l.id === selectedId;
+        const half = on ? 9 : l.floor ? 6 : 4;
+        const ground = Math.abs(l.elevation) < 0.001 ? "ground" : "";
+        const cls = `tick ${ground} ${on ? "on" : ""} ${l.floor ? "floor" : "datum"}`;
+        return `<line class="${cls}" data-mark="${l.id}" x1="${14 - half}" y1="${n(y)}" x2="${14 + half}" y2="${n(y)}" />
+          <rect class="hit" data-id="${l.id}" data-hot="${l.id}" x="0" y="${n(y - 5)}" width="28" height="10" />`;
+      }).join("");
+      const gaps = [];
+      for (let i = 0; i < order.length - 1; i++) {
+        const y0 = scale.y(order[i].elevation) - 6;
+        const y1 = scale.y(order[i + 1].elevation) + 6;
+        if (y0 - y1 < 8) continue;
+        gaps.push({
+          z: (order[i].elevation + order[i + 1].elevation) / 2,
+          run: 0, y: (y0 + y1) / 2, y0, y1,
+        });
+      }
+      const gapHits = gaps.map((g, i) => (
+        `<rect class="hit" data-gap="${i}" x="0" y="${n(Math.min(g.y0, g.y1))}" width="28" height="${n(Math.abs(g.y0 - g.y1))}" />`
+      )).join("");
+      const grade = scale.y(0);
+      const rows = levels.slice().sort((a, b) => b.elevation - a.elevation).map((l) => (
+        `<li>${rowHtml(l, l.floor ? "" : "is-datum")}</li>`
+      )).join("");
+      const adds = gaps.map((g, i) => addButton(g, i, g.y - 9)).join("");
+      frame.innerHTML = `<div class="many">
+        <svg viewBox="0 0 28 420" aria-label="Whole building, to scale">
+          <line class="grade" x1="3" y1="${n(grade)}" x2="25" y2="${n(grade)}" />
+          <line x1="14" y1="12" x2="14" y2="408" stroke="#8C98A0" stroke-width="1" />
+          ${ticks}
+          ${gapHits}
+        </svg>
+        <ol class="rows">${rows}</ol>
+        ${adds}
+      </div>`;
+      document.getElementById("mode-note").textContent =
+        `${levels.length} levels, listed. The strip is the whole building to scale.`;
+      const row = frame.querySelector(`button[data-id="${selectedId}"]`);
+      if (row) row.scrollIntoView({ block: "nearest" });
+    }
+
+    function rowHtml(l, cls) {
+      const current = l.id === selectedId ? 'aria-current="true"' : "";
+      return `<button type="button" data-id="${l.id}" data-hot="${l.id}" ${cls ? `class="${cls}"` : ""} ${current} title="${esc(l.name)}, ${fmtMm(l.elevation)} mm from L0">
+        <span class="code">${esc(l.code || "")}</span>
+        <span class="name">${esc(l.name)}</span>
+        <span class="elev">${fmtMm(l.elevation)}</span>
+      </button>`;
+    }
+
+    function paintChrome() {
+      const L = selected();
+      const code = L.code ? `<span class="code">${esc(L.code)}</span>` : "";
+      document.getElementById("cut-name").innerHTML = code + esc(L.name);
+      const meta = document.getElementById("cut-meta");
+      const view = plan === "ceiling" ? "Ceiling plan" : "Floor plan";
+      meta.textContent = L.floor
+        ? `${view} · ${fmtMm(L.elevation)} mm from L0`
+        : `${view} · no floor drawn yet · ${fmtMm(L.elevation)} mm from L0`;
+      const floorBtn = document.getElementById("plan-floor");
+      const ceilBtn = document.getElementById("plan-ceiling");
+      floorBtn.disabled = false;
+      ceilBtn.disabled = !!L.foundation;
+      floorBtn.setAttribute("aria-pressed", String(plan === "floor"));
+      ceilBtn.setAttribute("aria-pressed", String(plan === "ceiling" && !L.foundation));
+      ceilBtn.title = L.foundation ? "The foundation has no ceiling plan" : "";
+      paintPreview();
+    }
+
+    function paintPreview() {
+      const el = document.getElementById("preview");
+      const L = hoverId && levels.find((l) => l.id === hoverId);
+      if (!L || L.id === selectedId) {
+        el.classList.remove("on");
+        el.textContent = "\u00a0";
+        return;
+      }
+      el.classList.add("on");
+      el.textContent = `Preview · ${L.name} · ${fmtMm(L.elevation)} mm`;
+    }
+
+    function applyHover() {
+      const id = hoverId && hoverId !== selectedId ? hoverId : "";
+      for (const el of frame.querySelectorAll("[data-mark], button[data-hot]")) {
+        el.classList.toggle("hot", el.dataset.mark === id || (el.dataset.hot === id && el.tagName === "BUTTON"));
+      }
+      for (const btn of frame.querySelectorAll("button[data-gap]")) {
+        btn.classList.toggle("show", btn.dataset.gap === gapHover);
+      }
+      paintPreview();
+    }
+
+    function addLevel(z, run) {
+      const id = "new-" + (seq++);
+      levels.push({
+        id, code: "", name: "New level",
+        elevation: Math.round(z * 1000) / 1000,
+        floor: false, run: Number(run) || 0,
+      });
+      selectedId = id;
+      plan = "floor";
+      hoverId = null;
+      gapHover = null;
+      render();
+    }
+
+    function render() {
+      if (fits()) renderGraphic();
+      else renderList();
+      applyHover();
+      paintChrome();
+    }
+
+    function select(id) {
+      const L = levels.find((l) => l.id === id);
+      if (!L) return;
+      selectedId = id;
+      hoverId = null;
+      gapHover = null;
+      if (plan === "ceiling" && L.foundation) plan = "floor";
+      render();
+    }
+
+    frame.addEventListener("click", (e) => {
+      const add = e.target.closest("button[data-z]");
+      if (add) { addLevel(Number(add.dataset.z), add.dataset.run); return; }
+      const hit = e.target.closest("[data-id]");
+      if (hit) select(hit.dataset.id);
+    });
+    frame.addEventListener("pointerover", (e) => {
+      const gap = e.target.closest("[data-gap]");
+      if (gap) {
+        if (gapHover !== gap.dataset.gap || hoverId) {
+          gapHover = gap.dataset.gap;
+          hoverId = null;
+          applyHover();
+        }
+        return;
+      }
+      const hit = e.target.closest("[data-hot]");
+      const id = hit ? hit.dataset.hot : null;
+      const changed = id !== hoverId || gapHover != null;
+      gapHover = null;
+      hoverId = id;
+      if (changed) applyHover();
+    });
+    frame.addEventListener("pointerleave", () => {
+      hoverId = null;
+      gapHover = null;
+      applyHover();
+    });
+    frame.addEventListener("keydown", (e) => {
+      const order = levels.slice().sort((a, b) => a.elevation - b.elevation);
+      const at = order.findIndex((l) => l.id === selectedId);
+      const go = (i) => order[Math.max(0, Math.min(order.length - 1, i))].id;
+      const moves = {
+        ArrowUp: () => go(at + 1),
+        ArrowDown: () => go(at - 1),
+        PageUp: () => go(at + 5),
+        PageDown: () => go(at - 5),
+        Home: () => go(0),
+        End: () => go(order.length - 1),
+      };
+      if (!moves[e.key]) return;
+      e.preventDefault();
+      select(moves[e.key]());
+    });
+
+    document.querySelector(".seg").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-plan]");
+      if (!btn || btn.disabled) return;
+      plan = btn.dataset.plan;
+      paintChrome();
+    });
+    document.querySelector(".presets").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-preset]");
+      if (!btn) return;
+      for (const b of document.querySelectorAll(".presets button")) {
+        b.setAttribute("aria-pressed", String(b === btn));
+      }
+      mount(PRESETS[btn.dataset.preset]);
+    });
+
+    mount(PRESETS.house);
+  </script>
+</body>
+</html>

@@ -1055,7 +1055,7 @@ function bandHeading(band, bands) {
   return same.length > 1 && index > 0 ? `${label} ${index} of ${same.length}` : label;
 }
 
-const TAB_IDS = ["openings", "finishes", "foundation"];
+const TAB_IDS = ["levels", "openings", "finishes", "foundation"];
 
 /** Quantity on the right of a row. A finish with no product keeps its real
  *  quantity; "No product yet" rides beside it in a muted note, not in a warning colour. */
@@ -1157,11 +1157,12 @@ function openingRowHtml(model, opening, bands, openId) {
 
 function openingsPaneHtml(model, bands, opts) {
   const list = model.openings || [];
+  const n = list.length;
   const doors = list.filter((o) => o.category === "door").length;
-  const windows = list.length - doors;
-  const aside = list.length
-    ? `${windows} ${windows === 1 ? "window" : "windows"}, ${doors} ${doors === 1 ? "door" : "doors"}`
-    : "";
+  const windows = n - doors;
+  const aside = n
+    ? `${n} ${n === 1 ? "opening" : "openings"} · ${windows} ${windows === 1 ? "window" : "windows"}, ${doors} ${doors === 1 ? "door" : "doors"}`
+    : "No openings";
   const rows = list.map((o) => openingRowHtml(model, o, bands, opts.openingId)).join("");
   return `<section class="insp-sec" data-fin-block="openings">
     <div class="insp-sec-head"><h3>Openings</h3><span class="aside">${esc(aside)}</span></div>
@@ -1281,8 +1282,11 @@ function finishesPaneHtml(doc, model, bands, opts) {
     defaults.length ? finishRowHtml(doc, defaults[0], model, bands, opts, { defaults }) : "",
     ...runs.map((b) => finishRowHtml(doc, b, model, bands, opts)),
   ].join("");
-  const count = (defaults.length ? 1 : 0) + runs.length;
-  const aside = `${count} on this face`;
+  const listed = [...(defaults.length ? [defaults[0]] : []), ...runs];
+  const count = listed.length;
+  const bare = listed.filter((b) => b.category === "none").length;
+  const tally = count === 0 ? "No finishes" : count === 1 ? "1 finish" : `${count} finishes`;
+  const aside = bare ? `${tally} · ${count - bare} active` : tally;
   const ruleSection = rules.length
     ? `<section class="insp-sec" data-fin-block="rule">
       <div class="insp-sec-head"><h3>Room rule</h3></div>
@@ -1296,6 +1300,19 @@ function finishesPaneHtml(doc, model, bands, opts) {
     ${rows ? `<div class="acc">${rows}</div>` : '<p class="fin-note">Nothing on this face yet.</p>'}
     ${overlapNotesHtml(model, bands)}
   </section>${ruleSection}`;
+}
+
+/** A finish that still has no product. The tab shows a small dot, not a warning badge. */
+function bandNeedsProduct(doc, band) {
+  if (!band || band.source === "default" || band.category === "none") return false;
+  const spec = FINISH_CATEGORIES[band.category];
+  if (!spec?.needsProduct) return false;
+  return !finishProductById(doc, band.productId);
+}
+
+/** Base, base offset, top, top offset, and height. The real fields are moved into the slot. */
+function levelsPaneHtml() {
+  return `<section class="insp-sec" data-fin-block="levels"><div data-wi-slot="levels"></div></section>`;
 }
 
 /** The footing is an offer when the wall has none; the foundation wall is a separate on/off. The real controls are moved into the slots. */
@@ -1329,28 +1346,42 @@ function foundationPaneHtml(opts) {
 }
 
 /**
- * The wall inspector, closed or with its face open. The wall itself (type,
- * status, height, picture) is pinned above this by the inspector. This is the
- * part below: a tab bar, then one accordion per tab. One row is open at a
- * time. `opts.tab` is the tab, `opts.selectedId` the open finish,
- * `opts.openingId` the open window or door.
+ * The wall inspector, closed or with its face open. Type, status, and the
+ * face picture stay pinned above this. Below is Levels, then Openings,
+ * Finishes, and Foundation. One row is open at a time. `opts.tab` is the
+ * tab, `opts.selectedId` the open finish, `opts.openingId` the open window
+ * or door. A wall opens on Levels.
  */
 function wallInspectorHtml(doc, model, opts = {}) {
   const bands = model.finishBands || [];
-  const tab = TAB_IDS.includes(opts.tab) ? opts.tab : "openings";
+  const tab = TAB_IDS.includes(opts.tab) ? opts.tab : "levels";
   const defaults = bands.filter((b) => b.source === "default" && b.category !== "none" && Number.isFinite(b.quantity));
   const runs = bands.filter((b) => b.source !== "default" && b.source !== "rule");
   const finishCount = (defaults.length ? 1 : 0) + runs.length;
   const foundation = opts.foundation || {};
-  const badge = (text) => `<span class="insp-count">${esc(text)}</span>`;
+  const missing = bands.filter((b) => bandNeedsProduct(doc, b)).length;
+  const badge = (n) => (n > 0 ? `<span class="insp-count">${esc(String(n))}</span>` : "");
+  const productDot = missing
+    ? `<span class="insp-dot" title="${esc(missing === 1 ? "1 finish has no product chosen yet" : `${missing} finishes have no product chosen yet`)}"></span>`
+    : "";
+  const foundationOn = Boolean(foundation.on);
+  const foundationTitle = foundationOn
+    ? "Foundation is on under this wall"
+    : foundation.wallApplies === false
+      ? "Upper floor — foundation is off"
+      : "No foundation under this wall";
+  const foundationDot = `<span class="insp-dot fnd${foundationOn ? " on" : ""}" title="${esc(foundationTitle)}"></span>`;
   const tabs = [
-    ["openings", "Openings", badge(String((model.openings || []).length))],
-    ["finishes", "Finishes", badge(String(finishCount))],
-    ["foundation", "Foundation", badge(foundation.badge || "")],
-  ].map(([id, label, count]) => `<button type="button" role="tab" class="insp-tab" data-insp-tab="${id}" aria-selected="${tab === id ? "true" : "false"}">${label}${id === "foundation" && !foundation.badge ? "" : count}</button>`).join("");
-  const pane = tab === "openings"
-    ? openingsPaneHtml(model, bands, opts)
-    : tab === "finishes" ? finishesPaneHtml(doc, model, bands, opts) : foundationPaneHtml(opts);
+    ["levels", "Levels", ""],
+    ["openings", "Openings", badge((model.openings || []).length)],
+    ["finishes", "Finishes", badge(finishCount) + productDot],
+    ["foundation", "Foundation", foundationDot],
+  ].map(([id, label, suffix]) => `<button type="button" role="tab" class="insp-tab" data-insp-tab="${id}" aria-selected="${tab === id ? "true" : "false"}">${label}${suffix}</button>`).join("");
+  const pane = tab === "levels"
+    ? levelsPaneHtml()
+    : tab === "openings"
+      ? openingsPaneHtml(model, bands, opts)
+      : tab === "finishes" ? finishesPaneHtml(doc, model, bands, opts) : foundationPaneHtml(opts);
   return `<section class="fin-sec fin-open insp" data-fin-block="face" data-insp-tab-now="${tab}">
     <div class="insp-tabs" role="tablist" aria-label="Wall sections">${tabs}</div>
     ${pane}

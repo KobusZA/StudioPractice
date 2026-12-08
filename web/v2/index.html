@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css?v=20261207-bos" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261207-bos" />
+  <link rel="stylesheet" href="./v2.css?v=20261208-levels-mini" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -435,7 +435,7 @@
         <aside class="level-widget panel" id="v2-level-widget" hidden>
           <div class="levels-head">
             <h2>Levels</h2>
-            <button type="button" class="levels-size" id="v2-levels-size" title="Make it small" aria-label="Make it small">⇤</button>
+            <button type="button" class="levels-size" id="v2-levels-size" title="Make it small" aria-label="Make it small"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
           </div>
           <div id="v2-levels-full">
             <div class="levels-tabs" role="tablist">
@@ -444,9 +444,35 @@
               <button type="button" role="tab" data-levels-tab="callouts" aria-selected="false">Callouts <span class="levels-count" id="v2-callouts-count">0</span></button>
             </div>
             <p class="levels-bar" id="v2-levels-bar"></p>
+            <p class="levels-preview" id="v2-levels-preview">&nbsp;</p>
             <div id="v2-levels-pane"></div>
           </div>
           <div id="v2-levels-mini" hidden></div>
+          <!-- Add level is a local popover, anchored under the button that
+               opens it so the selected level's own settings do not reflow. -->
+          <div class="levels-details" id="v2-level-panel" role="dialog" aria-label="Add level" hidden>
+            <p class="levels-eyebrow"><span>Add level</span></p>
+            <p class="levels-note" id="v2-level-hint">Suggested from the template. Change if needed.</p>
+            <label class="levels-field levels-wide">Name
+              <input id="v2-level-name" type="text" class="levels-text" autocomplete="off" placeholder="L2" />
+            </label>
+            <label class="levels-field">Height above L0
+              <span class="levels-unit">
+                <input id="v2-level-elevation" type="text" inputmode="decimal" autocomplete="off" />
+              </span>
+            </label>
+            <label class="levels-field levels-split">Split level of
+              <select id="v2-level-parent"></select>
+            </label>
+            <label class="levels-check">
+              <input id="v2-level-reference" type="checkbox" />
+              <span>Reference only (e.g. NGL): not a storey, not a cut</span>
+            </label>
+            <div class="levels-actions">
+              <button type="button" id="v2-level-confirm">Add level</button>
+              <button type="button" class="levels-link" id="v2-level-cancel">Cancel</button>
+            </div>
+          </div>
           <div class="level-slab-block" id="v2-slab-block" hidden>
             <p class="level-eyebrow" id="v2-slab-name">Ground floor slab</p>
             <div id="v2-buildup-wrap">
@@ -601,31 +627,6 @@
           </div>
           <button type="button" id="v2-sg-cancel">Cancel</button>
         </div>
-        <!-- Insert level: a storey the template does not define. Name and
-             elevation are the only fields, because they are the only two facts
-             the user is being asked to supply. -->
-        <div class="planner-underlay-panel" id="v2-level-panel" hidden>
-          <strong>Add level</strong>
-          <p class="hint" id="v2-level-hint">The next level the template defines, or the top one plus a storey. Change either to suit.</p>
-          <label>Name
-            <input id="v2-level-name" type="text" autocomplete="off" placeholder="L2" />
-          </label>
-          <label>Height above L0
-            <span class="plan-context-field">
-              <input id="v2-level-elevation" type="text" inputmode="decimal" autocomplete="off" />
-              <span>mm</span>
-            </span>
-          </label>
-          <label>Split level of
-            <select id="v2-level-parent"></select>
-          </label>
-          <label>
-            <input id="v2-level-reference" type="checkbox" />
-            Reference only (e.g. NGL): not a storey, not a cut
-          </label>
-          <button type="button" id="v2-level-confirm">Add level</button>
-          <button type="button" id="v2-level-cancel">Cancel</button>
-        </div>
         <!-- Attach base: the named-list alternative to clicking the target on
              the plan, so a thin foundation strip at low zoom does not have to
              be hit pixel-perfectly. Same candidate set as the canvas pick. -->
@@ -718,8 +719,8 @@
             <span id="v2-face-place-kicker">Place this finish</span>
             <button type="button" id="v2-face-foundation-add" hidden>Under this wall</button>
             <button type="button" data-face-place="whole">Whole face</button>
-            <button type="button" data-face-place="150">Up to 150 mm</button>
-            <button type="button" data-face-place="1200">Up to 1.2 m</button>
+            <button type="button" data-face-place="150" hidden>Up to 150 mm</button>
+            <button type="button" data-face-place="1200" hidden>Up to 1.2 m</button>
             <button type="button" data-face-place="draw">Draw area</button>
             <label class="face-mm" id="v2-face-up">Up the wall
               <input id="v2-face-bottom" type="text" inputmode="decimal" aria-label="Bottom, mm up the wall" />
@@ -842,10 +843,11 @@
           <label id="v2-ctx-type-wrap" hidden>Type
             <select id="v2-ctx-type"></select>
           </label>
-          <!-- The pinned block of a selected wall: type, status, height, and the
-               picture of the face. It is never replaced as rows open and close
-               below it. For every other selection it is only a wrapper (display:
-               contents), so Status sits where it always did. -->
+          <!-- The pinned block of a selected wall: type, status, and the picture
+               of the face. Base and top live on the Levels tab. This block is
+               never replaced as rows open and close below it. For every other
+               selection it is only a wrapper (display: contents), so Status
+               sits where it always did. -->
           <div class="wall-pinned" id="v2-wall-pinned">
             <div class="wall-type-slot" id="v2-wall-type-slot"></div>
             <button type="button" class="wall-type-ref" id="v2-wall-type-ref" hidden title="Select this wall to change its type">
@@ -857,9 +859,10 @@
               <span>Status</span>
               <button type="button" id="v2-ctx-status">Proposed</button>
             </p>
-            <!-- A wall's base and top, as Revit's four properties. Never folded:
-                 where a wall ends is the first thing asked of it. The attach line
-                 is only there while the wall is attached to something, or the
+            <!-- A wall's base and top, as Revit's four properties. The wall
+                 inspector moves this block into the Levels tab. It stays here
+                 for every other selection. The attach line moves with it, and
+                 is only shown while the wall is attached to something, or the
                  attachment is broken. -->
             <div class="wall-levels" id="v2-ctx-wall-levels" hidden>
               <p class="wall-levels-count" id="v2-ctx-wall-levels-count" hidden></p>
@@ -917,10 +920,7 @@
                     <path d="M26.2 15.2h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
                   </svg>
                 </button>
-              </div>
-              <div class="elev-card-foot">
-                <span>The whole face. Click a window, door or finish.</span>
-                <button type="button" class="link" id="v2-ctx-elev-open">Open face ↗</button>
+                <button type="button" class="elev-open-btn" id="v2-ctx-elev-open" title="Open this face full size">Open face ↗</button>
               </div>
               <div class="elev-finish-callout" id="v2-ctx-elev-callout" hidden></div>
             </div>
@@ -1618,7 +1618,7 @@
             </div>
             <div class="about-info-content">
               <span class="about-info-label">Release</span>
-              <span class="about-info-value">7 December 2026, 07:19</span>
+              <span class="about-info-value">8 December 2026, 15:57</span>
             </div>
           </div>
           <div class="about-info-item">
@@ -1747,6 +1747,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261207-bos"></script>
+  <script type="module" src="./ui.js?v=20261208-levels-mini"></script>
 </body>
 </html>

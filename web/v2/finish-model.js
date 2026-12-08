@@ -138,6 +138,41 @@ export function faceKind(doc, wall, side) {
   return roomsBySide(doc, wall)[side].size ? "internal" : "external";
 }
 
+/**
+ * Which way a face points on the plan as drawn. +X is to the right of the
+ * sheet and +Y is down it, the same as the plan canvas. A diagonal face
+ * takes the nearer of the four. This is the sheet, not a compass.
+ */
+export function facePlanSide(wall, side) {
+  const n = wallNormal(wall, side === -1 ? -1 : 1);
+  if (Math.abs(n.x) >= Math.abs(n.y)) return n.x >= 0 ? "Right" : "Left";
+  return n.y >= 0 ? "Bottom" : "Top";
+}
+
+function roomNamesOnSide(doc, ids) {
+  return [...(ids || [])]
+    .map((id) => (doc.rooms || []).find((r) => r.id === id)?.name)
+    .filter(Boolean);
+}
+
+/**
+ * The name of one face. A room on that side wins ("Kitchen side").
+ * With a room only on the other side, this face is "Outside".
+ * With a room on neither side, the two faces are "Top side" and
+ * "Bottom side", or "Left side" and "Right side".
+ */
+export function faceSideLabel(doc, wall, side) {
+  if (!wall) return "";
+  const bySide = roomsBySide(doc, wall);
+  const names = roomNamesOnSide(doc, bySide[side]);
+  if (names.length) return `${names.join(" and ")} side`;
+  const other = side === -1 ? 1 : -1;
+  const thisEmpty = !bySide[side]?.size;
+  const otherEmpty = !bySide[other]?.size;
+  if (thisEmpty && otherEmpty) return `${facePlanSide(wall, side)} side`;
+  return "Outside";
+}
+
 /** Openings on a wall as rectangles in wall coordinates (from the first end, up from the base). */
 export function wallOpeningRects(doc, pack, walls, wall) {
   const out = [];

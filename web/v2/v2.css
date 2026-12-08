@@ -2758,15 +2758,13 @@ body.library-home {
   }
 }
 
-/* Active-level widget: a permanent sidebar beside the plan canvas, ported
-   from active-cut-panel-mock.html (section cutaway with every station
-   labelled on an elevation-accurate rail) rather than a flat tick rail.
-   Storeys have a physical top-to-bottom order and a real spacing in metres;
-   a dropdown or an index-only rail both throw that away. */
+/* Levels widget: a permanent sidebar beside the plan canvas. Under ten
+   levels it draws the floors to scale; at ten and over it lists them beside
+   a strip that keeps every height. */
 /* Flush two-column workspace: plan + one context dock. Types and Inspector
    share that dock (create / edit / empty), so the left SKU column is gone. */
 #v2-app.layout.layout-planner {
-  --levels: 300px;
+  --levels: 320px;
   --dock: 320px;
   grid-template-columns: minmax(0, 1fr) var(--dock);
   gap: 0;
@@ -3163,6 +3161,103 @@ body.library-home {
   align-items: center;
 }
 
+/* Adding a finish is one row, as in the earlier face editor: name and a short
+   line on the left, type, product, and where it goes on the right. */
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  height: 46px;
+  min-height: 46px;
+  max-height: 46px;
+  padding: 0 8px;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor::-webkit-scrollbar {
+  display: none;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor-line {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor-line[hidden] {
+  display: none;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor-main {
+  flex: 1 1 auto;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding #v2-face-place-row {
+  flex: 0 0 auto;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding #v2-face-place-kicker {
+  display: none;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-who {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-who strong {
+  flex: 0 0 auto;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-who span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor-controls {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  max-width: none;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor label[hidden] {
+  display: none;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor-controls select,
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor-controls input {
+  width: 132px;
+  height: 28px;
+}
+
+.plan-column.is-wall-face .face-editor-band.is-adding .face-editor button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.face-editor button[data-face-place="150"][hidden],
+.face-editor button[data-face-place="1200"][hidden] {
+  display: none;
+}
+
 .face-swatch {
   width: 14px;
   height: 14px;
@@ -3185,6 +3280,8 @@ body.library-home {
 }
 .face-who strong { font-size: 0.92rem; }
 .face-who span { font-size: 0.78rem; color: var(--ink-soft, #3E5168); }
+.face-who strong[hidden],
+.face-who span[hidden] { display: none; }
 
 .face-editor-controls {
   display: flex;
@@ -3660,6 +3757,35 @@ button.fin-kind {
   height: 16px;
 }
 
+/* Open face sits on the sample, bottom-left, so the caption row under it can go. */
+.planner-fields button.elev-open-btn {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 2;
+  align-self: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line, rgba(1, 28, 64, 0.22));
+  border-radius: 3px;
+  background: rgba(255, 253, 248, 0.94);
+  color: var(--copper-dark, #6F1013);
+  box-shadow: 0 1px 3px rgba(1, 28, 64, 0.14);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.planner-fields button.elev-open-btn:hover,
+.planner-fields button.elev-open-btn:focus-visible {
+  border-color: var(--copper);
+  background: #FFFFFF;
+}
+
 /* A selected room or slab leads with this picture. Clicking it opens the floor strip. */
 .floor-card-wrap {
   position: relative;
@@ -3774,15 +3900,70 @@ button.fin-kind {
   padding: 0 10px 10px;
 }
 
-/* Base and top: two rows of two, the height on its own, never folded. */
+/* Base and top: two rows of two, the height on its own, never folded.
+   A select's longest option must not set the column width. */
 .wall-levels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
+  min-width: 0;
+  width: 100%;
 }
 .wall-levels[hidden] { display: none !important; }
-.wall-levels > label { min-width: 0; }
-.wall-levels > label select { width: 100%; }
+.wall-levels > label { min-width: 0; max-width: 100%; }
+.wall-levels > label:has(#v2-ctx-wall-height) { grid-column: 1 / -1; }
+/* One box for a dropdown and a number. The unit sits inside the border,
+   so an offset is the same width and height as the level beside it. */
+.planner-fields .wall-levels > label select,
+.planner-fields .wall-levels .plan-context-field {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  font-size: 0.86rem;
+}
+.planner-fields .wall-levels > label select {
+  padding: 0 8px;
+  line-height: 26px;
+}
+.planner-fields .wall-levels > label select:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(1, 28, 64, 0.08);
+}
+.planner-fields .wall-levels .plan-context-field {
+  gap: 0;
+  padding-right: 8px;
+}
+.planner-fields .wall-levels .plan-context-field:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(1, 28, 64, 0.08);
+}
+.planner-fields .wall-levels .plan-context-field input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  line-height: 26px;
+  outline: none;
+}
+.planner-fields .wall-levels .plan-context-field span {
+  flex: 0 0 auto;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+}
 .wall-levels > .hint {
   grid-column: 1 / -1;
   margin: 0;
@@ -3931,6 +4112,7 @@ button.fin-kind {
 
 .level-widget.is-small { width: 84px; padding: 10px 6px; }
 .level-widget.is-small .panel-resize-levels { display: none; }
+.level-widget.is-small .level-slab-block { display: none; }
 
 /* One scale for the whole panel: 13px text, 28px controls, 6px corners.
    :where() keeps these at the element-level specificity, after the global button rule, so the class rules below can refine them. */
@@ -3947,6 +4129,7 @@ button.fin-kind {
   line-height: 1;
 }
 #v2-levels-full, #v2-levels-mini { font-size: 13px; line-height: 1.4; }
+#v2-levels-full { flex: 1; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 
 .levels-head {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -3959,19 +4142,77 @@ button.fin-kind {
   letter-spacing: 0.01em; color: #FFFFFF;
 }
 .levels-head .levels-size {
+  display: grid; place-items: center;
   width: var(--levels-h); min-height: var(--levels-h); padding: 0; line-height: 1;
   border-color: rgba(255, 255, 255, 0.3); background: transparent; color: #FFFFFF;
 }
+.levels-head .levels-size svg { display: block; width: 14px; height: 14px; }
 .levels-head .levels-size:hover { background: var(--chrome-raised); box-shadow: none; border-color: rgba(255, 255, 255, 0.55); }
-/* One tab bar: the Levels panel and the wall inspector share it. Counts are neutral badges. */
-.levels-tabs, .insp-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid var(--line); margin: 8px 0; }
+/* One tab bar: the Levels panel and the wall inspector share the look. Counts are neutral badges. */
+.levels-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid var(--line); margin: 8px 0; }
+.insp-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); margin: 8px 0; }
 .levels-tabs button, .insp-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink-soft); padding: 0 4px; min-height: 32px; cursor: pointer; }
 .levels-tabs button[aria-selected="true"], .insp-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--copper); font-weight: 600; }
 .levels-count, .insp-count { display: inline-block; min-width: 16px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--paper-2, #EEF0F4); color: var(--ink-soft); font-size: 11px; line-height: 1.5; font-weight: 500; }
 .insp-tabs { position: sticky; top: 0; z-index: 2; margin: 0; background: var(--paper, #fff); }
-.insp-tabs button { text-transform: none; letter-spacing: 0; font-size: 12px; }
-.levels-bar { margin: 0 0 8px; font-size: 12px; color: var(--ink-soft); }
+.insp-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 6px;
+  min-height: 36px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+/* A count sits up like a superscript, in a copper circle. Zero stays off the tab. */
+.insp-tabs .insp-count {
+  position: relative;
+  top: -0.55em;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  margin-left: -2px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--copper);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.insp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex: 0 0 auto;
+  display: inline-block;
+}
+.insp-dot.fnd { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-muted, #8c98a0); }
+.insp-dot.fnd.on { background: var(--ok); box-shadow: none; }
+.levels-bar { margin: 0; font-size: 12px; color: var(--ink-soft); }
 .levels-bar strong { color: var(--ink); }
+.levels-preview {
+  margin: 1px 0 8px;
+  min-height: 1.15em;
+  font-size: 12px;
+  line-height: 1.15em;
+  color: var(--copper);
+  font-variant-numeric: tabular-nums;
+  visibility: hidden;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.levels-preview.is-on { visibility: visible; }
 .levels-seg, .levels-mini-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
 .levels-seg button { border-radius: 0; padding: 0 6px; }
 .levels-seg button:first-child { border-radius: 6px 0 0 6px; }
@@ -3980,32 +4221,130 @@ button.fin-kind {
 .levels-mini-seg button { padding: 0; font-size: 12px; }
 .levels-seg button[aria-pressed="true"], .levels-mini-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .levels-eyebrow { display: flex; justify-content: space-between; margin: 10px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
-.levels-list, .levels-mini, .levels-sections, .levels-ceilings { list-style: none; margin: 0; padding: 0; }
-.levels-list > li { border-radius: 6px; }
-.levels-list > li.is-editing { background: #EEF0F4; }
-.levels-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 64px 22px; gap: 4px; align-items: center; min-height: var(--levels-h); padding: 0 4px 0 6px; cursor: pointer; }
+.levels-mini, .levels-sections, .levels-ceilings { list-style: none; margin: 0; padding: 0; }
 .levels-code, .levels-mm { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .levels-mm { text-align: right; }
 .levels-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.is-editing .levels-name { font-weight: 600; }
-.is-ref .levels-name { font-style: italic; color: var(--ink-soft); }
-.levels-row { user-select: none; }
 .levels-show { display: grid; place-items: center; }
+
+.levels-frame { position: relative; outline: none; }
+.levels-frame:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+.levels-stack { position: relative; }
+.levels-frame svg { display: block; }
+.levels-frame .hit { fill: transparent; pointer-events: auto; cursor: pointer; }
+.levels-frame .slab { fill: none; stroke: rgba(1, 28, 64, 0.82); stroke-width: 3.25; stroke-linecap: butt; }
+.levels-frame .slab.ground { stroke: #3A6F8F; }
+.levels-frame .slab.on { stroke: var(--copper); stroke-width: 3.5; }
+.levels-frame .ref { fill: none; stroke: var(--ink-soft); stroke-width: 1.05; stroke-dasharray: 2.2 2; }
+.levels-frame .head { fill: #fff; stroke: var(--ink-soft); stroke-width: 1.15; }
+.levels-frame .ref.ground,
+.levels-frame .head.ground { stroke: #3A6F8F; }
+.levels-frame .grade { stroke: var(--ink); stroke-width: 1.15; }
+.levels-frame .leader { fill: none; stroke: var(--ink-muted); stroke-width: 0.8; }
+.levels-frame .tick { stroke: var(--ink-soft); stroke-width: 1.15; }
+.levels-frame .tick.floor { stroke: var(--ink); stroke-width: 1.6; }
+.levels-frame .tick.ground { stroke: #3A6F8F; stroke-width: 2; }
+.levels-frame .tick.datum { stroke-dasharray: 1.5 1.8; }
+.levels-frame .tick.on,
+.levels-frame .ref.on,
+.levels-frame .head.on { stroke: var(--copper); }
+.levels-frame .head.on { fill: #fff; }
+.levels-frame .tick.on { stroke-width: 2; }
+.levels-frame .slab.hot,
+.levels-frame .tick.hot,
+.levels-frame .ref.hot,
+.levels-frame .head.hot { stroke: var(--copper); stroke-dasharray: 3 2; opacity: 0.55; }
+
+.levels-labels { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.levels-labels li {
+  position: absolute; left: 118px; right: 0; height: 22px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center;
+  pointer-events: none;
+}
+.levels-labels li > * { pointer-events: auto; }
+.levels-many { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px; height: 420px; }
+.levels-many > svg { width: 28px; height: 420px; }
+.levels-rows { position: relative; list-style: none; margin: 0; padding: 0; overflow: auto; height: 420px; }
+.levels-rows li { display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center; }
+.levels-frame .levels-pick {
+  width: 100%; min-height: 0; height: 22px;
+  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px; align-items: center;
+  border: 0; background: transparent; padding: 0 4px; text-align: left; border-radius: 3px;
+  cursor: pointer; user-select: none;
+}
+.levels-rows .levels-pick { height: 28px; }
+.levels-frame .levels-pick.hot { background: var(--bg-hover); }
+.levels-frame .levels-pick[aria-current="true"] {
+  background: var(--copper-tint-8);
+  box-shadow: inset 2px 0 0 var(--copper);
+  font-weight: 700;
+}
+.levels-frame .levels-pick[aria-current="true"] .levels-name,
+.levels-frame .levels-pick[aria-current="true"] .levels-mm,
+.levels-frame .levels-pick[aria-current="true"] .levels-code { color: var(--copper); }
+.levels-frame .levels-pick.is-datum .levels-name { color: var(--ink-soft); font-weight: 400; }
+.levels-frame .is-ref .levels-name { font-style: italic; color: var(--ink-soft); }
+.levels-frame .levels-pick:focus-visible { outline: 2px solid var(--copper); outline-offset: -1px; }
+.levels-add {
+  position: absolute; left: 4px; z-index: 2;
+  width: auto; height: 18px; min-height: 0; padding: 0 8px;
+  display: none; pointer-events: none;
+  font-size: 11px; font-weight: 600; color: var(--ink-soft);
+  background: #fff; border: 1px dashed var(--line); border-radius: 99px;
+}
+.levels-add.is-on { display: inline-flex; align-items: center; pointer-events: auto; }
+.levels-many .levels-add { left: 32px; }
+.levels-add:hover { color: var(--copper); border-color: var(--copper); }
+.levels-keys { margin: 6px 0 0; font-size: 12px; color: var(--ink-muted); }
+.levels-keys kbd { font-size: 11px; border: 1px solid var(--line); padding: 0 4px; background: #fff; border-radius: 3px; }
 
 /* The selected level's settings: a card under the list, so the rows never move. */
 .levels-details { display: grid; gap: 8px; margin-top: 10px; padding: 10px; background: #EEF0F4; border-radius: 6px; }
 .levels-details > .levels-eyebrow { margin: 0; }
 .levels-details > .levels-eyebrow.levels-sub { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
-.levels-field { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 6px; }
-.levels-field.levels-wide { grid-template-columns: minmax(0, 1fr) 168px; }
+.levels-field,
+.levels-field.levels-wide { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: center; gap: 6px; }
 .levels-unit { position: relative; }
 .levels-unit input, .levels-text { width: 100%; height: var(--levels-h); border: 1px solid var(--line); background: var(--paper); padding: 0 8px; }
 .levels-unit input { text-align: right; padding: 0 28px 0 6px; font-variant-numeric: tabular-nums; }
-.levels-unit input:disabled { background: transparent; color: var(--ink-soft); border-color: transparent; }
+.levels-unit input:disabled { background: var(--bg-tertiary, #f4f5f7); color: var(--ink-soft); }
 .levels-unit::after { content: "mm"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); color: var(--ink-soft); font-size: 12px; pointer-events: none; }
 .levels-check { display: flex; gap: 6px; align-items: center; }
 .levels-note { margin: 0; font-size: 12px; color: var(--ink-soft); }
 .levels-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+/* Add level is an anchored popover, not another level card. */
+#v2-level-insert-slot {
+  position: relative;
+  height: 0;
+  z-index: 7;
+}
+#v2-level-panel {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  margin-top: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 22px rgba(1, 28, 64, 0.18);
+  max-height: min(360px, calc(100vh - 220px));
+  overflow: auto;
+}
+#v2-level-panel[hidden] { display: none !important; }
+#v2-level-panel .levels-actions { margin-top: 0; }
+#v2-level-panel .levels-note.is-warn { color: var(--copper); }
+#v2-level-panel .levels-split { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+#v2-level-panel .levels-split select {
+  width: 100%;
+  height: var(--levels-h);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 0 8px;
+}
+#v2-level-panel .levels-check { align-items: flex-start; line-height: 1.35; }
+#v2-level-panel .levels-check input { margin-top: 2px; }
+#v2-level-panel .levels-check span { min-width: 0; }
 .levels-link { border: 0; background: transparent; color: var(--copper); text-decoration: underline; text-underline-offset: 2px; padding: 0 4px; }
 .levels-start { justify-self: start; }
 .levels-quiet { border-color: transparent; background: transparent; color: var(--ink-soft); }
@@ -4040,24 +4379,22 @@ button.fin-kind {
 .levels-callout-empty-title { font-weight: 600; color: var(--ink); }
 .levels-callout-empty .levels-note { margin-top: 2px; line-height: 1.4; }
 .levels-callout-empty + .levels-actions { margin-top: 10px; }
-.levels-overview summary { cursor: pointer; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); margin-top: 10px; }
-.levels-ov { width: 100%; height: 140px; display: block; margin-top: 6px; }
-.levels-ov-earth { fill: #E8EBEE; }
-.levels-ov-grade { stroke: #C5C8D0; stroke-width: 1; }
-.levels-ov-wall { stroke: var(--ink); stroke-width: 4; stroke-linecap: square; }
-.levels-ov-floor { stroke: var(--ink); stroke-width: 1.6; }
-.levels-ov-floor.is-found { stroke-dasharray: 4 2; }
-.levels-ov-floor.is-on { stroke-width: 2.6; }
-.levels-ov-ceil { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 2; }
-.levels-ov-leader { fill: none; stroke: var(--line); stroke-width: 1; }
-.levels-ov-text { fill: var(--ink-soft); font-size: 11px; font-family: inherit; dominant-baseline: central; }
-.levels-ov-text.is-on { fill: var(--ink); font-weight: 600; }
 .levels-mini li button { width: 100%; display: grid; border: 0; background: transparent; padding: 3px 0; text-align: center; min-height: 0; }
 .levels-mini li button.is-editing { background: #EEF0F4; font-weight: 600; border-radius: 6px; }
 .levels-mini .mini-mm { font-size: 10px; color: var(--ink-soft); }
-.levels-mini-views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+#v2-levels-mini { min-width: 0; overflow: hidden; }
+.levels-mini-views { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 8px; }
 .levels-mini-sec { margin-top: 8px; font-size: 12px; line-height: 1.2; padding: 6px 2px; }
-.levels-mini-views .levels-mini-sec { margin-top: 0; }
+.levels-mini-views .levels-mini-sec {
+  width: 100%;
+  min-width: 0;
+  margin-top: 0;
+  padding: 4px 2px;
+  font-size: 11px;
+  line-height: 1.15;
+  overflow: hidden;
+}
+.levels-mini-views .levels-count { margin-left: 0; }
 .callout-view-bar {
   position: absolute;
   top: 46px;
@@ -4111,6 +4448,11 @@ button.fin-kind {
   text-transform: uppercase;
   color: var(--ink-soft);
   font-weight: 600;
+}
+/* The bar is navy. The shared heading colour above is a grey-blue, so this
+   title has to say white again or it reads off-white next to Inspector. */
+.level-widget .levels-head h2 {
+  color: #FFFFFF;
 }
 
 .level-cut-name {
@@ -10148,7 +10490,45 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 /* The ground-floor slab and foundation settings sit inside the level card, on the same scale. */
 .levels-details .level-slab-block { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
 .levels-details .level-build-up { font-size: 13px; }
-.levels-details .level-build-up .plan-context-field input { width: 96px; height: var(--levels-h); font-size: 13px; }
+.levels-details .level-build-up .plan-context-field {
+  box-sizing: border-box;
+  width: 168px;
+  height: var(--levels-h);
+  gap: 0;
+  padding-right: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.levels-details .level-build-up .plan-context-field:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(1, 28, 64, 0.08);
+}
+.levels-details .level-build-up .plan-context-field:has(input[aria-invalid="true"]) {
+  border-color: var(--copper);
+  background: rgba(148, 21, 25, 0.08);
+}
+.levels-details .level-build-up .plan-context-field input {
+  width: 0;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.levels-details .level-build-up .plan-context-field span {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
 .levels-details .level-build-up-note { margin: 0; font-size: 12px; }
 .levels-details .level-isolate { margin: 0; font-size: 13px; }
 .levels-details .level-isolate small { font-size: 12px; }
@@ -10156,8 +10536,8 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 .levels-details .level-foundation-type select { max-width: none; width: 168px; height: var(--levels-h); font-size: 13px; }
 
 /* ===== Wall inspector (closed wall, window or door in it) =====
-   One pinned block that never re-flows (type, status, levels, whole-face
-   picture), then Openings | Finishes | Foundation as accordions. ===== */
+   One pinned block that never re-flows (type, status, whole-face picture),
+   then Levels | Openings | Finishes | Foundation. ===== */
 .wall-pinned { display: contents; }
 .dock-context.is-wall-insp .ctx-body { overflow: hidden; }
 .dock-context.is-wall-insp #v2-inspect-fields {
@@ -10173,18 +10553,29 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
   flex-direction: column;
   gap: 8px;
   flex: 0 0 auto;
-  max-height: 58%;
-  overflow: auto;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
+  overflow-x: hidden;
 }
+.dock-context.is-wall-insp .wall-pinned > * { min-width: 0; max-width: 100%; }
 .dock-context.is-wall-insp #v2-ctx-finish {
   flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   margin: 0;
   gap: 0;
   padding: 0 12px 16px;
+}
+.dock-context.is-wall-insp .elev-preview svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 130px;
 }
 /* The fields the rows adopt are hidden where they were left, not in the rows. */
 .dock-context.is-wall-insp #v2-inspect-fields > #v2-ctx-footing-wrap,
@@ -10195,7 +10586,9 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 .dock-context.is-wall-insp #v2-inspect-fields > .insp-metrics,
 .dock-context.is-wall-insp #v2-inspect-fields > #v2-ctx-otype-head,
 .dock-context.is-wall-insp #v2-inspect-fields > #v2-ctx-wall-more { display: none !important; }
-.dock-context.is-wall-insp .wall-pinned #v2-ctx-wall-levels { padding: 0; }
+/* Parked on another tab: the Levels fields are not part of the pinned block. */
+.dock-context.is-wall-insp .wall-pinned > #v2-ctx-wall-levels,
+.dock-context.is-wall-insp .wall-pinned > #v2-ctx-attach-wrap { display: none !important; }
 
 .wall-type-slot:empty { display: none; }
 .wall-type-slot .ctx-type-picker { padding: 0; border-bottom: 0; }
@@ -10233,28 +10626,6 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 /* The whole-face picture. Clicking an item only gives it a bolder outline. */
 .dock-context.is-wall-insp .elev-preview-wrap { flex-shrink: 0; }
 .elev-preview .elev-band.is-selected { stroke: var(--copper); stroke-width: 2; fill-opacity: 0.6 !important; }
-.elev-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px;
-  font-size: 11px;
-  color: var(--ink-soft);
-  border-top: 1px solid var(--line);
-}
-.elev-card-foot .link {
-  min-height: 0 !important;
-  padding: 0 !important;
-  border: 0;
-  background: transparent;
-  color: var(--copper-dark, #6F1013);
-  font-weight: 600;
-  font-size: 11px !important;
-  cursor: pointer;
-  align-self: auto !important;
-  white-space: nowrap;
-}
 .face-tabs { display: inline-flex; gap: 2px; flex: 0 0 auto; }
 .face-tabs button, .planner-fields .face-tabs button {
   min-height: 22px;

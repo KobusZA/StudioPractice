@@ -35,7 +35,10 @@ import {
   stationDisplay,
   sectionMm,
   railLabelYs,
-  overviewStack,
+  slabRuns,
+  levelsStack,
+  levelsStackSvg,
+  LEVELS_LIST_FROM,
   sectionPartShown,
   planShowableLevels,
   fadedPlanLevels,
@@ -148,7 +151,7 @@ test("a roof plan keeps only the roof", () => {
   }
 });
 
-test("this level only is the Active cut checkbox, not a ribbon button", () => {
+test("this level only is the Levels panel tick, not a ribbon button", () => {
   assert.equal(ribbonItems().has("level-isolate"), false);
 });
 
@@ -431,7 +434,7 @@ test("the inspector stays on the active cut when that cut belongs to the object'
   assert.equal(selectedInspectorStationId(stations, "00 FOUNDATION", "01 GFL::floor"), "00 FOUNDATION::floor");
 });
 
-test("the Active cut panel spells out level names and keeps the number as a code", () => {
+test("the Levels panel spells out level names and keeps the number as a code", () => {
   assert.deepEqual(levelDisplayName(namedLevels[0]), { code: "00", name: "Foundation" });
   assert.deepEqual(levelDisplayName(namedLevels[1]), { code: "01", name: "Ground floor" });
   assert.deepEqual(levelDisplayName(namedLevels[2]), { code: "02", name: "First floor" });
@@ -453,34 +456,99 @@ test("section heights use a true minus, a thin-space separator and an optional p
   assert.equal(sectionMm(NaN), "—");
 });
 
-test("a short building fills the overview instead of collapsing into the ground", () => {
-  assert.equal(overviewStack([]), null);
-  const stack = overviewStack([
-    { id: "f", elevation: -0.6 },
-    { id: "gf", elevation: 0, floorToCeiling: 2.902 },
-  ], "gf");
-  const [fdn, gf] = stack.floors;
-  assert.equal(gf.active, true);
-  assert.equal(fdn.active, false);
-  assert.ok(fdn.y > stack.earthY);
-  assert.ok(Math.abs(gf.y - stack.earthY) < 0.5);
-  assert.ok(Math.abs(fdn.labelY - gf.labelY) >= 14);
-  assert.ok(stack.ceilingY < gf.y);
-  assert.ok(gf.y - stack.ceilingY > stack.height * 0.4);
+test("fewer than ten levels are drawn to scale, and the ground line is the datum", () => {
+  assert.equal(levelsStack([]), null);
+  assert.equal(LEVELS_LIST_FROM, 10);
+  const stack = levelsStack([
+    { id: "f", elevation: -0.6, floor: false, run: 0 },
+    { id: "gf", elevation: 0, floor: true, run: 0 },
+    { id: "l1", elevation: 3, floor: true, run: 1 },
+  ], { selectedId: "gf" });
+  assert.equal(stack.mode, "draw");
+  const [fdn, gf, l1] = stack.items;
+  assert.equal(gf.selected, true);
+  assert.equal(gf.ground, true);
+  assert.equal(fdn.floor, false);
+  assert.equal(l1.floor, true);
+  assert.ok(fdn.y > gf.y && gf.y > l1.y);
+  assert.ok(Math.abs(gf.y - stack.gradeY) < 0.5);
+  assert.ok(l1.x > gf.x, "a higher run shifts the floor to the right");
+  const labels = stack.items.map((item) => item.labelY).sort((a, b) => a - b);
+  for (let i = 1; i < labels.length; i++) assert.ok(labels[i] - labels[i - 1] >= 22 - 0.01);
+  const svg = levelsStackSvg(stack);
+  const rects = svg.match(/<rect\b[^>]*>/g) || [];
+  assert.ok(rects.length > 0);
+  assert.ok(rects.every((rect) => rect.includes('fill="transparent"')));
+  assert.equal(svg.includes("levels-ov-earth"), false);
+  assert.equal(svg.includes("levels-ov-wall"), false);
+  assert.match(svg, /class="slab ground on"/);
+  assert.match(svg, /class="ref"/);
 });
 
-test("overview keeps a tall house in proportion and its labels readable", () => {
-  const stack = overviewStack([
-    { id: "f", elevation: -0.6 },
-    { id: "gf", elevation: 0 },
-    { id: "l1", elevation: 3 },
-    { id: "l2", elevation: 6, floorToCeiling: 2.9 },
-  ], "gf");
-  const ticks = stack.floors.map((f) => f.y);
-  assert.ok(ticks[0] > ticks[1] && ticks[1] > ticks[2] && ticks[2] > ticks[3]);
-  assert.ok(ticks[1] - ticks[2] > (ticks[0] - ticks[1]) * 3);
-  const labels = stack.floors.map((f) => f.labelY).sort((a, b) => a - b);
-  for (let i = 1; i < labels.length; i++) assert.ok(labels[i] - labels[i - 1] >= 14);
+test("a gap offers the halfway height, and 3 m above the top level", () => {
+  const stack = levelsStack([
+    { id: "a", elevation: 0, floor: true, run: 0 },
+    { id: "b", elevation: 3, floor: true, run: 0 },
+  ], { selectedId: "a" });
+  const heights = stack.gaps.map((gap) => gap.z).sort((a, b) => a - b);
+  assert.ok(heights.some((z) => Math.abs(z - 1.5) < 1e-6));
+  assert.ok(heights.some((z) => Math.abs(z - 6) < 1e-6));
+});
+
+test("ten levels and over are a list, with the ground tick still marked", () => {
+  const nine = Array.from({ length: 9 }, (_, i) => ({ id: `n${i}`, elevation: i * 3, floor: true, run: 0 }));
+  assert.equal(levelsStack(nine, { selectedId: "n0" }).mode, "draw");
+  const levels = Array.from({ length: 10 }, (_, i) => ({ id: `l${i}`, elevation: (i - 1) * 3, floor: i !== 9, run: 0 }));
+  const stack = levelsStack(levels, { selectedId: "l1" });
+  assert.equal(stack.mode, "list");
+  const ground = stack.ticks.find((tick) => Math.abs(tick.elevation) < 0.001);
+  assert.equal(ground.ground, true);
+  assert.equal(ground.id, "l1");
+  assert.equal(ground.selected, true);
+  assert.ok(stack.ticks[0].y > stack.ticks.at(-1).y);
+  const above = stack.gaps.find((gap) => gap.z > levels.at(-1).elevation);
+  assert.ok(above);
+  assert.ok(Math.abs(above.z - (levels.at(-1).elevation + 3)) < 1e-6);
+  const svg = levelsStackSvg(stack);
+  const rects = svg.match(/<rect\b[^>]*>/g) || [];
+  assert.ok(rects.every((rect) => rect.includes('fill="transparent"')));
+  assert.match(svg, /class="tick ground on floor"/);
+});
+
+test("a level with no slab stacks on the one below, and uphill shifts right", () => {
+  const up = slabRuns(
+    [
+      { id: "low", elevation: 0 },
+      { id: "mid", elevation: 1.5 },
+      { id: "high", elevation: 3 },
+      { id: "plate", elevation: 6 },
+    ],
+    [
+      { levelId: "low", points: [[0, 0], [8, 0], [8, 4], [0, 4]] },
+      { levelId: "high", points: [[12, 0], [20, 0], [20, 4], [12, 4]] },
+    ],
+  );
+  const byId = Object.fromEntries(up.map((row) => [row.id, row]));
+  assert.equal(byId.low.floor, true);
+  assert.equal(byId.mid.floor, false);
+  assert.equal(byId.high.floor, true);
+  assert.equal(byId.plate.floor, false);
+  assert.ok(byId.high.run > byId.low.run);
+  assert.ok(Math.abs(byId.mid.run - byId.low.run) < 1e-9);
+  assert.ok(Math.abs(byId.plate.run - byId.high.run) < 1e-9);
+
+  const down = slabRuns(
+    [
+      { id: "low", elevation: 0 },
+      { id: "high", elevation: 3 },
+    ],
+    [
+      { levelId: "low", points: [[12, 0], [20, 0], [20, 4], [12, 4]] },
+      { levelId: "high", points: [[0, 0], [8, 0], [8, 4], [0, 4]] },
+    ],
+  );
+  const flipped = Object.fromEntries(down.map((row) => [row.id, row]));
+  assert.ok(flipped.high.run > flipped.low.run);
 });
 
 test("rail labels spread apart when ticks are close and stay level when they are not", () => {
