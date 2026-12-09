@@ -66,11 +66,11 @@ test("lines and existing/new restyle a wall without touching a scale figure", ()
   const wall = { kind: "wall", status: "existing", pts: [[0, 0, 0], [1, 0, 0], [1, 0, 1]] };
   const lines = viewFaceStyle(wall, "lines");
   assert.equal(lines.flat, true);
-  assert.equal(lines.fill, "rgb(252, 249, 244)");
+  assert.equal(lines.fill, "rgb(255, 255, 255)");
   const phased = viewFaceStyle({ ...wall, status: "planned" }, "status");
-  assert.match(phased.fill, /196,\s*112,\s*58/);
+  assert.match(phased.fill, /148,\s*21,\s*25/);
   const kept = viewFaceStyle({ ...wall, status: "existing" }, "status");
-  assert.match(kept.fill, /138,\s*132,\s*124/);
+  assert.match(kept.fill, /140,\s*152,\s*160/);
   const figure = viewFaceStyle({ kind: "figure", fill: "rgba(90,84,76,0.1)", stroke: "#4a453f" }, "status");
   assert.equal(figure.flat, true);
   assert.equal(figure.fill, "rgba(90,84,76,0.1)");

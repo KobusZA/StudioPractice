@@ -27,6 +27,14 @@
   --copper-tint-16: rgba(148, 21, 25, 0.16);
   --ok: #2f6b4f;
   --ok-tint: rgba(47, 107, 79, 0.12);
+  /* Contextual ribbon. Same pine as --ok, held as its own names so a
+     Modify tab can be sage when it is only available and solid when it
+     is the current tab, without borrowing the "saved / ok" tint. */
+  --pine: #2F6B4F;
+  --pine-ink: #1B4734;
+  --pine-sage: #DCEAE3;
+  --pine-sage-hover: #D0E3D8;
+  --pine-wash: #F1F6F3;
   --warn: #9a6b1f;
   --warn-tint: rgba(154, 107, 31, 0.14);
   --navy: #011C40;

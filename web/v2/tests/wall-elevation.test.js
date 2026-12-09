@@ -9,7 +9,7 @@ import { normalizePackUnits } from "../schema.js";
 import { deriveWalls } from "../walls.js";
 import { createFinishRun } from "../finish-model.js";
 import { addFoundationUnderWall, addFoundationsUnderWalls, alignOutlineShift, applyOpeningEdit, applyTypedGap, applyWallTopEdit, axisAlignedOutline, dropGuideZ, elevationModel, faceRefForSelection, foundationTypes, includeDropGuide, maxTypedGap, openingSnapEdges, resizeOpeningCorner, snapElevation, translateOutlineEdge, wallFoundationState } from "../wall-elevation.js";
-import { centerVerticalFrame, elevationSvg, faceScreenCenter, planFaceFrame } from "../wall-elevation-render.js";
+import { centerVerticalFrame, elevationSvg, faceScreenCenter, linkedElevationBodyPx, planFaceFrame } from "../wall-elevation-render.js";
 
 test("flipping the face reads the opposite edge from the other end", async () => {
   const { viewedFaceCorners } = await import("../wall-elevation.js");
@@ -1341,6 +1341,38 @@ test("fit whole wall keeps one scale and stays inside the strip", async () => {
   const tallBottom = tallTop + Number(tallWall[4]);
   assert.ok(tallTop >= 13 && tallBottom <= 147, "a tall wall fits the short strip");
   assert.ok(Math.abs(Math.abs(tallDrawn.scaleX) - tallDrawn.scaleY) < 1e-9);
+});
+
+test("a plan-linked elevation is only as tall as the wall, its levels and its footing", () => {
+  const model = {
+    length: 5.2,
+    height: 2.1,
+    top: 2.1,
+    base: 0,
+    levels: [
+      { id: "L0", name: "L0", kind: "floor", elevation: 0 },
+      { id: "L1", name: "L1", kind: "floor", elevation: 2.1 },
+    ],
+    openings: [],
+    finishBands: [],
+    foundations: [{ id: "f", name: "Footing", from: 0, to: 5.2, base: -0.6, top: 0, depth: 0.6 }],
+    faceFrom: 0,
+    faceTo: 5.2,
+  };
+  const scale = 40;
+  const body = linkedElevationBodyPx(model, scale);
+  assert.ok(body > 0 && body < 220, "the drawing is a short strip, not half a column");
+  const frame = { scale, originX: 40, dir: 1 };
+  const drawn = elevationSvg(model, { width: 640, height: body, interactive: true, frame });
+  const wall = drawn.svg.match(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" class="elev-wall/);
+  assert.ok(wall, "wall rect");
+  const top = Number(wall[2]);
+  const bottom = top + Number(wall[4]);
+  assert.ok(top < body * 0.35, "the wall reaches the top of the strip");
+  assert.ok(bottom > body * 0.55, "the floor sits on the bottom of the strip");
+  const tall = elevationSvg(model, { width: 640, height: 480, interactive: true, frame });
+  const tallWall = tall.svg.match(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" class="elev-wall/);
+  assert.ok(Number(tallWall[2]) > top, "a half-height strip leaves empty space above the same wall");
 });
 
 test("lining the elevation up with the plan does not move the plan", () => {

@@ -64,6 +64,7 @@ import {
   slabRuns,
   levelsStack,
   levelsStackSvg,
+  LEVELS_LIST_FROM,
   sectionPartShown,
   planShowableLevels,
   levelAllowsCeiling,
@@ -72,7 +73,7 @@ import {
   parseLevelMm,
   lookDownLevelId,
   wallTopLevel,
-} from "./level-view.js?v=20261208-levels-stack";
+} from "./level-view.js?v=20261208-levels-tight";
 import {
   VARIES,
   applyBaseTop,
@@ -179,9 +180,9 @@ import {
   setLineworkListener,
   snapUnderlayWorld,
   snapReferencePixel,
-} from "./underlay.js?v=20261111-notes";
-import { alignablePages, applyCeilingHeights, setCeilingHeight, isPlanPage, mirrorLegacySource, pagesOfSource, sameSheetGeometry, setPageShown, shownPagesBeside } from "./sheet-set.js";
-import { createSheetUi } from "./sheet-ui.js?v=20261207-bos";
+} from "./underlay.js?v=20261208-regions";
+import { alignablePages, applyCeilingHeights, setCeilingHeight, isPlanPage, mirrorLegacySource, pagesOfSource, sameSheetGeometry, setPageShown, shareRegionLook, shownPagesBeside } from "./sheet-set.js";
+import { createSheetUi } from "./sheet-ui.js?v=20261208-sheet-pick";
 import { SATELLITE_ATTRIBUTION, locateSuggestion, suggestAddresses } from "./satellite.js?v=20261015-geocode";
 import { pickedDimension, planDimensionLines } from "./dimensions.js?v=20260917-measure";
 import {
@@ -256,7 +257,7 @@ import {
   WALL_EXISTING_EDGE,
 } from "./drawing-defaults.js?v=20261201-wall-top";
 import { area as polyArea, bbox, centroid, clampDeltaInside, clampToPoly, clipPolygon, clipSegToRect, distToSeg, fitPolygonToHost, formatLengthMm, headingDeg, parseLengthMm, pointInPoly, roundGrid, translatePolyEdge } from "./geom.js?v=20261108-ridge";
-import { SNAP_PIXEL_TOL, GAP_MAX_M, ALIGN_ORIGIN_MAX_M, CHAIN_GUIDE_DEG, NICE_MIN_STEP_M, PROBE_VECTORS, applyNicePoint, bestLinearMoveSnap, chainAngleTarget, collectSnapEdges, collectSnapTargets, isExactPointSnap, nearestAlignments, resolveProbes, snapEdgeToLine, snapLengthFrom, snapLinearEnd, snapNiceDelta, snapPoint, snapToFace } from "./snap.js?v=20261110-angle-snap";
+import { SNAP_PIXEL_TOL, GAP_MAX_M, ALIGN_ORIGIN_MAX_M, CHAIN_GUIDE_DEG, NICE_MIN_STEP_M, PROBE_VECTORS, applyNicePoint, bestLinearMoveSnap, chainAngleTarget, collectSnapEdges, collectSnapTargets, isExactPointSnap, nearestAlignments, resolveProbes, snapDraggedOutlineCorner, snapEdgeToLine, snapLengthFrom, snapLinearEnd, snapNiceDelta, snapOutlineCorner, snapPoint, snapToFace } from "./snap.js?v=20261208-outline-snap";
 import { DEFAULT_ROOF_OVERHANG_MM, DEFAULT_ROOF_PITCH, ROOF_CUT_MIN_AREA, applyRoofOverhang, commitRoofAnchors, gableProfile, normalizeRoofCutKind, roofEdgeFromBase, roofGuideLines, roofHasBase, floorOffsetMm, roofOffsetMm, roofOverhangMm, roofEaveDropM, roofPitch2Deg, roofPlanAreas, roofRidgeAlongX, roofRidgeOffsetMm } from "./roof.js?v=20261109-floor-offsets";
 import {
   ATTACHABLE_KINDS,
@@ -293,7 +294,7 @@ import { FACE_CORNER_ALONG, FACE_CORNER_TRAVEL, FACE_CUE_INTRO_MS, FACE_CUE_PULS
 import { createFinishRegion, createFinishRun, dependentsOfWalls, faceArcScale, faceSideLabel, finishBillNote, finishEditRing, finishProductById, floorCoverage, libraryLine, materializeFinishRing, planWallFinishMarks, presetFromRoom, rulesFromPreset, savePreset } from "./finish-model.js?v=20261208-face-side";
 import { FINISH_CATEGORIES, finishId, finishSwatch, normalizeFinishProducts, normalizeFinishSettings } from "./finish-data.js";
 import { HEIGHT_PRESETS, bandFaceLine, compareBands, draftBandPreviewHtml, faceFinishHtml, finishCalloutHtml, floorOpenHtml, formatFloorArea, openingCalloutHtml, floorProductSuggestions, parseTarget, roomFinishHtml, slabFinishHtml, targetOptions } from "./finish-panel.js?v=20261208-wall-levels";
-import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261116-align-dots";
+import { alignCameraShift, centerVerticalFrame, clampElevationView, edgeResizeCursor, elevationFitFrame, elevationGuideLayout, elevationSvg, faceScreenCenter, finishLocate, linkedElevationBodyPx, nudgeIntoView, planFaceFrame, zoomElevationView } from "./wall-elevation-render.js?v=20261209-polish";
 import { FLOOR_TYPE_GROUPS, alignFloorPoint, faceToPlan, floorBox, floorFaceOf, floorFrameFromHold, floorHoldCentered, floorPictureSvg, planToFace, resolveFloorFinishOpen, trackFloorHold } from "./floor-picture.js?v=20261108-floor-scale";
 import { CORNER_JOIN_TOL, clearFoundationSkus, defaultSegmentTop, deriveWalls, drawnSegmentFromWall, drawnWallThickness, foundationChecks, foundationChoiceEligible, foundationEdgeFlag, foundationOffsetFor, foundationSkuFor, foundationWallSkuId, foundationWallTypes, foundationWallsOn, gapMoveDelta, setWallFoundationOffset, setWallFoundationSku, tidyFoundationOffsets, tidyFoundationSkus, isDerivedFoundationId, isStripFooting, selectionAngleJoint, selectionSideGaps, setWallFoundation, skuDrawnHeight, statusVisible, wallFaceLengths, wallThicknessLabel } from "./walls.js?v=20261203-foundation-overlay";
 import { ceilingElevation, floorBuildUpStated, groundStorey, isCeilingSlab, isFloorSlab, onGroundStorey, spotLevelLabel, storeyOf } from "./floor-levels.js?v=20261201-slab-datum";
@@ -309,6 +310,7 @@ import {
   openingOnWall,
   openingSideGaps,
   openingSize,
+  openingVoidArea,
   placeOpeningOnHost,
   openingSymbolSegments,
   slideOpening,
@@ -438,7 +440,7 @@ import { CloudError, createCloud, importLocalDocument } from "./cloud.js";
 import {
   DEFAULT_FAVOURITES, MAX_FAVOURITES, readLocalFavourites, renderFavouriteButtons,
   renderFavouritePicker, sanitizeFavourites, writeLocalFavourites,
-} from "./favourites.js?v=20261205-rail-favourites";
+} from "./favourites.js?v=20261208-rail-labels";
 import {
   NavigationBlocked, createJob, duplicateJob, flushForNavigation, jobRowFields, openJob, renameJob, splitLibrary,
 } from "./library.js";
@@ -608,6 +610,7 @@ const el = {
   foundationReport: document.getElementById("v2-foundation-report"),
   foundationCount: document.getElementById("v2-foundation-count"),
   ribbonTabs: document.getElementById("v2-ribbon-tabs"),
+  ribbonCollapse: document.getElementById("v2-ribbon-collapse"),
   ribbonFunctions: document.getElementById("v2-ribbon-functions"),
   ribbonSettingsPark: document.getElementById("v2-ribbon-settings-park"),
   textBar: document.getElementById("v2-text-bar"),
@@ -694,6 +697,8 @@ const el = {
   ctxTextNote: document.getElementById("v2-ctx-text-note"),
   floorEdgeMode: document.getElementById("v2-floor-edge-mode"),
   inspectKicker: document.getElementById("v2-inspect-kicker"),
+  inspectEyebrow: document.getElementById("v2-inspect-eyebrow"),
+  dockCollapse: document.getElementById("v2-dock-collapse"),
   inspectEmpty: document.getElementById("v2-inspect-empty"),
   inspectFields: document.getElementById("v2-inspect-fields"),
   serviceFields: document.getElementById("v2-service-fields"),
@@ -801,6 +806,12 @@ const el = {
   ctxTopOff: document.getElementById("v2-ctx-top-off"),
   ctxTopOffWrap: document.getElementById("v2-ctx-top-off-wrap"),
   ctxWallHeight: document.getElementById("v2-ctx-wall-height"),
+  ctxHeightLink: document.getElementById("v2-ctx-height-link"),
+  ctxWallStats: document.getElementById("v2-ctx-wall-stats"),
+  ctxStatLength: document.getElementById("v2-ctx-stat-length"),
+  ctxStatArea: document.getElementById("v2-ctx-stat-area"),
+  ctxStatWidth: document.getElementById("v2-ctx-stat-width"),
+  ctxStatFoundation: document.getElementById("v2-ctx-stat-foundation"),
   ctxWallLevelsMsg: document.getElementById("v2-ctx-wall-levels-msg"),
   ctxWallLevelsCount: document.getElementById("v2-ctx-wall-levels-count"),
   ctxTop: document.getElementById("v2-ctx-top"),
@@ -3000,6 +3011,53 @@ function snapFrom() {
   return null;
 }
 
+/** Corners of the floor, room, or roof sketch being drawn, or null. */
+function outlineSketchPoints() {
+  if (tool === "room" && roomDraft?.length) return roomDraft;
+  if ((tool === "slab" || (tool === "roof" && roofPlaceMode !== "walls")) && boundaryDraft?.length && !boundaryDraft.closed) {
+    return boundaryDraft;
+  }
+  return null;
+}
+
+/**
+ * The two neighbours of a corner being dragged, and the other corners.
+ * `prev` on a neighbour is the edge beyond it, so this edge can square to that.
+ */
+function draggedOutlineFrame(origin, index) {
+  const n = origin.length;
+  const at = (k) => origin[((k % n) + n) % n];
+  const prevPt = at(index - 1);
+  const nextPt = at(index + 1);
+  const before = at(index - 2);
+  const after = at(index + 2);
+  return {
+    neighbors: [
+      { x: prevPt[0], y: prevPt[1], prev: { x: prevPt[0] - before[0], y: prevPt[1] - before[1] } },
+      { x: nextPt[0], y: nextPt[1], prev: { x: nextPt[0] - after[0], y: nextPt[1] - after[1] } },
+    ],
+    corners: origin.filter((_, k) => k !== index).map(([x, y]) => ({ x, y })),
+  };
+}
+
+/** A fresh edge forgets the jump that belonged to the edge before it. */
+function outlineDrawSnap(points) {
+  if (points._latchN !== points.length) {
+    points._latchN = points.length;
+    points.angleLatch = null;
+    points.cornerLatch = null;
+  }
+  const from = points[points.length - 1];
+  const earlier = points[points.length - 2];
+  return {
+    from,
+    prev: earlier ? { x: from.x - earlier.x, y: from.y - earlier.y } : null,
+    corners: points.slice(0, -1).map((p) => ({ x: p.x, y: p.y })),
+    latch: points.angleLatch || null,
+    cornerLatch: points.cornerLatch || null,
+  };
+}
+
 /** The start of a two-point line being drawn, whose length label sits on the run. */
 function drawingLineFrom() {
   if (wallDraft) return { x: wallDraft.x1, y: wallDraft.y1 };
@@ -3107,6 +3165,15 @@ function applySnap(wx, wy, exclude) {
   if (tool === "region" && regionDraft?.length) {
     for (const placed of regionDraft) targets.push({ x: placed.x, y: placed.y, kind: "corner" });
   }
+  // The same for a floor, room, or roof sketch: the third corner has to be
+  // able to line up with the first. The corner just placed is the run's start,
+  // not a second target.
+  const sketchPts = outlineSketchPoints();
+  if (sketchPts && sketchPts.length > 1) {
+    for (let i = 0; i < sketchPts.length - 1; i += 1) {
+      targets.push({ x: sketchPts[i].x, y: sketchPts[i].y, kind: "corner" });
+    }
+  }
   // A face-drawn wall starting on another wall's centreline end would sit half
   // a thickness across that wall; its face corners are the points that line up.
   if (tool === "wall" && isFaceLocation(wallLocation)) targets = targets.filter((p) => p.kind !== "endpoint");
@@ -3155,19 +3222,53 @@ function applySnap(wx, wy, exclude) {
     tolWorld: tol,
     minStep: NICE_MIN_STEP_M,
   };
-  // A wall end keeps the line it was aimed along. Other tools still round
-  // each free axis, which is what a rectangle corner wants.
+  // A wall end keeps the line it was aimed along. A floor, room, or roof
+  // sketch does the same, so a near-straight side lands square. A rectangle
+  // corner still rounds each free axis. Dragging a corner of a placed outline
+  // squares it against both neighbours.
   const movingWallEnd = Boolean(wallEdit?.mode === "snap" && wallEdit.end && from);
   const chaining = Boolean(wallDraft?.prev && from);
-  let point = (wallDraft && from) || movingWallEnd
-    ? snapLinearEnd(wx, wy, {
+  const draggingOutline = drag?.kind === "shape-vertex" && drag.origin?.length >= 3;
+  const drawingOutline = !draggingOutline && !wallDraft && outlineSketchPoints();
+  let point;
+  if (draggingOutline) {
+    const frame = draggedOutlineFrame(drag.origin, drag.index);
+    frame.neighbors.forEach((neighbor, i) => { neighbor.latch = drag.outlineLatches?.[i] || null; });
+    point = snapDraggedOutlineCorner(wx, wy, {
+      ...snapOptsPoint,
+      lines: edges,
+      neighbors: frame.neighbors,
+      corners: frame.corners,
+      cornerLatch: drag.cornerLatch || null,
+      ortho: orthoHeld,
+    });
+    drag.outlineLatches = point.latches;
+    drag.cornerLatch = point.cornerLatch;
+  } else if (drawingOutline) {
+    const draw = outlineDrawSnap(drawingOutline);
+    point = snapOutlineCorner(wx, wy, {
+      ...snapOptsPoint,
+      from: draw.from,
+      prev: draw.prev,
+      corners: draw.corners,
+      lines: edges,
+      latch: draw.latch,
+      cornerLatch: draw.cornerLatch,
+      ortho: orthoHeld,
+    });
+    drawingOutline.angleLatch = point.latch || null;
+    drawingOutline.cornerLatch = point.cornerLatch || null;
+  } else if ((wallDraft && from) || movingWallEnd) {
+    point = snapLinearEnd(wx, wy, {
       ...snapOptsPoint,
       lines: edges,
       prev: chaining ? wallDraft.prev : null,
       latch: chaining ? wallDraft.angleLatch : null,
       ortho: Boolean(wallDraft) && orthoHeld,
-    })
-    : applyNicePoint(wx, wy, snapOptsPoint);
+    });
+  } else {
+    point = applyNicePoint(wx, wy, snapOptsPoint);
+  }
   if (wallDraft) {
     wallDraft.angleLatch = point.latch || null;
     wallDraft.angleSnap = point.angle ?? null;
@@ -4170,8 +4271,10 @@ function renderLevelsPanel() {
   levelsGap = null;
   const station = houseStations[activeStationIndex()];
   const level = widgetLevels.find((l) => l.id === activeLevel);
+  const cutName = document.getElementById("v2-levels-cut-name");
   const bar = document.getElementById("v2-levels-bar");
-  if (bar && level) bar.innerHTML = levelsBarHtml(level, station);
+  if (cutName) cutName.innerHTML = level ? levelsCutNameHtml(level) : "";
+  if (bar) bar.innerHTML = level ? levelsBarHtml(level, station) : "";
   paintLevelsPreview();
   if (levelsSmall) {
     renderLevelsMini(mini);
@@ -4210,14 +4313,21 @@ function renderLevelRows(pane) {
   const onCeiling = houseStations[activeStationIndex()]?.kind === "ceiling";
   const foundation = level && levelIsFoundation(level);
   const others = panelLevelRows().some((l) => !isReferenceLevel(l) && l.id !== activeLevel && faded.has(l.id));
+  const count = panelLevelRows().length;
+  const modeNote = count >= LEVELS_LIST_FROM
+    ? `${count} levels, listed. The strip is the whole building to scale.`
+    : `${count} levels, drawn to scale. Hover a level to preview it. Hover a gap to add one.`;
   pane.innerHTML = `
     <div class="levels-seg" role="group" aria-label="Plan type">
       <button type="button" data-plan="floor" aria-pressed="${!onCeiling}">Floor plan</button>
       <button type="button" data-plan="ceiling" aria-pressed="${onCeiling}" ${allows && hasStation ? "" : "disabled"}${foundation ? ' title="The foundation has no ceiling plan"' : ""}>Ceiling plan</button>
     </div>
     <p class="levels-eyebrow"><span>Level · mm from L0</span><span>Show</span></p>
-    ${levelsOverview(faded)}
-    <p class="levels-keys"><kbd>↑</kbd> <kbd>↓</kbd> a level &nbsp; <kbd>PgUp</kbd> <kbd>PgDn</kbd> five</p>
+    <div class="levels-card">
+      ${levelsOverview(faded)}
+      <p class="levels-mode-note">${modeNote}</p>
+      <p class="levels-keys"><kbd>↑</kbd> <kbd>↓</kbd> a level &nbsp; <kbd>PgUp</kbd> <kbd>PgDn</kbd> five</p>
+    </div>
     <div class="levels-actions">
       <button type="button" id="v2-add-level">Add level</button>
       <button type="button" class="levels-link" id="v2-only-level">${others ? "Only this level" : "Show the level below"}</button>
@@ -4345,15 +4455,18 @@ function levelHasDrawnFloor(levelId) {
 }
 
 /** The plan line in the header. A level with no slab still opens its plan. */
+function levelsCutNameHtml(level) {
+  const d = levelDisplayName(level);
+  return `${d.code ? `<span class="levels-cut-code">${escapeHtml(d.code)}</span>` : ""}${escapeHtml(d.name)}`;
+}
+
 function levelsBarHtml(level, station) {
   if (!level) return "";
   const kind = station?.kind;
   const view = kind === "ceiling" ? "Ceiling plan" : kind === "foundation" ? "Foundation plan" : "Floor plan";
-  if (kind !== "ceiling" && !levelHasDrawnFloor(level.id)) return `${view} · no floor drawn yet`;
-  const d = levelDisplayName(level);
   const elev = kind === "ceiling" ? station.elevation : level.elevation;
-  const named = `${d.code ? `${d.code} ` : ""}${d.name}`;
-  return `${view} · <strong>${escapeHtml(named)}</strong> · ${sectionMm(elev, true)} mm`;
+  const floor = kind === "ceiling" || levelHasDrawnFloor(level.id);
+  return `${view}${floor ? "" : " · no floor drawn yet"} · ${sectionMm(elev, true)} mm from L0`;
 }
 
 function levelsShowBox(level, faded) {
@@ -5282,7 +5395,7 @@ function resizeCanvas() {
 }
 
 const COLOUR = {
-  existing: "#8a8074",
+  existing: "#8C98A0",
   planned: "#941519",
   mixed: "#3a5f7a",
   wall: "#1a1612",
@@ -5450,7 +5563,7 @@ function draw() {
     else drawPolyDraft(boundaryDraft, "#6e6458");
   }
   if (tool === "roof-cut" && roofCutDraft?.points?.length) {
-    drawPolyDraft(roofCutDraft.points, roofCutKind === "remove" ? "#8a3a1e" : "#5c5348");
+    drawPolyDraft(roofCutDraft.points, roofCutKind === "remove" ? "#941519" : "#5c5348");
   }
   if (tool === "region" && regionDraft?.length) drawPolyDraft(regionDraft, "#8a7d6c");
   if (tool === "sg-ref" && sgPick) drawSgPick();
@@ -5535,7 +5648,7 @@ function drawUnderlayHandles() {
 
   for (const { x, y } of corners) {
     const [sx, sy] = worldToScreen(x, y);
-    ctx.fillStyle = "#f4ede1";
+    ctx.fillStyle = "#E8EBEE";
     ctx.fillRect(sx - HANDLE / 2, sy - HANDLE / 2, HANDLE, HANDLE);
     ctx.strokeRect(sx - HANDLE / 2, sy - HANDLE / 2, HANDLE, HANDLE);
   }
@@ -5550,7 +5663,7 @@ function drawUnderlayHandles() {
   ctx.stroke();
   ctx.beginPath();
   ctx.arc(rsx, rsy, HANDLE / 2 + 1, 0, Math.PI * 2);
-  ctx.fillStyle = "#f4ede1";
+  ctx.fillStyle = "#E8EBEE";
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -5595,7 +5708,7 @@ function drawPdfSnapMarker(wx, wy, kind) {
   const [sx, sy] = worldToScreen(wx, wy);
   ctx.save();
   ctx.strokeStyle = "#941519";
-  ctx.fillStyle = "#fffdf8";
+  ctx.fillStyle = "#FFFFFF";
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.arc(sx, sy, 6, 0, Math.PI * 2);
@@ -5645,9 +5758,10 @@ function drawCameraDraft() {
 //
 // A section cuts the whole building, so every floor plan carries its marker: a
 // numbered head, the line, a tick at the far end and an arrow to the side it
-// looks toward. Click the head to edit it. The box stays beside the head as
-// the plan moves, and Open section shows the view. Edit line redraws the cut;
-// Space flips the side it looks toward.
+// looks toward. Click the head to edit it. Ctrl+click (Command on a Mac) or a
+// double-click opens the view without the card. The box stays beside the head
+// as the plan moves, and Open section shows the view. Edit line redraws the
+// cut; Space flips the side it looks toward.
 
 const SECTION_HEAD_PX = 11;
 /** The section whose head was clicked, or null. */
@@ -5770,7 +5884,7 @@ function selectSectionMarker(id) {
       <label>Depth <input type="text" class="smp-depth" inputmode="decimal" title="How far past the line this section shows, in millimetres. You can also drag the dashed line." /> <span>mm</span></label>
       <label class="smp-cut"><input type="checkbox" class="smp-cut-only" /> Cut only</label>
       <div class="smp-actions">
-        <button type="button" class="smp-open">Open section</button>
+        <button type="button" class="smp-open" title="Ctrl+click the number to open it">Open section</button>
         <button type="button" class="smp-open smp-edit" title="Click the two ends of the cut. Space flips which way it looks.">Edit line</button>
       </div>`;
     const nameIn = pop.querySelector(".smp-name");
@@ -6171,9 +6285,9 @@ function drawCalloutDraft() {
 // --- saved callouts on the plan ---------------------------------------------
 //
 // A callout is the plan, boxed and opened larger. The crop stays on the plan
-// as a rectangle with a numbered head. Click the head to rename it or open
-// it; double-click the head, or Open in Levels → Callouts, frames that crop.
-// Back to plan puts the camera where it was.
+// as a rectangle with a numbered head. Click the head to rename it. Ctrl+click
+// (Command on a Mac) or a double-click opens the crop without the card, and so
+// does Open in Levels → Callouts. Back to plan puts the camera where it was.
 
 const CALLOUT_HEAD_PX = 11;
 /** The callout whose head was clicked, or null. */
@@ -6268,7 +6382,7 @@ function selectCalloutMarker(id) {
       <div class="smp-bar"><span>Callout</span><button type="button" class="smp-close" aria-label="Close" title="Close (Esc)">×</button></div>
       <label>Name <input type="text" class="smp-name" maxlength="40" /></label>
       <div class="smp-actions">
-        <button type="button" class="smp-open">Open callout</button>
+        <button type="button" class="smp-open" title="Ctrl+click the number to open it">Open callout</button>
         <button type="button" class="smp-delete" data-callout-delete>Delete</button>
       </div>`;
     const nameIn = pop.querySelector(".smp-name");
@@ -7495,12 +7609,12 @@ function drawRoofCuts(roof, host) {
       ctx.save();
       pathForPoly(poly);
       if (remove) {
-        ctx.fillStyle = "rgba(138, 58, 30, 0.16)";
+        ctx.fillStyle = "rgba(148, 21, 25, 0.16)";
         ctx.fill();
         ctx.clip();
         const box = bbox(poly);
         ctx.beginPath();
-        ctx.strokeStyle = "rgba(138, 58, 30, 0.7)";
+        ctx.strokeStyle = "rgba(148, 21, 25, 0.7)";
         ctx.lineWidth = 1;
         const step = 0.45;
         for (let x = box.x - box.h; x < box.x + box.w + box.h; x += step) {
@@ -7511,13 +7625,13 @@ function drawRoofCuts(roof, host) {
         }
         ctx.stroke();
       } else {
-        ctx.fillStyle = "#f3eee4";
+        ctx.fillStyle = "#FFFFFF";
         ctx.fill();
       }
       ctx.restore();
       ctx.save();
       pathForPoly(poly);
-      ctx.strokeStyle = remove ? "#8a3a1e" : "#5c5348";
+      ctx.strokeStyle = remove ? "#941519" : "#5c5348";
       ctx.lineWidth = selected ? 2 : 1.2;
       ctx.setLineDash([6, 4]);
       ctx.stroke();
@@ -7526,7 +7640,7 @@ function drawRoofCuts(roof, host) {
       const [lx, ly] = worldToScreen(cx, cy);
       ctx.save();
       ctx.font = "11px Source Sans 3, sans-serif";
-      ctx.fillStyle = remove ? "#8a3a1e" : "#5c5348";
+      ctx.fillStyle = remove ? "#941519" : "#5c5348";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(remove ? "remove" : "hole", lx, ly);
@@ -7534,13 +7648,13 @@ function drawRoofCuts(roof, host) {
     }
     if (selected && tool === "select") {
       ctx.save();
-      ctx.fillStyle = "#f4ede1";
-      ctx.strokeStyle = "#8a3a1e";
+      ctx.fillStyle = "#E8EBEE";
+      ctx.strokeStyle = "#941519";
       ctx.lineWidth = 1.6;
       raw.forEach(([x, y], i) => {
         const [hx, hy] = worldToScreen(x, y);
         const picked = selectedRoofCutVertex?.cutId === cut.id && selectedRoofCutVertex.index === i;
-        ctx.fillStyle = picked ? "#8a3a1e" : "#f4ede1";
+        ctx.fillStyle = picked ? "#941519" : "#E8EBEE";
         ctx.fillRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
         ctx.strokeRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
       });
@@ -8260,7 +8374,7 @@ function drawJoineryHandles() {
   for (const handle of joineryHandlePoints(sel.item, sel.sku, sel.wall)) {
     const [hx, hy] = worldToScreen(handle.x, handle.y);
     ctx.save();
-    ctx.fillStyle = "#f4ede1";
+    ctx.fillStyle = "#E8EBEE";
     ctx.strokeStyle = COLOUR.selection;
     ctx.lineWidth = 1.6;
     ctx.fillRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
@@ -8298,7 +8412,7 @@ function drawOpening(opening, walls, { preview = false } = {}) {
   ctx.globalAlpha = preview ? 0.55 : 1;
   ctx.lineCap = "butt";
   ctx.setLineDash([]);
-  ctx.strokeStyle = "#f3eee4";
+  ctx.strokeStyle = "#FFFFFF";
   ctx.lineWidth = Math.max(4, (wall.thickness || 0.22) * cam.scale + 2);
   ctx.beginPath();
   ctx.moveTo(sax, say);
@@ -8335,7 +8449,7 @@ function drawOpening(opening, walls, { preview = false } = {}) {
 }
 
 /** Plan tag: a door's number in a circle, a window's type mark in a hexagon. */
-function paintMarkTag(c, x, y, text, kind, { size = 10, ink = "#1a1612", paper = "#fffdf8" } = {}) {
+function paintMarkTag(c, x, y, text, kind, { size = 10, ink = "#1a1612", paper = "#FFFFFF" } = {}) {
   c.save();
   c.font = `600 ${size}px "Source Sans 3", sans-serif`;
   const r = Math.max(size * 0.95, c.measureText(text).width / 2 + size * 0.35);
@@ -8538,7 +8652,7 @@ function drawDimensionLine(line) {
   ctx.save();
   ctx.translate(mx, my);
   if (line.kind === "v") ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = "#f4ede1";
+  ctx.fillStyle = "#E8EBEE";
   ctx.fillRect(-width / 2, -8, width, 16);
   ctx.fillStyle = colour;
   ctx.fillText(line.label, 0, 0);
@@ -8958,7 +9072,7 @@ function drawSelectionHighlights(walls) {
       const showCorners = refsToDraw().length === 1 && !editingFinishRegion();
       const corners = showCorners ? shapeOutlinePoints(obj) : null;
       if (corners) {
-        ctx.fillStyle = "#f4ede1";
+        ctx.fillStyle = "#E8EBEE";
         ctx.lineWidth = 1.6;
         for (const [x, y] of corners) {
           const [hx, hy] = worldToScreen(x, y);
@@ -8971,7 +9085,7 @@ function drawSelectionHighlights(walls) {
       if (ridge) {
         const [rx, ry] = worldToScreen(ridge.x, ridge.y);
         const r = HANDLE / 2 + 1;
-        ctx.fillStyle = "#f4ede1";
+        ctx.fillStyle = "#E8EBEE";
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(rx, ry - r);
@@ -9014,7 +9128,7 @@ function drawSelectionHighlights(walls) {
       ctx.stroke();
       ctx.setLineDash([]);
       if (refsToDraw().length === 1) {
-        ctx.fillStyle = "#f4ede1";
+        ctx.fillStyle = "#E8EBEE";
         ctx.lineWidth = 1.6;
         for (const [wx, wy] of [layout.sides.l, layout.sides.r]) {
           const [hx, hy] = worldToScreen(wx, wy);
@@ -9024,7 +9138,7 @@ function drawSelectionHighlights(walls) {
       }
       if (obj.leader && refsToDraw().length === 1) {
         const [hx, hy] = worldToScreen(obj.leader.x, obj.leader.y);
-        ctx.fillStyle = "#f4ede1";
+        ctx.fillStyle = "#E8EBEE";
         ctx.lineWidth = 1.6;
         ctx.fillRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
         ctx.strokeRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
@@ -9479,7 +9593,7 @@ function drawCursorTag(label, above = false) {
     : Math.min(sy + 18, el.canvasWrap.clientHeight - h - 4);
   ctx.fillStyle = "rgba(28, 26, 23, 0.88)";
   ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = "#f4ede1";
+  ctx.fillStyle = "#E8EBEE";
   ctx.fillText(label, x + 6, y + h / 2);
   ctx.restore();
 }
@@ -9597,7 +9711,7 @@ function drawWallOffsetReference(refA, refB) {
     ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#f4ede1";
+    ctx.strokeStyle = "#E8EBEE";
     ctx.stroke();
     ctx.fillStyle = "#3a5f7a";
     ctx.strokeStyle = "#3a5f7a";
@@ -9682,7 +9796,7 @@ function drawWallOffsetSpan(refA, refB, distance = wallOffsetMetres()) {
   ctx.textBaseline = "middle";
   ctx.translate(placed.cx, placed.cy);
   ctx.rotate(angle);
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(-textW / 2, -8, textW, 16);
   ctx.fillStyle = "#3a5f7a";
   ctx.fillText(label, 0, 0);
@@ -10247,7 +10361,7 @@ function drawWallAngle(a, b, opts = null) {
 
   ctx.translate(lx, ly);
   ctx.rotate(rot);
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(-textW / 2, -8, textW, 16);
   ctx.fillStyle = WALL_ANGLE_INK;
   ctx.textAlign = "center";
@@ -10353,7 +10467,7 @@ function drawChainedWallAngle(a, b, prev = null, opts = null) {
 
   ctx.translate(lx, ly);
   ctx.rotate(rot);
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(-textW / 2, -8, textW, 16);
   ctx.fillStyle = WALL_ANGLE_INK;
   ctx.textAlign = "center";
@@ -10542,7 +10656,7 @@ function paintArcLabel(x, y, rot, text, ink = WALL_ANGLE_INK) {
   const textW = ctx.measureText(text).width + 8;
   ctx.translate(x, y);
   ctx.rotate(rot);
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(-textW / 2, -8, textW, 16);
   ctx.fillStyle = ink;
   ctx.textAlign = "center";
@@ -10643,7 +10757,7 @@ function drawLengthLabel(x1, y1, x2, y2, place = null, metres = null) {
     }
     labelOccupied.push(box);
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+    ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
     ctx.fillRect(box.x, box.y, box.w, box.h);
     ctx.fillStyle = "#1a1612";
     ctx.fillText(label, box.cx, box.cy);
@@ -10691,7 +10805,7 @@ function drawLengthLabel(x1, y1, x2, y2, place = null, metres = null) {
     outNy = ny;
   }
   labelOccupied.push(box);
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(box.x, box.y, box.w, box.h);
   ctx.fillStyle = "#1a1612";
   ctx.fillText(label, tcx, tcy);
@@ -10849,7 +10963,7 @@ function drawGapDimension(x1, y1, x2, y2, kind, note = "", flip = false, toward 
   ctx.textBaseline = "middle";
   ctx.translate(mx, my);
   ctx.rotate(angle);
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(-textW / 2, -8 + shift, textW, 16);
   ctx.fillStyle = "#3a5f7a";
   ctx.fillText(label, 0, shift);
@@ -10902,7 +11016,7 @@ function drawEndpointHandles() {
     const hot = nearEnd === end;
     const size = hot ? HANDLE + 4 : HANDLE;
     ctx.save();
-    ctx.fillStyle = (chosen || waiting) ? COLOUR.selection : "#f4ede1";
+    ctx.fillStyle = (chosen || waiting) ? COLOUR.selection : "#E8EBEE";
     ctx.strokeStyle = COLOUR.selection;
     ctx.lineWidth = 1.6;
     ctx.fillRect(hx - size / 2, hy - size / 2, size, size);
@@ -10916,7 +11030,7 @@ function wallTickReach(seg) {
   return Math.max(14, (segmentThickness(seg) * cam.scale) / 2 + 8);
 }
 
-/** A cream-backed tick across a wall, in screen pixels, from a unit perpendicular. */
+/** A paper-backed tick across a wall, in screen pixels, from a unit perpendicular. */
 function strokeWallTick(sx, sy, ox, oy, reach, ink) {
   const stroke = (style, width) => {
     ctx.save();
@@ -10929,7 +11043,7 @@ function strokeWallTick(sx, sy, ox, oy, reach, ink) {
     ctx.stroke();
     ctx.restore();
   };
-  stroke("#f4eee4", 5);
+  stroke("#FFFFFF", 5);
   stroke(ink, 2.2);
 }
 
@@ -11110,7 +11224,7 @@ function drawTrimCornerAngle(plan, cx, cy) {
   const width = ctx.measureText(label).width + 8;
   const lx = cx + Math.cos(mid) * (radius + 6 + width / 2);
   const ly = cy + Math.sin(mid) * (radius + 14);
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(lx - width / 2, ly - 8, width, 16);
   ctx.fillStyle = "#1a1612";
   ctx.fillText(label, lx, ly);
@@ -11790,7 +11904,7 @@ function drawEditingFinishRegion() {
     const [hx, hy] = worldToScreen(x, y);
     const picked = selectedRegionVertex?.id === region.id && selectedRegionVertex.index === i;
     ctx.strokeStyle = paint.stroke;
-    ctx.fillStyle = picked ? paint.stroke : "#f4ede1";
+    ctx.fillStyle = picked ? paint.stroke : "#E8EBEE";
     ctx.fillRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
     ctx.strokeRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
   });
@@ -11900,7 +12014,7 @@ function drawPropertyChrome() {
   ctx.setLineDash([]);
   pathForPoly(pts);
   ctx.stroke();
-  ctx.fillStyle = "#f4ede1";
+  ctx.fillStyle = "#E8EBEE";
   ctx.lineWidth = 1.6;
   for (const [x, y] of pts) {
     const [hx, hy] = worldToScreen(x, y);
@@ -12106,7 +12220,7 @@ function drawSnapGuide(rect) {
       const note = targetNote(guidePoint);
       if (note) drawSnapTag(qx + 10, qy - 10, note);
     } else {
-      ctx.fillStyle = "#f4ede1";
+      ctx.fillStyle = "#E8EBEE";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(qx, qy - 5);
@@ -12174,7 +12288,7 @@ function drawSnapTag(sx, sy, text) {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   const w = ctx.measureText(text).width + 6;
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(sx, sy - 7, w, 14);
   ctx.fillStyle = "#3a5f7a";
   ctx.fillText(text, sx + 3, sy);
@@ -12460,7 +12574,7 @@ function drawRoofAnchorDraft(points) {
 
 /** Revit's sketch colour, so a floor still being drawn never reads as a placed one. */
 const SKETCH_MAGENTA = "#c4128c";
-const SKETCH_WARN = "#d9822b";
+const SKETCH_WARN = "#9a6b1f";
 
 /** Walls a floor sketch is judged against: this storey's and the one it sits on. */
 function sketchWalls() {
@@ -13840,6 +13954,71 @@ function bindPanelResize(handle, { get, set, invert }) {
   });
 }
 
+// The inspector folds to a narrow strip and back. The choice outlives a reload.
+{
+  let narrow = false;
+  try { narrow = window.localStorage.getItem("v2-dock-size") === "narrow"; } catch { /* private mode */ }
+  const apply = () => {
+    el.dockContext?.classList.toggle("is-narrow", narrow);
+    if (!el.dockCollapse) return;
+    const title = narrow ? "Full size" : "Make it narrow";
+    el.dockCollapse.title = title;
+    el.dockCollapse.setAttribute("aria-label", title);
+    el.dockCollapse.setAttribute("aria-expanded", String(!narrow));
+  };
+  el.dockCollapse?.addEventListener("click", () => {
+    narrow = !narrow;
+    try { window.localStorage.setItem("v2-dock-size", narrow ? "narrow" : "full"); } catch { /* private mode */ }
+    apply();
+  });
+  apply();
+}
+
+// The ribbon's up arrow folds the tool row away. Tabs stay. The choice
+// outlives a reload, the same as the inspector's narrow strip.
+{
+  const KEY = "v2-ribbon-collapsed";
+  let collapsed = false;
+  try { collapsed = window.localStorage.getItem(KEY) === "1"; } catch { /* private mode */ }
+  const ribbon = document.querySelector("nav.ribbon");
+  let motionTimer = 0;
+  const releaseClip = () => {
+    if (!collapsed) ribbon?.classList.remove("is-animating");
+  };
+  el.ribbonFunctions?.addEventListener("transitionend", (event) => {
+    if (event.target !== el.ribbonFunctions || event.propertyName !== "height") return;
+    releaseClip();
+  });
+  const apply = () => {
+    // Clip for the slide. While the row is open, overflow has to stay
+    // visible or a group's menu is cut off.
+    if (ribbon?.classList.contains("ribbon-motion")) ribbon.classList.add("is-animating");
+    ribbon?.classList.toggle("is-collapsed", collapsed);
+    const btn = el.ribbonCollapse;
+    if (btn) {
+      const title = collapsed ? "Expand ribbon" : "Collapse ribbon";
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+      btn.setAttribute("aria-expanded", String(!collapsed));
+    }
+    if (el.ribbonFunctions) {
+      el.ribbonFunctions.inert = collapsed;
+      if (collapsed) el.ribbonFunctions.setAttribute("aria-hidden", "true");
+      else el.ribbonFunctions.removeAttribute("aria-hidden");
+    }
+    window.clearTimeout(motionTimer);
+    motionTimer = window.setTimeout(releaseClip, 220);
+    if (!collapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
+  };
+  el.ribbonCollapse?.addEventListener("click", () => {
+    collapsed = !collapsed;
+    try { window.localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch { /* private mode */ }
+    apply();
+  });
+  apply();
+  requestAnimationFrame(() => ribbon?.classList.add("ribbon-motion"));
+}
+
 // --- compliance rule engine -------------------------------------------------
 
 const PART_LABEL = { C: "Part C dimensions", O: "Part O light & vent", M: "Part M stairs", Zoning: "Zoning & setbacks" };
@@ -14037,12 +14216,82 @@ function ribbonSettingsMounted(row, host) {
   return true;
 }
 
+/**
+ * The real wall/floor-face header buttons, grouped the way Modify | Wall
+ * finish shows them. These are the same elements `syncElevationDock()` and
+ * `syncFloorPictureDock()` already hide, show, disable and relabel for a
+ * wall face or a floor picture — this only moves them, so every bit of that
+ * state (titles, "Not aligned", Fit's disabled flag) keeps working untouched.
+ * `el.wallFaceTools` / `el.wallFaceNotes` are also this group's park: a face
+ * that closes leaves them there, hidden with everything else.
+ */
+const FACE_RIBBON_GROUPS = [
+  { label: "Finish", keys: ["faceAdd", "faceFoundation"] },
+  { label: "View", keys: ["facePlan", "elevAlignState", "elevAlign", "elevFit", "elevFlash", "elevSecondScreen"] },
+  { label: "Guide", keys: ["elevGuidelineWrap", "elevInfo", "elevInfoNote"] },
+];
+
+/** "wall-finish" or "floor-finish" while that green tab is the one showing. */
+function faceRibbonContextKey() {
+  if (activeTab !== CONTEXT_TAB_ID) return null;
+  const key = currentContextTab()?.key;
+  return key === "wall-finish" || key === "floor-finish" ? key : null;
+}
+
+function parkFaceRibbon() {
+  for (const group of FACE_RIBBON_GROUPS) {
+    const home = group.label === "Guide" ? el.wallFaceNotes : el.wallFaceTools;
+    if (!home) continue;
+    for (const key of group.keys) {
+      const node = el[key];
+      if (node && node.parentElement !== home) home.appendChild(node);
+    }
+  }
+  el.ribbonFunctions?.querySelectorAll(":scope > .ribbon-face-group").forEach((n) => n.remove());
+}
+
+/**
+ * Put the open face's own controls on Modify | Wall finish / Floor finish,
+ * in Finish, View and Guide. Not shrunk with the rest of the row (`fixed`),
+ * the same as the underlay mode strip: these are the picture's own controls,
+ * not something to fold away while it is open.
+ */
+function mountFaceRibbon() {
+  const row = el.ribbonFunctions;
+  if (!row) return;
+  const key = faceRibbonContextKey();
+  if (!key) {
+    parkFaceRibbon();
+    return;
+  }
+  parkFaceRibbon();
+  for (const group of FACE_RIBBON_GROUPS) {
+    const nodes = group.keys.map((k) => el[k]).filter(Boolean);
+    if (!nodes.length) continue;
+    const wrap = document.createElement("div");
+    wrap.className = "ribbon-group ribbon-face-group";
+    wrap.dataset.fit = "fixed";
+    wrap.dataset.kind = "settings";
+    wrap.dataset.faceGroup = group.label.toLowerCase();
+    const items = document.createElement("div");
+    items.className = "ribbon-group-items ribbon-face-items";
+    for (const node of nodes) items.appendChild(node);
+    const label = document.createElement("span");
+    label.className = "ribbon-group-label";
+    label.textContent = group.label;
+    wrap.append(items, label);
+    row.appendChild(wrap);
+  }
+  requestAnimationFrame(() => fitRibbon(row));
+}
+
 function drawRibbon() {
   // Settle which green tab is on the row first, so it is drawn once, right.
   // Park first: renderRibbon replaces the row's HTML, and the settings are
   // mounted back on afterwards.
   parkRibbonSettings();
   parkModeBar();
+  parkFaceRibbon();
   syncContextTab();
   lastRibbonKey = ribbonStateKey();
   const contextTab = currentContextTab();
@@ -14069,6 +14318,7 @@ function drawRibbon() {
   decorateRibbon(el.ribbonFunctions);
   mountRibbonSettings(true);
   mountModeBar();
+  mountFaceRibbon();
   // Measuring box widths needs layout, which is not settled until the
   // browser has painted this render, so the fit runs a frame later.
   requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
@@ -14321,7 +14571,7 @@ function updateRibbonHint() {
     return;
   }
   if (tool === "room" && roomDraft?.length) {
-    setRibbonHint("Click the next corner, or the first to close. Finish or Enter closes the room. Backspace removes the last corner.");
+    setRibbonHint("Click the next corner, or the first to close. A near-straight edge snaps square. Finish or Enter closes the room. Backspace removes the last corner.");
     return;
   }
   if (tool === "roof-cut") {
@@ -14340,7 +14590,7 @@ function updateRibbonHint() {
   if ((tool === "slab" || tool === "roof") && boundaryDraft?.length) {
     setRibbonHint(tool === "roof" && roofPlaceMode === "walls"
       ? "Click the next outside corner, or the first to close. The edge follows the overhang. Finish or Enter closes the roof. Backspace removes the last corner."
-      : `Click the next corner, or the first to close. Finish or Enter closes the outline. Backspace removes the last corner.${eavesPlaceNote()}`);
+      : `Click the next corner, or the first to close. A near-straight edge snaps square. Finish or Enter closes the outline. Backspace removes the last corner.${eavesPlaceNote()}`);
     return;
   }
   if ((tool === "slab" || tool === "roof") && !shapeDraft) {
@@ -15223,7 +15473,7 @@ function runCommand(name) {
     case "remove-floor": removeFloor(); return;
     case "insert-level": openLevelInsert(); return;
     case "underlay-off": removeUnderlay(); return;
-    case "sheet-opacity": case "sheet-floor": case "sheet-use-as": case "sheet-zoom": case "sheet-untrace": case "sheet-move-all": case "sheet-replace": case "sheet-revision":
+    case "sheet-opacity": case "sheet-floor": case "sheet-use-as": case "sheet-zoom": case "sheet-untrace": case "sheet-split": case "sheet-move-all": case "sheet-replace": case "sheet-revision":
       sheetUi.sheetAction(name);
       return;
     case "property-line": startPropertyLineDraw(); return;
@@ -19342,7 +19592,7 @@ function drawSheetDimension(sctx, project, line) {
   sctx.translate(mx, my);
   sctx.rotate(rot);
   const width = sctx.measureText(line.label).width + 4;
-  sctx.fillStyle = "#fdfaf3";
+  sctx.fillStyle = "#FFFFFF";
   sctx.fillRect(-width / 2, -6, width, 12);
   sctx.fillStyle = colour;
   sctx.fillText(line.label, 0, 0);
@@ -19357,7 +19607,7 @@ function drawSheetOpening(sctx, project, pxPerM, form, walls) {
   const b = project(line.end[0], line.end[1]);
   const host = (walls || []).find((w) => w.id === form.hostWallId);
   sctx.save();
-  sctx.strokeStyle = "#fdfaf3";
+  sctx.strokeStyle = "#FFFFFF";
   sctx.lineWidth = Math.max(2, ((host?.thickness || 0.22) * pxPerM) + 1);
   sctx.lineCap = "butt";
   sctx.beginPath();
@@ -19414,7 +19664,7 @@ function drawSheetOpening(sctx, project, pxPerM, form, walls) {
     const mx = (line.start[0] + line.end[0]) / 2 + form.markSide.x * reach;
     const my = (line.start[1] + line.end[1]) / 2 + form.markSide.y * reach;
     const [tx, ty] = project(mx, my);
-    paintMarkTag(sctx, tx, ty, form.mark, form.kind === "Window" ? "window" : "door", { size, paper: "#fdfaf3" });
+    paintMarkTag(sctx, tx, ty, form.mark, form.kind === "Window" ? "window" : "door", { size, paper: "#FFFFFF" });
   }
   sctx.restore();
 }
@@ -19568,7 +19818,7 @@ function drawActiveSheet() {
   const offY = (height - layout.paper.h * pxPerMm) / 2;
   const mm = (v) => v * pxPerMm;
 
-  sctx.fillStyle = "#fdfaf3";
+  sctx.fillStyle = "#FFFFFF";
   sctx.fillRect(offX, offY, mm(layout.paper.w), mm(layout.paper.h));
   sctx.strokeStyle = "#1a1612";
   sctx.lineWidth = 1.5;
@@ -20578,6 +20828,10 @@ const sheetUi = createSheetUi({
     },
   },
   setStatus: (text, tone) => setStatusMessage(text, tone),
+  calibrate: () => startCalibration(),
+  align: () => startAlignFloors(),
+  hideSheet: () => toggleUnderlayVisibility(),
+  removeSheet: () => removeUnderlay(),
   // Returns the new file id, null when the store failed (a warning is already
   // showing), and undefined when there is nothing open to store.
   loadingName: () => (isPdfRestorePending()
@@ -21083,7 +21337,7 @@ function drawSheetCaption(rect) {
   const [sx, sy] = worldToScreen(top.x, top.y);
   const x = Math.min(Math.max(sx, 6), Math.max(6, rect.width - width - 6));
   const y = Math.min(Math.max(sy, 6), Math.max(6, rect.height - 40));
-  ctx.fillStyle = "rgba(244, 237, 225, 0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(x, y, width, 18);
   ctx.strokeStyle = page.verified ? "#3a6b4a" : "#9a6b1f";
   ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 17);
@@ -23254,6 +23508,11 @@ function dismissStatus(text) {
   drawPackHealth();
 }
 
+/** Ctrl+click, Command+click, or a double-click opens a section or callout head. */
+function markerOpensNow(ev) {
+  return ev.detail >= 2 || ev.ctrlKey || ev.metaKey;
+}
+
 function onPointerDown(ev) {
   // Middle button and Alt-drag pan from any tool and leave the draft alone.
   // Pan mode is the same gesture on the left button, and it swallows the
@@ -23344,14 +23603,15 @@ function onPointerDown(ev) {
     return;
   }
 
-  // A section's head: click to edit it, double-click to open it. Only the head
-  // answers until it is selected; the line often runs over a wall that must
-  // keep its click. The dashed depth line can then be dragged.
+  // A section's head: click to edit it. Ctrl+click, Command+click, or a
+  // double-click opens the view and skips the card. Only the head answers
+  // until it is selected; the line often runs over a wall that must keep its
+  // click. The dashed depth line can then be dragged.
   if (tool === "select" && ev.button === 0 && !ev.shiftKey && !attachPick) {
     const headId = hitSectionHead(store.doc.sections, wx, wy, SECTION_HEAD_PX / cam.scale);
     if (headId) {
       drag = null;
-      if (ev.detail >= 2) openSectionFromPlan(headId);
+      if (markerOpensNow(ev)) openSectionFromPlan(headId);
       else selectSectionMarker(headId);
       return;
     }
@@ -23366,7 +23626,7 @@ function onPointerDown(ev) {
     const callId = hitCalloutHead(planCallouts(), wx, wy, CALLOUT_HEAD_PX / cam.scale);
     if (callId) {
       drag = null;
-      if (ev.detail >= 2) openCalloutView(callId);
+      if (markerOpensNow(ev)) openCalloutView(callId);
       else selectCalloutMarker(callId);
       return;
     }
@@ -26401,6 +26661,15 @@ function onPointerUp(ev) {
     else store.persist();
   } else if (drag.kind === "underlay-move" || drag.kind === "underlay-scale" || drag.kind === "underlay-rotate") {
     if (!drag.moved) store.dropUndo({ pendingOnly: true }); // no-op click: drop the speculative undo entry
+    else if (drag.kind !== "underlay-move" && store.doc.underlay?.regionId) {
+      const page = store.doc.sheetSet?.pages.find((p) => p.index === store.doc.underlay.sheetPage);
+      if (page) shareRegionLook(page, {
+        metresPerPixel: store.doc.underlay.metresPerPixel,
+        rotation: store.doc.underlay.rotation,
+        opacity: store.doc.underlay.opacity,
+        calibrated: store.doc.underlay.calibrated,
+      });
+    }
   } else if (drag.kind === "segment-end") {
     if (drag.target === "segment" && !drag.moved) {
       store.dropUndo({ pendingOnly: true });
@@ -28022,7 +28291,14 @@ function chooseStatus(next) {
 
 function syncInspectKicker(text) {
   if (!el.inspectKicker) return;
-  el.inspectKicker.textContent = text || "—";
+  const shown = text && text !== "—" ? text : "";
+  el.inspectKicker.textContent = shown;
+  el.inspectKicker.hidden = !shown;
+}
+
+/** The small line over the inspector's title: what the panel is about right now. */
+function syncInspectEyebrow(text) {
+  if (el.inspectEyebrow) el.inspectEyebrow.textContent = text;
 }
 
 function syncObjectLevel(obj) {
@@ -28162,7 +28438,7 @@ function drawWallTops(levelWalls) {
   const rowH = 18;
   const x = 12;
   const y = 12;
-  ctx.fillStyle = "rgba(244, 237, 225, 0.94)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(x, y, width, rowH * (lines.length + 1) + 8);
   ctx.strokeStyle = "rgba(28, 26, 23, 0.25)";
   ctx.lineWidth = 1;
@@ -28199,7 +28475,7 @@ function drawWallTopTag(id) {
   const y = Math.min(Math.max(4, (ay + by) / 2 - h - 10), el.canvasWrap.clientHeight - h - 4);
   ctx.fillStyle = "rgba(28, 26, 23, 0.88)";
   ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = "#f4ede1";
+  ctx.fillStyle = "#E8EBEE";
   ctx.fillText(label, x + 6, y + h / 2);
   ctx.restore();
 }
@@ -28260,6 +28536,31 @@ el.wallTopsReport?.addEventListener("click", (e) => {
 
 let wallLevelsMessage = "";
 
+/** Read-only figures under one selected wall's base and top: length, the face
+ * net of its openings, width, and whether a footing sits under it. */
+function syncWallStats(seg, height) {
+  const wall = seg && wallsCache.find((w) => w.id === seg.id);
+  const show = Boolean(el.ctxWallStats && wall && wall.drawn && Number.isFinite(wall.length));
+  setHidden(el.ctxWallStats, !show);
+  if (!show) return;
+  const h = Number.isFinite(height) ? height : wall.height;
+  let face = Number.isFinite(h) ? wall.length * h : NaN;
+  if (Number.isFinite(face)) {
+    for (const opening of store.doc.openings || []) {
+      if (wallForOpening(store.doc, pack, wallsCache, opening)?.id !== wall.id) continue;
+      const sku = openingOnWall(store.doc, pack, opening, wall).sku;
+      if (!sku) continue;
+      const size = openingSize(pack, opening);
+      face -= openingVoidArea(size.width, size.height, sku, size.rise) || 0;
+    }
+  }
+  const footing = footingBatchState([{ kind: "segment", id: wall.id }]);
+  el.ctxStatLength.textContent = `${formatLengthMm(wall.length)} mm`;
+  el.ctxStatArea.textContent = Number.isFinite(face) ? formatFloorArea(Math.max(0, face)) : "—";
+  el.ctxStatWidth.textContent = wall.thickness > 0 ? `${formatLengthMm(wall.thickness)} mm` : "—";
+  el.ctxStatFoundation.textContent = footing?.has ? "Footing" : footing?.foundation ? "Is foundation" : "None";
+}
+
 /** Base, base offset, top, top offset and height for the selected walls,
  * unfolded. A field they disagree on reads Varies; a change sets every one. */
 function syncWallLevels(segs) {
@@ -28303,6 +28604,17 @@ function syncWallLevels(segs) {
     el.ctxWallHeight.value = f.height === VARIES || !Number.isFinite(f.height) ? "" : formatLengthMm(f.height);
     el.ctxWallHeight.placeholder = f.height === VARIES ? "Varies" : "";
   }
+  const linkBase = f.baseLevel === VARIES ? null : f.baseLevel;
+  const linkTo = linkBase && f.topChoice !== VARIES && f.topChoice !== "fixed"
+    ? wallTopLevel(pack.levels, linkBase, f.topChoice === "next" ? null : f.topChoice)
+    : null;
+  const linkName = linkTo ? (levelDisplayName(linkTo).code || levelDisplayName(linkTo).name) : "";
+  if (el.ctxHeightLink) {
+    el.ctxHeightLink.textContent = linkName ? `Linked to ${linkName}` : "";
+    setHidden(el.ctxHeightLink, !linkName);
+  }
+  el.ctxWallHeight?.closest(".plan-context-field")?.classList.toggle("is-derived", Boolean(linkName));
+  syncWallStats(list.length === 1 ? list[0] : null, f.height);
   if (el.ctxWallLevelsMsg) {
     el.ctxWallLevelsMsg.textContent = wallLevelsMessage;
     setHidden(el.ctxWallLevelsMsg, !wallLevelsMessage);
@@ -29114,13 +29426,17 @@ function drawFoundationAsOwnWall(wall) {
 /** The derived foundation wall last clicked on the plan. Delete opts its wall out. */
 let pickedFoundationId = null;
 
-/** Select a derived foundation wall. It is not stored, so it cannot be moved. */
+/** Select a derived foundation wall. It is not stored, so it cannot be moved.
+ * An open wall elevation stays on its wall: Exit is what closes that face. */
 function pickDerivedFoundation(wall) {
   if (!wall) return;
   pickedFoundationId = wall.id;
   underlaySelected = false;
   propertySelected = false;
-  store.clearSelection();
+  const openWall = elevationOpen && elevationFace
+    ? wallsCache.find((w) => w.id === elevationFace.wallId)
+    : null;
+  if (!openWall || openWall.category === "foundation") store.clearSelection();
   setStatusMessage(
     "Foundation wall selected. Delete takes it out from under the wall above. The wall stays. To change its type, select the wall above.",
     "ok",
@@ -29672,10 +29988,27 @@ function openFloorPreviewOnSecondScreen() {
 
 // --- wall elevation (aansig) ---------------------------------------------
 
-/** The wall face the current selection stands for, or null. */
+/** The wall face the current selection stands for, or null.
+ * While a wall elevation is open, a foundation under that wall does not take
+ * the face. Selecting the footing used to drop the wall, and the strip closed.
+ * Exit is what closes it. */
 function selectedElevationFace() {
-  if (!pack || wallDraft || store.selected.length !== 1 || !store.primary) return null;
-  return faceRefForSelection(store.doc, pack, wallsCache, store.primary, elevationFace);
+  if (!pack || wallDraft) return null;
+  const fromSelection = store.selected.length === 1 && store.primary
+    ? faceRefForSelection(store.doc, pack, wallsCache, store.primary, elevationFace)
+    : null;
+  if (elevationOpen && elevationFace) {
+    const openWall = wallsCache.find((w) => w.id === elevationFace.wallId);
+    if (openWall && openWall.category !== "foundation") {
+      const kept = { wallId: elevationFace.wallId, side: elevationFace.side === -1 ? -1 : 1 };
+      if (!fromSelection && pickedFoundationId) return kept;
+      if (fromSelection && fromSelection.wallId !== elevationFace.wallId) {
+        const next = wallsCache.find((w) => w.id === fromSelection.wallId);
+        if (next?.category === "foundation") return kept;
+      }
+    }
+  }
+  return fromSelection;
 }
 
 function selectedOpeningId() {
@@ -30241,11 +30574,6 @@ function syncWallFaceChrome(show) {
     handle.setAttribute("aria-label", inStrip ? "Resize wall elevation" : "Resize route profile");
     handle.title = inStrip ? "Drag to give the plan or the elevation more room" : "Drag to change height";
   }
-  if (inStrip && !was) {
-    const parentH = column?.clientHeight || 0;
-    const stored = Number(window.localStorage.getItem(elevDockHeightKey()));
-    applyElevDockHeight(Number.isFinite(stored) && stored > 0 ? stored : parentH * ELEV_DOCK_RATIO);
-  }
   if (!inStrip && was && dock) {
     releasePlanPeek(undefined, { restore: false });
     const remembered = Number(window.localStorage.getItem(PROFILE_HEIGHT_KEY));
@@ -30332,7 +30660,7 @@ function syncFaceEditor() {
       el.faceMeta.hidden = false;
       el.faceMeta.textContent = `${kind} · ${Math.round(opening.width * 1000)} × ${Math.round(opening.height * 1000)}${riseNote}`;
     }
-    if (el.faceSwatch) el.faceSwatch.style.background = "#fffdf8";
+    if (el.faceSwatch) el.faceSwatch.style.background = "#FFFFFF";
     setHidden(el.faceBill, true);
     return;
   }
@@ -31029,11 +31357,13 @@ function showFloorOnPlan() {
   }
   const gen = beginPlanPeek();
   floorFlash = { start: performance.now(), reduced: false, gen };
+  syncShowOnPlanPressed();
   resizeCanvas();
   const tick = () => {
     if (!floorFlash || floorFlash.gen !== gen) return;
     if (performance.now() - floorFlash.start > FLOOR_FLASH_MS) {
       floorFlash = null;
+      syncShowOnPlanPressed();
       releasePlanPeek(gen);
       render();
       return;
@@ -31262,7 +31592,7 @@ function strokeFloorCorners(poly, settle) {
     }
     ctx.restore();
   };
-  stroke("#f4eee4", 5.5);
+  stroke("#FFFFFF", 5.5);
   stroke(COLOUR.selection, 2.4);
 }
 
@@ -31680,6 +32010,9 @@ function syncElevationDock() {
     ? "Click each corner. Double-click or Esc finishes the shape."
     : `This wall${faceSide ? ` · ${faceSide}` : ""} · ${Math.round((Number.isFinite(model.faceLength) ? model.faceLength : model.length) * 1000)} × ${Math.round(model.height * 1000)} mm`);
   syncWallFaceChrome(true);
+  // A plan-linked face is only as tall as the drawing. The plan gets the rest.
+  // This has to happen before the plan is framed against the strip.
+  if (!inScreen) syncElevDockHeight();
   // Only now does the strip have its height, so only now can the plan say what is clear of it.
   if (framePlanAfterChrome || faceFlipCue) {
     const framed = framePlanAfterChrome || face;
@@ -32423,14 +32756,23 @@ function onElevationPointerDown(ev, layout) {
   }
   const foundHit = ev.target.closest?.("[data-elev-foundation]");
   if (foundHit?.dataset.elevFoundation && ev.currentTarget === el.elevBody) {
-    faceAddPending = null;
-    leaveFinishEdit();
-    if (offerDerivedFoundation(foundHit.dataset.elevFoundation)) {
-      ev.preventDefault();
-      return;
-    }
-    store.selectOne({ kind: "segment", id: foundHit.dataset.elevFoundation });
     ev.preventDefault();
+    faceAddPending = null;
+    // The face follows the selection. Selecting this footing, or clearing the
+    // wall to mark a derived one, closed the elevation. The wall stays selected.
+    if (selectedBandId || selectedElevVertex != null || previewCallout?.kind === "finish") {
+      elevationDrag = null;
+      dropElevGapHold();
+      selectedBandId = null;
+      selectedElevVertex = null;
+      if (previewCallout?.kind === "finish") previewCallout = null;
+    }
+    if (store.primary?.kind === "opening") focusElevationWall();
+    faceWallSelected = true;
+    const id = foundHit.dataset.elevFoundation;
+    if (!offerDerivedFoundation(id)) {
+      setStatusMessage("Foundation under this wall. Exit closes the elevation.", "ok");
+    }
     render();
     return;
   }
@@ -33579,6 +33921,14 @@ function showFaceOnPlan() {
     },
   });
   render();
+}
+
+/** White chip on Show on plan while the plan is actually flashing. */
+function syncShowOnPlanPressed() {
+  if (!el.elevFlash) return;
+  const on = Boolean(locateFlash?.faceCue || (floorFlash && !floorFlash.reduced));
+  const next = on ? "true" : "false";
+  if (el.elevFlash.getAttribute("aria-pressed") !== next) el.elevFlash.setAttribute("aria-pressed", next);
 }
 
 el.elevFlash?.addEventListener("click", () => {
@@ -35358,8 +35708,12 @@ const PROFILE_HEIGHT_KEY = "v2-profile-height";
 const PROFILE_MIN = 148;
 const PROFILE_PLAN_MIN = 180;
 const ELEV_DOCK_MIN = 260;
+/** A plan-linked face may be shorter than that: the drawing itself is the size. */
+const ELEV_DOCK_LINK_MIN = 168;
 const ELEV_DOCK_RATIO = 0.5;
 const ELEV_DOCK_MAX_RATIO = 0.75;
+/** True while the handle is moving, so a render does not snap the strip back. */
+let elevDockDragging = false;
 
 function elevDockHeightKey() {
   return "v2-elev-dock-height-50";
@@ -35426,26 +35780,79 @@ function releasePlanPeek(gen, { restore = true } = {}) {
   if (column?.contains("is-wall-face") || column?.contains("is-floor-face")) applyElevDockHeight(height);
 }
 
-/** Pixel height for the wall elevation: half the column, never above 75%,
- *  and at least 260px when the column is tall enough for that floor. */
-function applyElevDockHeight(px) {
+function storedElevDockHeight() {
+  const stored = Number(window.localStorage.getItem(elevDockHeightKey()));
+  return Number.isFinite(stored) && stored > 0 ? stored : 0;
+}
+
+/** Header, finish editor and padding, in the dock's border box. The drawing
+ *  sits in whatever is left. */
+function elevationDockChrome() {
+  const dock = el.serviceProfileDock;
+  const body = el.elevBody;
+  if (!dock) return 72;
+  if (body && body.clientHeight > 0 && dock.offsetHeight > body.clientHeight) {
+    return dock.offsetHeight - body.clientHeight;
+  }
+  const head = dock.querySelector(".svc-profile-head");
+  const editor = el.faceEditor;
+  const style = getComputedStyle(dock);
+  const pad = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderTopWidth) || 0);
+  const editorH = editor && !editor.hidden ? editor.offsetHeight : 0;
+  return Math.round((head?.offsetHeight || 36) + editorH + pad);
+}
+
+/**
+ * Height of the open wall elevation.
+ * A face lined up with the plan is only as tall as the wall, its level lines
+ * and its footing, so the plan keeps the space a half-height strip used to
+ * leave empty. Fit whole wall, and a wall that opens fitted because it would
+ * be a sliver, take half the column. A dragged height wins over both, and
+ * stays until the handle is dragged again. Never above 75%.
+ */
+function syncElevDockHeight() {
+  if (elevationHost === "screen" || planPeek || elevDockDragging || elevationDrag) return;
+  const column = document.getElementById("v2-plan-column");
+  if (!column?.classList.contains("is-wall-face")) return;
+  const stored = storedElevDockHeight();
+  if (stored) {
+    applyElevDockHeight(stored);
+    return;
+  }
+  if (elevationLink === "plan") {
+    const model = elevationFace && elevationModelNow(elevationFace);
+    const body = linkedElevationBodyPx(model, cam.scale);
+    if (body > 0) {
+      applyElevDockHeight(elevationDockChrome() + body, { min: ELEV_DOCK_LINK_MIN });
+      return;
+    }
+  }
+  if (elevationLink === "free") return;
+  const parentH = column.clientHeight || 0;
+  applyElevDockHeight(parentH * ELEV_DOCK_RATIO);
+}
+
+/** Pixel height for the wall elevation. `min` is the floor while the column
+ *  is tall enough; the cap is 75% of the column. */
+function applyElevDockHeight(px, { min = ELEV_DOCK_MIN } = {}) {
   const dock = el.serviceProfileDock;
   if (!dock) return 0;
   const parentH = dock.parentElement?.clientHeight || 0;
   let h = px;
   if (!Number.isFinite(h) || h <= 0) h = parseFloat(dock.style.height);
   if (!Number.isFinite(h) || h <= 0) {
-    const stored = Number(window.localStorage.getItem(elevDockHeightKey()));
-    h = Number.isFinite(stored) && stored > 0 ? stored : parentH * ELEV_DOCK_RATIO;
+    h = storedElevDockHeight() || parentH * ELEV_DOCK_RATIO;
   }
   if (parentH > 0) {
     const cap = Math.round(parentH * ELEV_DOCK_MAX_RATIO);
-    const floor = Math.min(ELEV_DOCK_MIN, cap);
+    const floor = Math.min(min, cap);
     h = Math.min(Math.max(h, floor), Math.max(floor, cap));
   } else {
-    h = Math.max(h, ELEV_DOCK_MIN);
+    h = Math.max(h, min);
   }
   h = Math.round(h);
+  const prev = parseFloat(dock.style.height);
+  if (Number.isFinite(prev) && Math.abs(prev - h) <= 1) return Math.round(prev);
   if (dock.style.height !== `${h}px`) dock.style.height = `${h}px`;
   return h;
 }
@@ -35463,7 +35870,10 @@ function fitServiceProfileHeight(px) {
     releasePlanPeek(undefined, { restore: false });
   }
   const faceStrip = dock.parentElement?.classList;
-  if (faceStrip?.contains("is-wall-face") || faceStrip?.contains("is-floor-face")) return applyElevDockHeight(px);
+  if (faceStrip?.contains("is-wall-face") || faceStrip?.contains("is-floor-face")) {
+    const linked = faceStrip.contains("is-wall-face") && elevationLink === "plan" && !storedElevDockHeight();
+    return applyElevDockHeight(px, { min: linked ? ELEV_DOCK_LINK_MIN : ELEV_DOCK_MIN });
+  }
   let h = px;
   if (!Number.isFinite(h) || h <= 0) h = parseFloat(dock.style.height) || 190;
   const parentH = dock.parentElement?.clientHeight || 0;
@@ -35500,12 +35910,14 @@ function bindServiceProfileResize() {
     if (planPeek) releasePlanPeek();
     e.preventDefault();
     handle.classList.add("is-dragging");
+    elevDockDragging = true;
     handle.setPointerCapture(e.pointerId);
     const startY = e.clientY;
     const startH = dock.getBoundingClientRect().height || parseFloat(dock.style.height) || 190;
     const onMove = (ev) => apply(startH - (ev.clientY - startY));
     const onUp = () => {
       handle.classList.remove("is-dragging");
+      elevDockDragging = false;
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onUp);
       handle.removeEventListener("pointercancel", onUp);
@@ -35808,7 +36220,8 @@ function pinFaceInspectorChrome() {
   const seg = wall && (store.doc.segments || []).find((s) => s.id === wall.id);
   const sku = skuById(seg?.sku || wall?.sku);
   if (el.paletteTitle) el.paletteTitle.textContent = inspectKindLabel("segment", sku) || "Wall";
-  syncInspectKicker(seg?.name || seg?.id || wall?.name || sku?.name || "This wall");
+  syncInspectKicker(seg?.name || wall?.name || "");
+  syncInspectEyebrow("Selected element");
 }
 
 /**
@@ -35963,7 +36376,8 @@ function syncPlanContext() {
     const first = store.selected.find(isServiceRef);
     const firstObj = first ? objByRef(first) : null;
     const network = firstObj && (store.doc.serviceNetworks || []).find((n) => n.id === firstObj.networkId);
-    syncInspectKicker(network ? network.name : (tool === "service-route" ? "Draw route" : "Services"));
+    syncInspectKicker(network ? network.name : (tool === "service-route" ? "Draw route" : ""));
+    syncInspectEyebrow(first ? "Selected element" : "Placing");
     syncServiceDock();
     setHidden(el.ctxFloorWrap, true);
     setHidden(el.ctxFloor, true);
@@ -36063,12 +36477,13 @@ function syncPlanContext() {
   } else if (obj && ref.kind === "dimension") {
     syncInspectKicker(dimensionLabel(obj).text);
   } else if (obj && ref.kind === "opening") {
-    syncInspectKicker(obj.mark || obj.id);
+    syncInspectKicker(obj.mark || "");
   } else if (obj) {
-    syncInspectKicker(obj.name || obj.id || "—");
+    syncInspectKicker(obj.name || "");
   } else {
     syncInspectKicker("");
   }
+  syncInspectEyebrow(creating || draft ? "Placing" : multi ? "Selection" : obj || editingProperty ? "Selected element" : "Properties");
   if (wallInsp) pinFaceInspectorChrome();
 
   const placingShape = tool === "slab" || tool === "roof";
@@ -38330,6 +38745,7 @@ function clearLocateFlash() {
   locateFlashFrame = 0;
   locateFlashTimer = 0;
   locateFlash = null;
+  syncShowOnPlanPressed();
 }
 
 function finishLocateFlash() {
@@ -38374,6 +38790,7 @@ function startLocateFlash(points, levelId, opts = null) {
     side: opts?.side === -1 ? -1 : 1,
     onDone: typeof opts?.onDone === "function" ? opts.onDone : null,
   };
+  syncShowOnPlanPressed();
   if (locateFlash.steady) {
     render();
     locateFlashTimer = window.setTimeout(finishLocateFlash, locateFlash.ms);
@@ -38413,7 +38830,7 @@ function strokeFaceCorners(a, b, nx, ny, settle) {
     }
     ctx.restore();
   };
-  stroke("#f4eee4", 5.5);
+  stroke("#FFFFFF", 5.5);
   stroke(COLOUR.selection, 2.4);
 }
 

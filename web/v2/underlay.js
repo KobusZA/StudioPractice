@@ -17,7 +17,7 @@ import {
   fetchSatelliteImage,
   resolveLocation,
 } from "./satellite.js?v=20261015-geocode";
-import { COARSE_DPI, REFERENCE_DPI, isPlanPage, pagesForLevel, referencePixelSize, resolveActivePage, setSheetSetHidden, shownPagesBeside } from "./sheet-set.js";
+import { COARSE_DPI, REFERENCE_DPI, isPlanPage, pagesForLevel, referencePixelSize, regionForLevel, resolveActivePage, setSheetSetHidden, shownPagesBeside } from "./sheet-set.js";
 import { translateShape } from "./model.js";
 import { DEFAULT_OPS, buildLinework, snapLinework } from "./pdf-snap.js";
 
@@ -825,9 +825,10 @@ export function activateSheetForLevel(doc, levelId) {
     }
     return false;
   }
-  if (doc.underlay === page.placement && bitmap) return false;
+  const placement = regionForLevel(page, levelId)?.placement || page.placement;
+  if (doc.underlay === placement && bitmap) return false;
   const previous = bitmap && doc.underlay ? { placement: doc.underlay, bitmap } : heldSheet;
-  doc.underlay = page.placement;
+  doc.underlay = placement;
   bitmap = pageBitmaps.get(page.index) || null;
   // Keep the previous sheet where it was until this page's pixels exist.
   // Drawing nothing, or drawing both, is what makes the plan jump.
@@ -919,12 +920,15 @@ export async function showStoredUnderlay(doc, file) {
 }
 
 /** Make the placement of `page` (already in doc.sheetSet) the visible underlay and note it as the level's choice. */
-export function chooseSheet(doc, pageIndex) {
+export function chooseSheet(doc, pageIndex, regionId = null) {
   const set = doc.sheetSet;
   const page = set?.pages.find((p) => p.index === pageIndex);
   if (!page?.placement) return false;
-  set.activeByLevel[page.levelId] = page.index;
-  return activateSheetForLevel(doc, page.levelId);
+  const region = regionId ? page.regions?.find((r) => r.id === regionId) : null;
+  const levelId = region?.levelId || page.levelId;
+  if (!levelId) return false;
+  set.activeByLevel[levelId] = page.index;
+  return activateSheetForLevel(doc, levelId);
 }
 
 // --- sharp render ---------------------------------------------------------
@@ -999,6 +1003,14 @@ async function runSharp(pending) {
     const canvas = new OffscreenCanvas(pending.width, pending.height);
     const context = canvas.getContext("2d");
     // White paper only where the sheet is, so the rest of the canvas stays clear.
+    // A region clips to its crop before the full page is painted through.
+    if (pending.clip) {
+      context.save();
+      context.setTransform(...pending.clip.matrix);
+      context.beginPath();
+      context.rect(0, 0, pending.clip.w, pending.clip.h);
+      context.clip();
+    }
     context.setTransform(...pending.matrix);
     context.fillStyle = "#fff";
     context.fillRect(0, 0, viewport.width, viewport.height);
@@ -1006,6 +1018,7 @@ async function runSharp(pending) {
     const task = page.render({ canvasContext: context, viewport, transform: pending.matrix, background: "rgba(0,0,0,0)" });
     sharp.task = task;
     await task.promise;
+    if (pending.clip) context.restore();
     if (token !== sharp.token) return;
     sharp.canvas = canvas;
     sharp.key = pending.key;
@@ -1033,6 +1046,22 @@ export function setSharpReady(fn) {
  * else the coarse bitmap, and (re)schedules a sharp render for when the view
  * settles.
  */
+/** Draw a page bitmap. A region placement samples its crop out of the full-page image. */
+function drawSheetImage(ctx, image, placement, sw, sh) {
+  const crop = placement?.crop;
+  const fullW = placement?.sheetPixelWidth;
+  const fullH = placement?.sheetPixelHeight;
+  if (crop && fullW > 0 && fullH > 0 && image?.width > 0 && image?.height > 0) {
+    const sx = (crop.x / fullW) * image.width;
+    const sy = (crop.y / fullH) * image.height;
+    const sW = (crop.w / fullW) * image.width;
+    const sH = (crop.h / fullH) * image.height;
+    ctx.drawImage(image, sx, sy, sW, sH, -sw / 2, -sh / 2, sw, sh);
+    return;
+  }
+  ctx.drawImage(image, -sw / 2, -sh / 2, sw, sh);
+}
+
 function paintSheet(ctx, placement, image, worldToScreen, camScale) {
   const { x: cx, y: cy, w, h } = underlayCentre(placement);
   const [scx, scy] = worldToScreen(cx, cy);
@@ -1041,7 +1070,7 @@ function paintSheet(ctx, placement, image, worldToScreen, camScale) {
   ctx.rotate(((placement.rotation || 0) * Math.PI) / 180);
   ctx.globalAlpha = placement.opacity ?? 0.55;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(image, (-w * camScale) / 2, (-h * camScale) / 2, w * camScale, h * camScale);
+  drawSheetImage(ctx, image, placement, w * camScale, h * camScale);
   ctx.restore();
 }
 
@@ -1078,7 +1107,19 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
     const dpr = ctx.getTransform().a || 1;
     const stretch = placement.metresPerPixel * camScale * dpr;
     const matrix = sheetToDeviceMatrix(placement, [scx, scy], camScale, dpr);
-    const key = `${placement.sheetPage}|${matrix.map((n) => n.toFixed(3)).join(",")}|${ctx.canvas.width}x${ctx.canvas.height}`;
+    let renderMatrix = matrix;
+    let clip = null;
+    if (placement.crop) {
+      const ox = placement.crop.x;
+      const oy = placement.crop.y;
+      renderMatrix = [
+        matrix[0], matrix[1], matrix[2], matrix[3],
+        matrix[4] - matrix[0] * ox - matrix[2] * oy,
+        matrix[5] - matrix[1] * ox - matrix[3] * oy,
+      ];
+      clip = { matrix, w: placement.pixelWidth, h: placement.pixelHeight };
+    }
+    const key = `${placement.sheetPage}|${placement.regionId || ""}|${renderMatrix.map((n) => n.toFixed(3)).join(",")}|${ctx.canvas.width}x${ctx.canvas.height}`;
     if (stretch > COARSE_DPI / REFERENCE_DPI) {
       if (sharp.canvas && sharp.key === key) {
         ctx.save();
@@ -1088,7 +1129,7 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
         ctx.restore();
         drewSharp = true;
       } else {
-        scheduleSharp({ key, matrix, pageIndex: placement.sheetPage, width: ctx.canvas.width, height: ctx.canvas.height });
+        scheduleSharp({ key, matrix: renderMatrix, clip, pageIndex: placement.sheetPage, width: ctx.canvas.width, height: ctx.canvas.height });
       }
     } else if (sharp.pending || sharp.timer) {
       cancelSharp();
@@ -1102,7 +1143,7 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
   if (!drewSharp) {
     ctx.globalAlpha = placement.opacity;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, -sw / 2, -sh / 2, sw, sh);
+    drawSheetImage(ctx, bitmap, placement, sw, sh);
   }
   if (!placement.calibrated) {
     ctx.globalAlpha = 1;
@@ -1176,14 +1217,63 @@ export function markAlignmentPoint(doc, wx, wy, levelOrder = []) {
   const set = doc.sheetSet;
   const page = set?.pages.find((p) => p.index === placement.sheetPage);
   if (!page) return { ok: false, message: "Show a sheet from an imported plan set first." };
-  page.anchor = underlayPixelFromWorld(placement, wx, wy);
+  const pixel = underlayPixelFromWorld(placement, wx, wy);
+  const region = page.regions?.find((r) => r.id === placement.regionId);
+  if (region) region.anchor = pixel;
+  else page.anchor = pixel;
   return { ok: true, ...alignSheets(doc, levelOrder), page };
+}
+
+/** Same as alignSheets, but each region of a split page is its own mark and its own move. */
+function alignRegionSheets(doc, levelOrder) {
+  const set = doc.sheetSet;
+  const order = (id) => {
+    const i = levelOrder.indexOf(id);
+    return i === -1 ? levelOrder.length : i;
+  };
+  const items = [];
+  for (const page of set.pages) {
+    if (page.regions?.length) {
+      for (const region of page.regions) {
+        if (region.placement && region.anchor) {
+          items.push({ page, placement: region.placement, anchor: region.anchor, levelId: region.levelId, index: page.index });
+        }
+      }
+    } else if (isPlanPage(page) && page.placement && page.anchor) {
+      items.push({ page, placement: page.placement, anchor: page.anchor, levelId: page.levelId, index: page.index });
+    }
+  }
+  items.sort((a, b) => order(a.levelId) - order(b.levelId) || (KIND_RANK[a.page.kind] ?? 9) - (KIND_RANK[b.page.kind] ?? 9) || a.index - b.index);
+  const datum = items[0];
+  if (!datum) return { moved: [], followed: [], datum: null };
+  const target = underlayWorldFromPixel(datum.placement, datum.anchor.x, datum.anchor.y);
+  const moved = [];
+  const shifts = new Map();
+  for (const item of items) {
+    if (item === datum) continue;
+    const here = underlayWorldFromPixel(item.placement, item.anchor.x, item.anchor.y);
+    const dx = target.x - here.x;
+    const dy = target.y - here.y;
+    if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) continue;
+    item.placement.x += dx;
+    item.placement.y += dy;
+    if (!moved.includes(item.index)) moved.push(item.index);
+    if (!shifts.has(item.levelId)) shifts.set(item.levelId, { dx, dy, index: item.index });
+  }
+  const followed = [];
+  for (const [levelId, shift] of shifts) {
+    if (!levelId || levelId === datum.levelId) continue;
+    translateLevelPlan(doc, levelId, shift.dx, shift.dy);
+    followed.push(shift.index);
+  }
+  return { moved, followed, datum: datum.page };
 }
 
 /** Translate every marked sheet onto the datum's mark. Returns { moved, followed, datum }.
  *  `followed` is the page indexes whose floor geometry moved with the sheet. */
 export function alignSheets(doc, levelOrder = []) {
   const set = doc.sheetSet;
+  if (set?.pages?.some((p) => p.regions?.length)) return alignRegionSheets(doc, levelOrder);
   const datum = set ? datumPage(set, levelOrder) : null;
   if (!datum) return { moved: [], followed: [], datum: null };
   const target = underlayWorldFromPixel(datum.placement, datum.anchor.x, datum.anchor.y);
@@ -1333,7 +1423,9 @@ export function setShownSheetsReady(fn) {
 function drawShownSheets(ctx, doc, worldToScreen, camScale) {
   const set = doc.sheetSet;
   if (!set || !Number.isInteger(doc.underlay?.sheetPage)) return;
-  for (const page of shownPagesBeside(set, doc.underlay.sheetPage)) {
+  const floor = doc.underlay.levelId
+    || set.pages.find((p) => p.index === doc.underlay.sheetPage)?.levelId;
+  for (const page of shownPagesBeside(set, doc.underlay.sheetPage, floor)) {
     if (ghostIndexes.includes(page.index)) continue;
     const bmp = pageBitmaps.get(page.index);
     if (!bmp) {
@@ -1342,7 +1434,8 @@ function drawShownSheets(ctx, doc, worldToScreen, camScale) {
       });
       continue;
     }
-    const p = page.placement;
+    const p = regionForLevel(page, floor)?.placement || page.placement;
+    if (!p || p === doc.underlay) continue;
     const { x: cx, y: cy, w, h } = underlayCentre(p);
     const [scx, scy] = worldToScreen(cx, cy);
     ctx.save();
@@ -1351,7 +1444,7 @@ function drawShownSheets(ctx, doc, worldToScreen, camScale) {
     ctx.globalCompositeOperation = "multiply";
     ctx.globalAlpha = p.opacity ?? 0.55;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, (-w * camScale) / 2, (-h * camScale) / 2, w * camScale, h * camScale);
+    drawSheetImage(ctx, bmp, p, w * camScale, h * camScale);
     ctx.restore();
   }
 }
@@ -1366,18 +1459,22 @@ function drawGhost(ctx, doc, worldToScreen, camScale) {
   for (const index of ghostIndexes) {
     const page = doc.sheetSet.pages.find((p) => p.index === index);
     const bmp = pageBitmaps.get(index);
-    const p = page?.placement;
-    if (!p || !bmp || p === doc.underlay) continue;
-    const { x: cx, y: cy, w, h } = underlayCentre(p);
-    const [scx, scy] = worldToScreen(cx, cy);
-    ctx.save();
-    ctx.translate(scx, scy);
-    ctx.rotate(((p.rotation || 0) * Math.PI) / 180);
-    ctx.globalCompositeOperation = "multiply";
-    ctx.globalAlpha = 0.18;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(bmp, (-w * camScale) / 2, (-h * camScale) / 2, w * camScale, h * camScale);
-    ctx.restore();
+    const placements = page?.regions?.length
+      ? page.regions.map((r) => r.placement).filter((p) => p && p !== doc.underlay)
+      : (page?.placement && page.placement !== doc.underlay ? [page.placement] : []);
+    if (!bmp || !placements.length) continue;
+    for (const p of placements) {
+      const { x: cx, y: cy, w, h } = underlayCentre(p);
+      const [scx, scy] = worldToScreen(cx, cy);
+      ctx.save();
+      ctx.translate(scx, scy);
+      ctx.rotate(((p.rotation || 0) * Math.PI) / 180);
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = 0.18;
+      ctx.imageSmoothingEnabled = true;
+      drawSheetImage(ctx, bmp, p, w * camScale, h * camScale);
+      ctx.restore();
+    }
   }
 }
 
@@ -1464,10 +1561,12 @@ export function snapUnderlayWorld(placement, wx, wy, tolWorld) {
   if (!work?.stats.segments) return null;
   const pixel = underlayPixelFromWorld(placement, wx, wy);
   if (!pixel) return null;
+  const ox = placement.crop?.x || 0;
+  const oy = placement.crop?.y || 0;
   const radiusPx = tolWorld / (placement.metresPerPixel || 1);
-  const hit = snapLinework(work, pixel.x, pixel.y, radiusPx);
+  const hit = snapLinework(work, pixel.x + ox, pixel.y + oy, radiusPx);
   if (!hit) return null;
-  const world = underlayWorldFromPixel(placement, hit.x, hit.y);
+  const world = underlayWorldFromPixel(placement, hit.x - ox, hit.y - oy);
   if (!world) return null;
   return {
     x: world.x,

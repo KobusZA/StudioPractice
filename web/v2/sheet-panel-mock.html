@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sheet panel — shared slot &amp; shared-scale regions mock</title>
+  <title>Sheet on the plan — one line, and a shorter list</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --paper: #f3eee4;
@@ -18,7 +18,6 @@
       --copper: #b2451e;
       --copper-wash: rgba(178, 69, 30, 0.08);
       --ok: #4b6b3a;
-      --ok-wash: rgba(75, 107, 58, 0.1);
     }
     * { box-sizing: border-box; }
     html, body {
@@ -45,7 +44,7 @@
 
     .stage {
       display: grid;
-      grid-template-columns: 320px 330px minmax(260px, 1fr);
+      grid-template-columns: 200px minmax(280px, 420px) minmax(240px, 1fr);
       gap: 28px;
       align-items: start;
     }
@@ -53,232 +52,93 @@
     .widget {
       background: var(--panel);
       border: 1px solid var(--line);
-      padding: 14px 14px 16px;
+      padding: 12px 12px 14px;
     }
     .eyebrow {
-      margin: 0 0 4px;
+      margin: 0 0 8px;
       font-size: 0.72rem;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--ink-soft);
       font-weight: 600;
     }
-    .eyebrow .demo-tag {
-      font-weight: 400;
-      letter-spacing: 0;
-      text-transform: none;
-      color: var(--ink-soft);
-      opacity: 0.8;
-    }
 
-    /* --- demo view toggle (not a real control; shows the shared slot) ---- */
-    .view-toggle {
+    /* Levels: the only floor switcher. */
+    .levels { list-style: none; margin: 0; padding: 0; }
+    .levels button {
       display: flex;
-      border: 1px solid var(--line);
-      margin-bottom: 12px;
-    }
-    .view-toggle button {
-      flex: 1;
-      font: inherit;
-      font-size: 0.78rem;
-      padding: 6px 0;
+      width: 100%;
+      align-items: baseline;
+      gap: 8px;
       border: 0;
       background: transparent;
-      color: var(--ink-soft);
+      font: inherit;
+      font-size: 0.9rem;
+      text-align: left;
+      padding: 6px 8px;
       cursor: pointer;
+      color: var(--ink);
     }
-    .view-toggle button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
-    .view-note {
-      font-size: 0.72rem;
-      color: var(--ink-soft);
-      line-height: 1.4;
-      margin: 0 0 14px;
-      padding-bottom: 12px;
-      border-bottom: 1px dashed var(--line);
-    }
-
-    /* --- sheet panel content -------------------------------------------- */
-    .sheet-name {
-      font-family: Fraunces, Georgia, serif;
-      font-size: 1.1rem;
-      font-weight: 500;
-      margin: 0 0 2px;
-      line-height: 1.25;
-    }
-    .sheet-source {
-      margin: 0 0 10px;
-      font-size: 0.78rem;
-      color: var(--ink-soft);
-      font-variant-numeric: tabular-nums;
-    }
-    .sheet-meta {
-      margin: 0 0 12px;
-      font-size: 0.84rem;
-      color: var(--ink-soft);
-    }
-
-    .shared-note {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-      margin: 0 0 12px;
-      padding: 8px 9px;
+    .levels button[aria-current="true"] {
       background: var(--copper-wash);
-      border: 1px solid var(--line);
-      font-size: 0.78rem;
-      line-height: 1.4;
-    }
-    .shared-note b { color: var(--copper); }
-    .shared-note button {
-      font: inherit;
-      font-size: 0.76rem;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      padding: 2px 8px;
-      cursor: pointer;
-      white-space: nowrap;
-      margin-left: auto;
-      align-self: center;
-    }
-
-    .scale-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0 0 14px;
-      padding: 8px 0;
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-    }
-    .scale-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 0.8rem;
+      box-shadow: inset 2px 0 0 var(--copper);
       font-weight: 600;
+    }
+    .levels .code {
+      width: 1.6rem;
+      color: var(--ink-soft);
       font-variant-numeric: tabular-nums;
-      padding: 3px 8px;
-      border: 1px solid var(--line);
-    }
-    .scale-badge.ok { color: var(--ok); background: var(--ok-wash); border-color: var(--ok); }
-    .scale-badge.warn { color: var(--copper); background: var(--copper-wash); border-color: var(--copper); }
-    .scale-row button {
-      font: inherit;
       font-size: 0.78rem;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      padding: 4px 9px;
-      cursor: pointer;
-      margin-left: auto;
     }
-    .scale-row button:hover { border-color: var(--copper); color: var(--copper); }
+    .levels button[aria-current="true"] .code { color: var(--copper); }
 
-    .field-row {
-      display: grid;
-      grid-template-columns: 76px 1fr;
-      align-items: center;
-      gap: 8px;
-      margin: 0 0 10px;
-      font-size: 0.84rem;
-    }
-    .field-row label { color: var(--ink-soft); }
-    .field-row select, .field-row input[type="text"] {
-      font: inherit;
-      font-size: 0.84rem;
-      padding: 4px 6px;
-      border: 1px solid var(--line);
+    /* The plan corner: one line, not a form. */
+    .plan {
       background: #fff;
-      color: var(--ink);
-      width: 100%;
+      border: 1px solid var(--line);
+      min-height: 168px;
+      position: relative;
+      margin-bottom: 14px;
     }
-    .field-row input[type="range"] { width: 100%; accent-color: var(--copper); }
-    .field-row .pct { font-size: 0.78rem; color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
-    .opacity-wrap { display: flex; align-items: center; gap: 8px; }
-    .opacity-wrap .pct { width: 34px; }
-
-    .anchor-row {
+    .plan-grid {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(var(--paper-2) 1px, transparent 1px) 0 0 / 100% 28px,
+        linear-gradient(90deg, var(--paper-2) 1px, transparent 1px) 0 0 / 28px 100%;
+      opacity: 0.7;
+    }
+    .identity {
+      position: absolute;
+      top: 10px;
+      left: 10px;
       display: flex;
       align-items: center;
-      gap: 7px;
-      margin: 10px 0 14px;
-      font-size: 0.82rem;
-      color: var(--ink-soft);
+      gap: 8px;
+      max-width: calc(100% - 20px);
+      padding: 4px 8px;
+      background: rgba(248, 244, 236, 0.94);
+      border: 1px solid var(--line);
+      font-size: 0.84rem;
     }
-    .anchor-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink-soft); flex: none; }
-    .anchor-dot.set { background: var(--copper); border-color: var(--copper); }
-    .anchor-row button {
+    .identity .name { font-weight: 600; }
+    .identity .scale { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+    .identity .scale.is-warn { color: var(--copper); }
+    .identity .scale.is-ok { color: var(--ok); }
+    .identity button {
       font: inherit;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       border: 1px solid var(--line);
       background: var(--panel);
       padding: 2px 8px;
       cursor: pointer;
-      margin-left: auto;
+      margin-left: 4px;
     }
+    .identity button:hover { border-color: var(--copper); color: var(--copper); }
+    .identity button[hidden] { display: none; }
 
-    .action-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding-top: 10px;
-      border-top: 1px solid var(--line);
-    }
-    .action-row button {
-      font: inherit;
-      font-size: 0.78rem;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      padding: 5px 10px;
-      cursor: pointer;
-      color: var(--ink);
-    }
-    .action-row button:hover { border-color: var(--copper); color: var(--copper); }
-    .action-row button.danger:hover { border-color: #8a2d13; color: #8a2d13; }
-
-    /* --- simplified "active cut" face of the same slot ------------------ */
-    .cut-face .sheet-name { }
-    .cut-rail-sketch {
-      margin: 10px 0 12px;
-      height: 150px;
-      border: 1px solid var(--line);
-      background: repeating-linear-gradient(
-        to bottom,
-        var(--panel) 0px, var(--panel) 28px,
-        var(--paper-2) 28px, var(--paper-2) 29px
-      );
-      position: relative;
-    }
-    .cut-rail-sketch .tag {
-      position: absolute;
-      left: 10px;
-      right: 10px;
-      top: 58px;
-      font-size: 0.76rem;
-      color: var(--ink-soft);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .cut-rail-sketch .tag .line {
-      flex: 1;
-      height: 1px;
-      background: var(--copper);
-      margin: 0 6px;
-      border-top: 1.5px dashed var(--copper);
-    }
-    .cut-face-note {
-      font-size: 0.78rem;
-      color: var(--ink-soft);
-      line-height: 1.4;
-      font-style: italic;
-    }
-
-    /* --- global Sheets card ---------------------------------------------- */
-    .sheets-tabs {
-      display: flex;
-      border-bottom: 1px solid var(--line);
-      margin-bottom: 10px;
-    }
+    /* Sheets list: name, current mark, eye. */
+    .sheets-tabs { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
     .sheets-tabs button {
       font: inherit;
       font-size: 0.8rem;
@@ -295,445 +155,249 @@
       border-bottom-color: var(--copper);
       font-weight: 600;
     }
-
-    .page-row {
-      border: 1px solid var(--line);
-      margin-bottom: 8px;
-      background: #fff;
-    }
-    .page-row-head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      cursor: pointer;
-      background: transparent;
-      border: 0;
-      width: 100%;
-      text-align: left;
-      font: inherit;
-    }
-    .page-row-head .thumb {
-      width: 30px;
-      height: 22px;
-      border: 1px solid var(--line);
-      background: var(--paper-2);
-      flex: none;
-      position: relative;
-    }
-    .page-row-head .thumb .split { position: absolute; top: 2px; bottom: 2px; left: 50%; width: 1px; background: var(--ink-soft); opacity: 0.5; }
-    .page-row-head .title { flex: 1; min-width: 0; }
-    .page-row-head .title .name {
-      font-size: 0.86rem;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: block;
-    }
-    .page-row-head .title .sub {
+    .group-name {
+      margin: 10px 0 2px;
       font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       color: var(--ink-soft);
-    }
-    .chip {
-      font-size: 0.68rem;
       font-weight: 600;
-      color: var(--copper);
-      background: var(--copper-wash);
-      border: 1px solid var(--copper);
-      padding: 1px 6px;
-      white-space: nowrap;
     }
-    .chevron { color: var(--ink-soft); font-size: 0.7rem; transition: transform 0.12s ease; }
-    .page-row.is-open .chevron { transform: rotate(90deg); }
-
-    .page-row-body { padding: 0 10px 10px; display: none; }
-    .page-row.is-open .page-row-body { display: block; }
-
-    .region-thumb-wrap { padding: 8px 0 10px; display: flex; justify-content: center; }
-    .region-thumb-wrap svg { border: 1px solid var(--line); background: #fff; }
-
-    .region-row {
-      display: flex;
+    .group-name:first-child { margin-top: 0; }
+    .sheet-line {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 28px;
       align-items: center;
-      gap: 8px;
-      padding: 7px 8px;
-      border: 1px solid var(--line);
-      margin-bottom: 6px;
-      cursor: pointer;
-      background: var(--panel);
     }
-    .region-row.is-active { border-color: var(--copper); background: var(--copper-wash); }
-    .region-row .letter {
-      width: 18px;
-      height: 18px;
-      border: 1px solid var(--ink-soft);
-      border-radius: 50%;
-      display: flex;
+    .row {
+      display: grid;
+      grid-template-columns: 16px minmax(0, 1fr);
       align-items: center;
-      justify-content: center;
-      font-size: 0.68rem;
-      font-weight: 600;
-      flex: none;
-    }
-    .region-row.is-active .letter { border-color: var(--copper); color: var(--copper); }
-    .region-row .rname { flex: 1; font-size: 0.82rem; }
-    .region-row .rdot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-soft); opacity: 0.35; flex: none; }
-    .region-row .rdot.set { background: var(--copper); opacity: 1; }
-
-    .shared-scale-line {
-      font-size: 0.76rem;
-      color: var(--ink-soft);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding-top: 2px;
-    }
-    .shared-scale-line b { color: var(--ok); }
-    .shared-scale-line button {
+      gap: 4px;
+      width: 100%;
+      border: 0;
+      background: transparent;
       font: inherit;
+      font-size: 0.86rem;
+      text-align: left;
+      padding: 5px 4px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .row[aria-current="true"] { background: var(--copper-wash); font-weight: 600; }
+    .row .dot { color: var(--ink-soft); font-size: 0.7rem; text-align: center; }
+    .row[aria-current="true"] .dot { color: var(--copper); }
+    .row .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .eye {
+      border: 0;
+      background: transparent;
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 0;
+      cursor: pointer;
+      color: var(--ink-soft);
+    }
+    .eye[aria-pressed="false"] { opacity: 0.35; }
+    .other-row {
+      padding: 5px 4px 5px 20px;
+      font-size: 0.86rem;
+      color: var(--ink-soft);
+    }
+    .list-note {
+      margin: 12px 0 0;
       font-size: 0.74rem;
-      border: 1px solid var(--line);
-      background: #fff;
-      padding: 2px 7px;
-      cursor: pointer;
-      margin-left: auto;
-    }
-
-    .sheets-foot {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding-top: 10px;
-      margin-top: 4px;
-      border-top: 1px solid var(--line);
-    }
-    .sheets-foot button {
-      font: inherit;
-      font-size: 0.76rem;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      padding: 4px 9px;
-      cursor: pointer;
+      line-height: 1.4;
       color: var(--ink-soft);
     }
-    .sheets-foot button:hover { color: var(--copper); border-color: var(--copper); }
 
-    /* --- notes ------------------------------------------------------------ */
     .notes h2 {
       font-family: Fraunces, Georgia, serif;
       font-weight: 500;
       font-size: 1.1rem;
       margin: 0 0 10px;
     }
-    .notes ul { margin: 0; padding-left: 18px; line-height: 1.5; max-width: 60ch; }
+    .notes ul { margin: 0; padding-left: 18px; line-height: 1.5; max-width: 58ch; }
     .notes li { margin-bottom: 10px; }
     .notes li strong { font-weight: 600; }
   </style>
 </head>
 <body>
-  <h1>Sheet panel — one shared slot, one scale per page</h1>
+  <h1>The sheet on the plan is one line</h1>
   <p class="lede">
-    Two problems in one mock. <strong>Left:</strong> the same fixed panel slot answers
-    "what am I looking at right now" whether you're in plan (a Sheet) or in section (a Cut) —
-    only one of those is ever true at once, so they never compete for space.
-    <strong>Middle:</strong> the "Sheets" card is the whole plan set — every page, every file —
-    and a page that carries two floor plans side by side splits into named <strong>regions</strong> that
-    share one scale (set once) but keep their own alignment mark and floor.
+    Levels is the only floor switcher. The drawing names the page underneath it, and
+    <strong>Set scale</strong> sits on that line only until the scale is checked.
+    Sheets is a list: the name, which one is showing, and the eye for a second sheet of the same floor.
   </p>
 
   <div class="stage">
-    <!-- Column 1: the shared panel slot -->
-    <aside class="widget" aria-label="Panel slot" id="slot-widget">
-      <p class="eyebrow">Panel slot <span class="demo-tag">— shown by whatever view is active</span></p>
-      <div class="view-toggle" role="group" aria-label="Demo: which view is active">
-        <button type="button" data-view="plan" aria-pressed="true">Plan is active</button>
-        <button type="button" data-view="section" aria-pressed="false">Section is active</button>
-      </div>
-      <p class="view-note">
-        In the real app nothing is clicked here — the slot just follows whichever view you're
-        in. This toggle only exists so the mock can show both faces of the one slot.
-      </p>
-      <div id="slot-content"></div>
+    <aside class="widget" aria-label="Levels">
+      <p class="eyebrow">Levels</p>
+      <ul class="levels" id="levels"></ul>
     </aside>
 
-    <!-- Column 2: the global Sheets card -->
-    <section class="widget" aria-label="Sheets, the plan set">
-      <p class="eyebrow">Sheets <span class="demo-tag">— the whole plan set</span></p>
+    <section class="widget" aria-label="Plan and sheets">
+      <p class="eyebrow">Plan</p>
+      <div class="plan" aria-label="Drawing">
+        <div class="plan-grid"></div>
+        <div class="identity" id="identity"></div>
+      </div>
+
+      <p class="eyebrow">Sheets</p>
       <div class="sheets-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="true">Drawn (2)</button>
-        <button type="button" role="tab" aria-selected="false">Not drawn (1)</button>
+        <button type="button" id="tab-drawn" role="tab" aria-selected="true">Drawn</button>
+        <button type="button" id="tab-other" role="tab" aria-selected="false">Not drawn</button>
       </div>
-      <div id="pages-list"></div>
-      <div class="sheets-foot">
-        <button type="button">Add file…</button>
-        <button type="button">Replace file…</button>
-        <button type="button">New revision…</button>
-        <button type="button">Align sheets across floors</button>
-      </div>
+      <div id="list"></div>
+      <p class="list-note">
+        Split, move to another floor, don't trace, and replace file stay on the sheet you are on.
+        They are not repeated here, and they are not buttons on the drawing.
+      </p>
     </section>
 
-    <!-- Column 3: notes -->
     <section class="notes">
-      <h2>What this fixes</h2>
+      <h2>What this drops</h2>
       <ul>
-        <li><strong>One slot, not four places.</strong> Loading a PDF (ribbon) still just opens a file
-          picker. Everything about the <em>active</em> sheet — its scale, opacity, floor, removal —
-          lives in this one fixed panel instead of a contextual ribbon tab you only get by selecting
-          something first, so there's no longer a moment where you can't tell what you're on.</li>
-        <li><strong>Sheets is the set; the slot is the one you're on.</strong> "Sheets" never shows
-          per-sheet controls — it's where you add files, see every page, and align across floors.
-          The slot never shows the whole set — it only ever answers "this one, right now".</li>
-        <li><strong>Plan and section share the slot because you can't be in both.</strong> Looking at a
-          floor plan and looking at a section cut are mutually exclusive, so the Active cut panel and
-          the Sheet panel are two faces of the same box, not two boxes competing for room on screen.</li>
-        <li><strong>A page can hold two floor plans.</strong> "GROUND &amp; FIRST FLOOR PLANS" below is
-          one PDF page with two regions marked on it, each assigned to its own floor. Expand the row
-          to see them; click either to make it the active sheet in the slot.</li>
-        <li><strong>Regions share a scale, not an alignment mark.</strong> They were printed together, so
-          calibrating one sets the metres-per-pixel for both — there is one "Recalibrate" for the pair.
-          But each still gets its own alignment mark, because each floor sits at its own place in the
-          model.</li>
+        <li><strong>No second floor control.</strong> The Floor dropdown on the sheet card was assigning the PDF to a storey, but next to Levels it looked like another way to change floor. A sheet already sits under its floor in this list. Dragging it to another heading is the move.</li>
+        <li><strong>No form on the drawing.</strong> The line is the page name and its scale. The file name and page number stay in the list when you need them. Set scale leaves once the scale is checked — click it on Site to see that.</li>
+        <li><strong>The list is names.</strong> A row is the showing mark, the name, and the eye. No scale text, no View, no reorder grip, no row of actions. Ground carries two sheets, so the eye is how the furniture sheet draws under the plan.</li>
+        <li><strong>One page, two floors, still one scale.</strong> Ground floor plan and First floor plan are two halves of page 3. Each has its own row, under its own floor. Both read 1:100, already checked, so neither line offers Set scale again.</li>
       </ul>
     </section>
   </div>
 
   <script>
-    // --- demo data ----------------------------------------------------------
-    const PAGES = [
-      {
-        id: "p1",
-        name: "SITE PLAN",
-        sub: "p.1 of plans.pdf · src 1",
-        kind: "Site plan",
-        regions: [
-          { id: "site", name: "Site plan", letter: "", floor: "Site", anchor: true },
-        ],
-        scale: { verified: true, text: "1:500" },
-      },
-      {
-        id: "p2",
-        name: "GROUND & FIRST FLOOR PLANS",
-        sub: "p.3 of plans.pdf · src 1",
-        kind: "Combined floor sheet",
-        regions: [
-          { id: "groundA", name: "Ground floor plan", letter: "A", floor: "Ground floor", anchor: true },
-          { id: "firstB", name: "First floor plan", letter: "B", floor: "First floor", anchor: false },
-        ],
-        scale: { verified: true, text: "1:100" },
-      },
+    const LEVELS = [
+      { id: "site", code: "—", name: "Site" },
+      { id: "L0", code: "00", name: "Ground" },
+      { id: "L1", code: "01", name: "First" },
+    ];
+
+    const SHEETS = [
+      { id: "site", level: "site", name: "Site plan", scale: "1:500", verified: false, eye: true, shown: true },
+      { id: "ground", level: "L0", name: "Ground floor plan", scale: "1:100", verified: true, eye: true, shown: true, page: "page 3 · A" },
+      { id: "furn", level: "L0", name: "Furniture", scale: "1:100", verified: true, eye: true, shown: false },
+      { id: "first", level: "L1", name: "First floor plan", scale: "1:100", verified: true, eye: true, shown: true, page: "page 3 · B" },
     ];
     const NOT_DRAWN = [
-      { id: "p4", name: "ELEVATIONS — NORTH & EAST", sub: "p.5 of plans.pdf · src 1", kind: "Reference" },
+      { name: "Elevations — north & east" },
     ];
 
-    let activeRegionKey = "p2:groundA"; // page:region
-    let openPage = "p2";
+    let level = "site";
+    let current = "site";
+    let drawn = true;
 
-    function findRegion(key) {
-      const [pageId, regionId] = key.split(":");
-      const page = PAGES.find((p) => p.id === pageId);
-      const region = page?.regions.find((r) => r.id === regionId);
-      return { page, region };
+    const levelsEl = document.getElementById("levels");
+    const identityEl = document.getElementById("identity");
+    const listEl = document.getElementById("list");
+
+    function sheetOn(id) {
+      return SHEETS.find((s) => s.id === id);
     }
 
-    // --- slot: Sheet face ----------------------------------------------------
-    function sheetFaceHtml() {
-      const { page, region } = findRegion(activeRegionKey);
-      const multi = page.regions.length > 1;
-      const other = multi ? page.regions.find((r) => r.id !== region.id) : null;
-      const scaleOk = page.scale.verified;
-      return `
-        <p class="sheet-name">${region.name}</p>
-        <p class="sheet-source">${page.sub}${multi ? ` · region ${region.letter}` : ""}</p>
-        <p class="sheet-meta">Floor plan · <strong>${region.floor}</strong></p>
-
-        ${multi ? `
-        <div class="shared-note">
-          <span>Shares <b>${page.name}</b> with <b>${other.name}</b> — same page, same scale.</span>
-          <button type="button" data-go="${page.id}:${other.id}">Go to ${other.letter}</button>
-        </div>` : ""}
-
-        <div class="scale-row">
-          <span class="scale-badge ${scaleOk ? "ok" : "warn"}">${scaleOk ? "✓" : "⚠"} ${page.scale.text}${scaleOk ? " verified" : " unverified"}</span>
-          <button type="button">${multi ? "Recalibrate both" : "Set scale"}</button>
-        </div>
-
-        <div class="field-row">
-          <label for="opacity-input">Opacity</label>
-          <div class="opacity-wrap">
-            <input type="range" id="opacity-input" min="0" max="100" value="55" />
-            <span class="pct">55%</span>
-          </div>
-        </div>
-        <div class="field-row">
-          <label for="floor-input">Floor</label>
-          <select id="floor-input">
-            <option ${region.floor === "Site" ? "selected" : ""}>Site</option>
-            <option ${region.floor === "Ground floor" ? "selected" : ""}>Ground floor</option>
-            <option ${region.floor === "First floor" ? "selected" : ""}>First floor</option>
-          </select>
-        </div>
-
-        <div class="anchor-row">
-          <span class="anchor-dot ${region.anchor ? "set" : ""}"></span>
-          <span>Alignment mark ${region.anchor ? "set" : "not set"}${multi ? " — own to this region" : ""}</span>
-          <button type="button">${region.anchor ? "Re-mark" : "Mark here"}</button>
-        </div>
-
-        <div class="action-row">
-          <button type="button">Zoom to</button>
-          <button type="button">Don't trace</button>
-          <button type="button">Hide</button>
-          <button type="button" class="danger">Remove…</button>
-        </div>
-      `;
+    function showingOn(levelId) {
+      return SHEETS.find((s) => s.level === levelId && s.id === current)
+        || SHEETS.find((s) => s.level === levelId && s.shown)
+        || SHEETS.find((s) => s.level === levelId);
     }
 
-    // --- slot: simplified Active cut face (placeholder) -----------------------
-    function cutFaceHtml() {
-      return `
-        <p class="sheet-name">First floor <span style="font-family:'Source Sans 3',sans-serif;font-size:0.8rem;color:var(--ink-soft);font-weight:400;">· 02</span></p>
-        <p class="sheet-meta">Floor plan · Living wing · <strong>+3 000 mm</strong></p>
-        <div class="cut-rail-sketch">
-          <div class="tag"><span>▲ more above</span></div>
-        </div>
-        <p class="cut-face-note">
-          (The real Active cut panel — see <code>active-cut-panel-mock.html</code>. Shown here only to
-          demonstrate that it occupies this same slot, never both at once.)
-        </p>
-      `;
+    function renderLevels() {
+      levelsEl.innerHTML = LEVELS.map((l) => `
+        <li><button type="button" data-level="${l.id}" ${l.id === level ? 'aria-current="true"' : ""}>
+          <span class="code">${l.code}</span><span>${l.name}</span>
+        </button></li>`).join("");
     }
 
-    function renderSlot() {
-      const view = document.querySelector('.view-toggle button[aria-pressed="true"]').dataset.view;
-      const el = document.getElementById("slot-content");
-      el.innerHTML = view === "plan" ? sheetFaceHtml() : cutFaceHtml();
-      el.classList.toggle("cut-face", view === "section");
-      if (view === "plan") {
-        el.querySelector("[data-go]")?.addEventListener("click", (e) => {
-          activeRegionKey = e.target.dataset.go;
-          openPage = activeRegionKey.split(":")[0];
-          renderSlot();
-          renderPages();
-        });
+    function renderIdentity() {
+      const s = sheetOn(current);
+      if (!s || s.level !== level) {
+        identityEl.innerHTML = `<span class="scale">No sheet on this floor</span>`;
+        return;
       }
-    }
-
-    // --- region crop thumbnail (SVG) ------------------------------------------
-    function regionThumbSvg() {
-      return `
-        <svg width="220" height="130" viewBox="0 0 220 130">
-          <rect x="0.5" y="0.5" width="219" height="129" fill="#fff" />
-          <rect x="10" y="12" width="90" height="106" fill="none" stroke="#b2451e" stroke-width="1.5" stroke-dasharray="4 3" />
-          <rect x="112" y="12" width="98" height="106" fill="none" stroke="#b2451e" stroke-width="1.5" stroke-dasharray="4 3" />
-          <text x="55" y="8" text-anchor="middle" font-size="9" fill="#564d42" font-family="Source Sans 3, sans-serif" font-weight="600">A · Ground floor</text>
-          <text x="161" y="8" text-anchor="middle" font-size="9" fill="#564d42" font-family="Source Sans 3, sans-serif" font-weight="600">B · First floor</text>
-          <circle cx="20" cy="22" r="3" fill="#b2451e" />
-          <circle cx="122" cy="110" r="3" fill="none" stroke="#564d42" stroke-width="1.3" />
-          <line x1="105" y1="0" x2="105" y2="130" stroke="#cfc4b3" stroke-width="1" />
-        </svg>
-      `;
-    }
-
-    // --- Sheets list -----------------------------------------------------------
-    function pageRowHtml(page) {
-      const open = openPage === page.id;
-      const multi = page.regions.length > 1;
-      return `
-        <div class="page-row ${open ? "is-open" : ""}" data-page="${page.id}">
-          <button type="button" class="page-row-head" data-toggle="${page.id}">
-            <span class="thumb">${multi ? '<span class="split"></span>' : ""}</span>
-            <span class="title">
-              <span class="name">${page.name}</span>
-              <span class="sub">${page.sub}</span>
-            </span>
-            ${multi ? `<span class="chip">${page.regions.length} regions</span>` : ""}
-            <span class="chevron">▸</span>
-          </button>
-          <div class="page-row-body">
-            ${multi ? `<div class="region-thumb-wrap">${regionThumbSvg()}</div>` : ""}
-            ${page.regions.map((r) => regionRowHtml(page, r)).join("")}
-            ${multi ? `
-            <div class="shared-scale-line">
-              <b>✓ ${page.scale.text} verified</b> for both regions — printed together, calibrated once.
-              <button type="button">Recalibrate</button>
-            </div>` : `
-            <div class="shared-scale-line">
-              <b>✓ ${page.scale.text} verified</b>
-            </div>`}
-          </div>
-        </div>
-      `;
-    }
-
-    function regionRowHtml(page, region) {
-      const key = `${page.id}:${region.id}`;
-      const active = key === activeRegionKey;
-      return `
-        <div class="region-row ${active ? "is-active" : ""}" data-region="${key}">
-          ${region.letter ? `<span class="letter">${region.letter}</span>` : ""}
-          <span class="rname">${region.name} <span style="color:var(--ink-soft);font-weight:400;">· ${region.floor}</span></span>
-          <span class="rdot ${region.anchor ? "set" : ""}" title="${region.anchor ? "Alignment mark set" : "No alignment mark"}"></span>
-        </div>
-      `;
-    }
-
-    function notDrawnHtml() {
-      return NOT_DRAWN.map((p) => `
-        <div class="page-row">
-          <button type="button" class="page-row-head" style="cursor:default;">
-            <span class="thumb"></span>
-            <span class="title">
-              <span class="name">${p.name}</span>
-              <span class="sub">${p.sub}</span>
-            </span>
-            <span class="chip" style="color:var(--ink-soft);background:transparent;border-color:var(--line);">${p.kind}</span>
-          </button>
-        </div>
-      `).join("");
-    }
-
-    let drawnTab = true;
-    function renderPages() {
-      const list = document.getElementById("pages-list");
-      list.innerHTML = drawnTab ? PAGES.map(pageRowHtml).join("") : notDrawnHtml();
-      if (!drawnTab) return;
-      list.querySelectorAll("[data-toggle]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.toggle;
-          openPage = openPage === id ? null : id;
-          renderPages();
-        });
-      });
-      list.querySelectorAll("[data-region]").forEach((row) => {
-        row.addEventListener("click", (e) => {
-          e.stopPropagation();
-          activeRegionKey = row.dataset.region;
-          renderSlot();
-          renderPages();
-        });
+      const scaleClass = s.verified ? "is-ok" : "is-warn";
+      const scaleText = s.verified ? s.scale : `${s.scale}, not checked`;
+      identityEl.innerHTML = `
+        <span class="name">${s.name}</span>
+        <span class="scale ${scaleClass}">${scaleText}</span>
+        <button type="button" id="set-scale" ${s.verified ? "hidden" : ""}>Set scale</button>`;
+      identityEl.querySelector("#set-scale")?.addEventListener("click", () => {
+        s.verified = true;
+        renderIdentity();
       });
     }
 
-    document.querySelector(".view-toggle").addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      for (const b of document.querySelectorAll(".view-toggle button")) b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-      renderSlot();
+    function renderList() {
+      if (!drawn) {
+        listEl.innerHTML = NOT_DRAWN.map((p) => `<div class="other-row">${p.name}</div>`).join("");
+        return;
+      }
+      const parts = [];
+      for (const l of LEVELS) {
+        const here = SHEETS.filter((s) => s.level === l.id);
+        if (!here.length) continue;
+        parts.push(`<p class="group-name">${l.name}</p>`);
+        for (const s of here) {
+          const on = s.id === current && s.level === level;
+          parts.push(`<div class="sheet-line">
+            <button type="button" class="row" data-sheet="${s.id}" ${on ? 'aria-current="true"' : ""}>
+              <span class="dot">${on ? "●" : "○"}</span>
+              <span class="label">${s.name}</span>
+            </button>
+            <button type="button" class="eye" data-eye="${s.id}" aria-pressed="${s.shown ? "true" : "false"}" aria-label="${s.shown ? "Hide" : "Show"} ${s.name}" title="${s.shown ? "Hide this sheet" : "Draw this sheet"}">${s.shown ? "👁" : "◌"}</button>
+          </div>`);
+        }
+      }
+      listEl.innerHTML = parts.join("");
+    }
+
+    function goLevel(id) {
+      level = id;
+      const s = showingOn(id);
+      current = s ? s.id : current;
+      renderLevels();
+      renderIdentity();
+      renderList();
+    }
+
+    function goSheet(id) {
+      const s = sheetOn(id);
+      if (!s) return;
+      level = s.level;
+      current = s.id;
+      renderLevels();
+      renderIdentity();
+      renderList();
+    }
+
+    levelsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-level]");
+      if (btn) goLevel(btn.dataset.level);
+    });
+    listEl.addEventListener("click", (e) => {
+      const eye = e.target.closest("[data-eye]");
+      if (eye) {
+        const s = sheetOn(eye.dataset.eye);
+        s.shown = !s.shown;
+        renderList();
+        return;
+      }
+      const row = e.target.closest("[data-sheet]");
+      if (row) goSheet(row.dataset.sheet);
     });
 
-    document.querySelector(".sheets-tabs").addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      const tabs = [...document.querySelectorAll(".sheets-tabs button")];
-      for (const b of tabs) b.setAttribute("aria-selected", b === btn ? "true" : "false");
-      drawnTab = tabs.indexOf(btn) === 0;
-      renderPages();
+    document.getElementById("tab-drawn").addEventListener("click", () => {
+      drawn = true;
+      document.getElementById("tab-drawn").setAttribute("aria-selected", "true");
+      document.getElementById("tab-other").setAttribute("aria-selected", "false");
+      renderList();
+    });
+    document.getElementById("tab-other").addEventListener("click", () => {
+      drawn = false;
+      document.getElementById("tab-drawn").setAttribute("aria-selected", "false");
+      document.getElementById("tab-other").setAttribute("aria-selected", "true");
+      renderList();
     });
 
-    renderSlot();
-    renderPages();
+    goLevel("site");
   </script>
 </body>
 </html>

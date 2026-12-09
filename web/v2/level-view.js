@@ -907,7 +907,7 @@ function drawStack(levels, selectedId) {
   const zLo = Math.min(0, ...zs) - 0.4;
   const zHi = Math.max(0, ...zs) + 0.5;
   const span = zHi - zLo || 1;
-  const px = Math.min(44, Math.max(22, 300 / span));
+  const px = Math.min(24, Math.max(16, 190 / span));
   const top = 16;
   const height = top + span * px + 20;
   const yOf = (z) => top + (zHi - z) * px;
@@ -915,7 +915,7 @@ function drawStack(levels, selectedId) {
   const r0 = Math.min(...runs);
   const r1 = Math.max(...runs);
   const stepped = r1 - r0 > 0.04;
-  const barW = stepped ? 26 : 44;
+  const barW = stepped ? 30 : 52;
   const xLeft = 6;
   const xRight = 104;
   const xOf = (run) => (stepped
@@ -960,12 +960,12 @@ function drawGaps(items, yOf) {
   for (let i = 0; i < order.length - 1; i += 1) {
     const lo = order[i];
     const hi = order[i + 1];
-    if (Math.abs(hi.y - lo.y) < 34) continue;
+    if (Math.abs(hi.y - lo.y) < 24) continue;
     const z = (lo.elevation + hi.elevation) / 2;
     gaps.push({ z, y: yOf(z), y0: lo.y - 12, y1: hi.y + 12 });
   }
   const top = order[order.length - 1];
-  if (top && top.y > 36) gaps.push({ z: top.elevation + 3, y: 14, y0: 4, y1: top.y - 12 });
+  if (top && top.y > 24) gaps.push({ z: top.elevation + 3, y: 14, y0: 4, y1: top.y - 12 });
   return gaps;
 }
 
@@ -1031,6 +1031,14 @@ export function levelsStackSvg(stack) {
 
 function drawStackSvg(stack) {
   const parts = [];
+  const spineOrder = [...stack.items].sort((a, b) => a.y - b.y);
+  if (spineOrder.length) {
+    let spine = `M ${stackNum(spineOrder[0].x)} ${stackNum(spineOrder[0].y)}`;
+    for (let i = 1; i < spineOrder.length; i += 1) {
+      spine += ` V ${stackNum(spineOrder[i].y)} H ${stackNum(spineOrder[i].x)}`;
+    }
+    parts.push(`<path class="section-spine" fill="none" pointer-events="none" d="${spine}" />`);
+  }
   parts.push(`<line class="grade" pointer-events="none" x1="4" y1="${stackNum(stack.gradeY)}" x2="${stack.xRight}" y2="${stackNum(stack.gradeY)}" />`);
   for (const it of stack.items) {
     const on = it.selected ? "on" : "";

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Levels — practical navigator</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; min-height: 100%;
+      background: var(--bg-primary); color: var(--ink);
+      font: 15px/1.35 var(--font-ui);
+    }
+    body { padding: 28px 32px 56px; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    h1 {
+      margin: 0 0 6px; font: 500 1.55rem/1.2 var(--font-display);
+    }
+    .lede {
+      max-width: 74ch; margin: 0 0 18px; color: var(--ink-soft); line-height: 1.45;
+    }
+    .presets {
+      display: inline-flex; margin-bottom: 22px; overflow: hidden;
+      border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: #fff;
+    }
+    .presets button {
+      padding: 6px 12px; border: 0; border-right: 1px solid var(--hairline);
+      background: transparent; color: var(--ink-soft);
+    }
+    .presets button:last-child { border-right: 0; }
+    .presets button[aria-pressed="true"] { background: var(--chrome); color: #fff; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--copper); outline-offset: -2px;
+    }
+
+    .stage {
+      display: grid; grid-template-columns: 340px minmax(0, 1fr);
+      gap: 36px; align-items: start; max-width: 1000px;
+    }
+    .widget {
+      width: 340px; border: 1px solid var(--hairline-strong);
+      background: #fff; box-shadow: var(--lift-1);
+    }
+    .widget-header {
+      display: flex; justify-content: space-between; gap: 12px;
+      padding: 10px 12px 11px; background: var(--chrome); color: #fff;
+    }
+    .eyebrow {
+      margin: 0 0 2px; color: rgba(255,255,255,.62);
+      font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    }
+    .cut-name { margin: 0; font-size: 1.02rem; font-weight: 700; }
+    .cut-meta {
+      margin: 2px 0 0; color: rgba(255,255,255,.76);
+      font-size: .82rem; font-variant-numeric: tabular-nums;
+    }
+    .count {
+      align-self: start; min-width: 26px; padding: 2px 7px; border-radius: 99px;
+      background: rgba(255,255,255,.12); text-align: center;
+      font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    .body { padding: 10px 10px 11px; }
+    .seg {
+      display: flex; margin-bottom: 10px; overflow: hidden;
+      border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm);
+    }
+    .seg button {
+      flex: 1; padding: 5px 8px; border: 0; background: #fff;
+      color: var(--ink-soft); font-size: .86rem;
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--copper-tint-8); color: var(--copper); font-weight: 700;
+    }
+    .column-head {
+      display: grid; grid-template-columns: 32px 34px minmax(0,1fr) 58px 30px;
+      align-items: end; min-height: 24px; padding: 0 2px;
+      color: var(--ink-muted); font-size: 10px; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase;
+    }
+    .column-head .elev-head { grid-column: 4; text-align: right; }
+    .column-head .show-head { grid-column: 5; text-align: center; letter-spacing: 0; }
+
+    .navigator {
+      display: grid; grid-template-columns: 32px minmax(0,1fr);
+      min-height: 132px; max-height: 360px;
+      border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);
+    }
+    .overview {
+      position: relative; border-right: 1px solid var(--hairline);
+      background: linear-gradient(90deg, transparent 15px, rgba(1,28,64,.08) 15px, rgba(1,28,64,.08) 16px, transparent 16px);
+    }
+    .overview button {
+      position: absolute; left: 3px; width: 25px; height: 12px; margin-top: -6px;
+      padding: 0; border: 0; background: transparent;
+    }
+    .overview button::before {
+      content: ""; position: absolute; left: 8px; top: 5px;
+      width: 9px; border-top: 2px solid var(--ink-soft);
+    }
+    .overview button.floor::before { width: 15px; left: 5px; border-color: var(--ink); }
+    .overview button.ground::before { border-color: #3a6f8f; }
+    .overview button.current::before {
+      width: 19px; left: 3px; border-color: var(--copper); border-top-width: 3px;
+    }
+    .rows {
+      min-height: 132px; max-height: 360px; overflow: auto;
+      margin: 0; padding: 0; list-style: none;
+    }
+    .row {
+      display: grid; grid-template-columns: 34px minmax(0,1fr) 58px 30px;
+      align-items: center; min-height: 36px; border-bottom: 1px solid var(--hairline);
+    }
+    .row:last-child { border-bottom: 0; }
+    .row-main {
+      grid-column: 1 / 4; display: grid;
+      grid-template-columns: 34px minmax(0,1fr) 58px;
+      align-items: center; align-self: stretch;
+      padding: 0 4px; border: 0; background: transparent; text-align: left;
+    }
+    .row-main:hover { background: var(--bg-hover); }
+    .row-main[aria-current="true"] {
+      background: var(--copper-tint-8); box-shadow: inset 2px 0 0 var(--copper);
+    }
+    .code {
+      color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .datum .name { color: var(--ink-soft); }
+    .elev {
+      color: var(--ink-soft); text-align: right; font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .row-main[aria-current="true"] .code,
+    .row-main[aria-current="true"] .name,
+    .row-main[aria-current="true"] .elev { color: var(--copper); font-weight: 700; }
+    .show {
+      display: grid; place-items: center; width: 30px; height: 36px;
+    }
+    .show input { width: 14px; height: 14px; margin: 0; accent-color: var(--copper); }
+    .actions {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding-top: 10px;
+    }
+    .add {
+      padding: 4px 9px; border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-sm); background: #fff; color: var(--ink);
+    }
+    .add:hover { border-color: var(--copper); color: var(--copper); }
+    .keys { color: var(--ink-muted); font-size: 11px; }
+    kbd {
+      padding: 0 4px; border: 1px solid var(--hairline-strong);
+      border-radius: 3px; background: #fff; font-size: 10px;
+    }
+    .notes h2 {
+      margin: 0 0 10px; font: 500 1.1rem/1.25 var(--font-display);
+    }
+    .notes ul { max-width: 62ch; margin: 0; padding-left: 18px; line-height: 1.5; }
+    .notes li { margin-bottom: 8px; }
+
+    @media (max-width: 760px) {
+      body { padding: 20px; }
+      .stage { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Levels — practical navigator</h1>
+  <p class="lede">
+    The list is deliberately compact and predictable for everyday navigation. A narrow overview keeps the whole building to scale without forcing the rows themselves apart.
+  </p>
+  <div class="presets" role="group" aria-label="Example building">
+    <button type="button" data-preset="house" aria-pressed="true">House, 5 levels</button>
+    <button type="button" data-preset="slope" aria-pressed="false">Slope, 8 levels</button>
+    <button type="button" data-preset="block" aria-pressed="false">Block, 15 levels</button>
+  </div>
+
+  <div class="stage">
+    <aside class="widget" aria-label="Levels">
+      <header class="widget-header">
+        <div>
+          <p class="eyebrow">Active level</p>
+          <p class="cut-name" id="cut-name"></p>
+          <p class="cut-meta" id="cut-meta"></p>
+        </div>
+        <span class="count" id="count"></span>
+      </header>
+      <div class="body">
+        <div class="seg" role="group" aria-label="Plan type">
+          <button type="button" data-plan="floor" aria-pressed="true">Floor plan</button>
+          <button type="button" data-plan="ceiling" aria-pressed="false">Ceiling plan</button>
+        </div>
+        <div class="column-head" aria-hidden="true">
+          <span>Level</span><span class="elev-head">mm from L0</span><span class="show-head">Show</span>
+        </div>
+        <div class="navigator" id="navigator">
+          <div class="overview" id="overview" aria-label="Building height overview"></div>
+          <ol class="rows" id="rows"></ol>
+        </div>
+        <div class="actions">
+          <button type="button" class="add" id="add">Add level</button>
+          <span class="keys"><kbd>↑</kbd> <kbd>↓</kbd> select</span>
+        </div>
+      </div>
+    </aside>
+    <section class="notes">
+      <h2>Why this is more practical</h2>
+      <ul>
+        <li><strong>Every target is a consistent size.</strong> Level selection no longer depends on the physical distance between storeys.</li>
+        <li><strong>Names stay visible.</strong> Code, name, elevation, and visibility form one compact row instead of separate floating columns.</li>
+        <li><strong>Scale still has a job.</strong> The left overview shows the building’s true proportions and doubles as quick navigation.</li>
+        <li><strong>It scales up cleanly.</strong> A house and a fifteen-level block use the same interaction; only the row list scrolls.</li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    const PRESETS = {
+      house: [
+        { id: "wp", code: "", name: "Wall plate", elevation: 5.7, floor: false },
+        { id: "l1", code: "L1", name: "First floor", elevation: 3, floor: true },
+        { id: "d1", code: "L1.1", name: "Window head", elevation: 2.1, floor: false },
+        { id: "l0", code: "L0", name: "Ground floor", elevation: 0, floor: true },
+        { id: "fnd", code: "00", name: "Foundation", elevation: -0.6, floor: true, foundation: true },
+      ],
+      slope: [
+        { id: "up", code: "05", name: "Upper floor", elevation: 6, floor: true },
+        { id: "l1", code: "04", name: "First floor", elevation: 4.5, floor: true },
+        { id: "land", code: "03a", name: "Landing", elevation: 3.45, floor: true },
+        { id: "ter", code: "03", name: "Terrace", elevation: 2.7, floor: true },
+        { id: "g", code: "02", name: "Ground floor", elevation: 1.5, floor: true },
+        { id: "low", code: "01", name: "Lower floor", elevation: 0, floor: true },
+        { id: "d1", code: "", name: "Site datum", elevation: -0.35, floor: false },
+        { id: "fnd", code: "00", name: "Foundation", elevation: -0.6, floor: true, foundation: true },
+      ],
+      block: Array.from({ length: 15 }, (_, i) => {
+        const n = 14 - i;
+        return {
+          id: "b" + n,
+          code: n === 0 ? "L0" : "L" + n,
+          name: n === 0 ? "Ground floor" : n === 14 ? "Roof" : "Level " + n,
+          elevation: n * 3.15,
+          floor: true,
+        };
+      }),
+    };
+
+    const rows = document.getElementById("rows");
+    const overview = document.getElementById("overview");
+    let levels = [];
+    let selectedId = "";
+    let plan = "floor";
+    let sequence = 1;
+
+    function fmtMm(metres) {
+      const mm = Math.round(metres * 1000);
+      const value = String(Math.abs(mm)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+      return mm < 0 ? "\u2212" + value : mm > 0 ? "+" + value : "0";
+    }
+
+    function esc(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[char]);
+    }
+
+    function selected() {
+      return levels.find(level => level.id === selectedId);
+    }
+
+    function mount(source) {
+      levels = source.map(level => ({ shown: true, ...level }));
+      selectedId = (levels.find(level => Math.abs(level.elevation) < .001) || levels[0]).id;
+      plan = "floor";
+      render();
+    }
+
+    function render() {
+      const current = selected();
+      const ordered = levels.slice().sort((a, b) => b.elevation - a.elevation);
+      rows.innerHTML = ordered.map(level => `
+        <li class="row ${level.floor ? "" : "datum"}">
+          <button type="button" class="row-main" data-id="${level.id}" aria-current="${level.id === selectedId}">
+            <span class="code">${esc(level.code || "")}</span>
+            <span class="name">${esc(level.name)}</span>
+            <span class="elev">${fmtMm(level.elevation)}</span>
+          </button>
+          <label class="show" title="Show ${esc(level.name)}">
+            <input type="checkbox" data-show="${level.id}" ${level.shown ? "checked" : ""} aria-label="Show ${esc(level.name)}" />
+          </label>
+        </li>
+      `).join("");
+
+      const low = Math.min(...levels.map(level => level.elevation));
+      const high = Math.max(...levels.map(level => level.elevation));
+      const span = high - low || 1;
+      overview.innerHTML = levels.map(level => {
+        const top = 7 + ((high - level.elevation) / span) * 86;
+        const classes = [
+          level.floor ? "floor" : "",
+          Math.abs(level.elevation) < .001 ? "ground" : "",
+          level.id === selectedId ? "current" : "",
+        ].join(" ");
+        return `<button type="button" class="${classes}" data-id="${level.id}" style="top:${top}%"
+          title="${esc(level.name)}, ${fmtMm(level.elevation)} mm"></button>`;
+      }).join("");
+
+      document.getElementById("cut-name").textContent = `${current.code ? current.code + "  " : ""}${current.name}`;
+      document.getElementById("cut-meta").textContent =
+        `${plan === "floor" ? "Floor plan" : "Ceiling plan"} · ${fmtMm(current.elevation)} mm from L0`;
+      document.getElementById("count").textContent = levels.length;
+      for (const button of document.querySelectorAll("[data-plan]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.plan === plan));
+      }
+      const activeRow = rows.querySelector(`[data-id="${selectedId}"]`);
+      if (activeRow) activeRow.scrollIntoView({ block: "nearest" });
+    }
+
+    function select(id) {
+      if (!levels.some(level => level.id === id)) return;
+      selectedId = id;
+      render();
+    }
+
+    document.getElementById("navigator").addEventListener("click", event => {
+      const target = event.target.closest("button[data-id]");
+      if (target) select(target.dataset.id);
+    });
+
+    rows.addEventListener("change", event => {
+      const box = event.target.closest("input[data-show]");
+      if (!box) return;
+      const level = levels.find(item => item.id === box.dataset.show);
+      if (level) level.shown = box.checked;
+    });
+
+    document.querySelector(".seg").addEventListener("click", event => {
+      const button = event.target.closest("[data-plan]");
+      if (!button) return;
+      plan = button.dataset.plan;
+      render();
+    });
+
+    document.querySelector(".presets").addEventListener("click", event => {
+      const button = event.target.closest("[data-preset]");
+      if (!button) return;
+      for (const item of document.querySelectorAll(".presets button")) {
+        item.setAttribute("aria-pressed", String(item === button));
+      }
+      mount(PRESETS[button.dataset.preset]);
+    });
+
+    document.getElementById("add").addEventListener("click", () => {
+      const current = selected();
+      const elevation = Math.round((current.elevation + 3) * 1000) / 1000;
+      const level = {
+        id: "new-" + sequence++, code: "", name: "New level",
+        elevation, floor: false, shown: true,
+      };
+      levels.push(level);
+      selectedId = level.id;
+      render();
+    });
+
+    document.addEventListener("keydown", event => {
+      if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+      const ordered = levels.slice().sort((a, b) => a.elevation - b.elevation);
+      const at = ordered.findIndex(level => level.id === selectedId);
+      const next = event.key === "ArrowUp" ? at + 1 : at - 1;
+      if (next < 0 || next >= ordered.length) return;
+      event.preventDefault();
+      select(ordered[next].id);
+    });
+
+    mount(PRESETS.house);
+  </script>
+</body>
+</html>

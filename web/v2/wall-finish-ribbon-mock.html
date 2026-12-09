@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wall finish ribbon</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg-primary); color: var(--ink); font-family: var(--font-ui); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    body { padding: 28px 32px 48px; }
+    h1 { font-family: var(--font-display); font-weight: 500; font-size: 1.55rem; margin: 0 0 6px; }
+    .lede { color: var(--ink-soft); max-width: 78ch; margin: 0 0 16px; line-height: 1.45; }
+    .lede strong { color: var(--ink); font-weight: 600; }
+
+    .presets { display: inline-flex; margin: 0 0 18px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
+    .presets button { border: 0; background: transparent; padding: 6px 12px; color: var(--ink-soft); }
+    .presets button[aria-pressed="true"] { background: var(--chrome); color: #fff; }
+    .presets button:focus-visible { outline: 2px solid var(--copper); outline-offset: -2px; }
+
+    .frame {
+      border: 1px solid var(--hairline-strong);
+      background: #fff;
+      box-shadow: var(--lift-1);
+      max-width: 1180px;
+    }
+
+    /* Ribbon, matched to the live one: grey tab row, 104px function row. */
+    .ribbon { font-family: "Segoe UI", system-ui, sans-serif; background: #fff; border-bottom: 1px solid var(--hairline-strong); }
+    .ribbon-tabrow { display: flex; align-items: flex-end; gap: 2px; padding: 4px 14px 0; background: #E8EBEE; }
+    .tab {
+      border: 0;
+      border-radius: 4px 4px 0 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 16px 6px;
+    }
+    .tab:hover:not(.active) { background: #fff; }
+    .tab.active { background: var(--copper); color: #fff; }
+    .tab.tab-context { margin: 0 4px; background: #d7ebc8; color: #245c28; }
+    .tab.tab-context.active { background: #7fba5a; color: #10280f; }
+
+    .ribbon-functions {
+      display: flex;
+      align-items: stretch;
+      height: 104px;
+      padding: 8px 18px 6px;
+      background: #eef6e8;
+      box-shadow: inset 0 2px 0 #6eaf4a;
+      overflow-x: auto;
+    }
+    .group {
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      justify-content: flex-end;
+      gap: 4px;
+      padding: 0 12px;
+      border-right: 1px solid #cfe3c0;
+    }
+    .group[hidden] { display: none !important; }
+    .group:first-child { padding-left: 0; }
+    .group:last-child { border-right: none; }
+    .group-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      text-align: center;
+      line-height: 1.2;
+    }
+    .items { display: flex; align-items: center; gap: 2px; flex: 1; min-height: 0; }
+
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 0.74rem;
+      color: #011C40;
+      white-space: nowrap;
+    }
+    .item.large {
+      flex-direction: column;
+      justify-content: center;
+      align-self: stretch;
+      height: auto;
+      min-width: 56px;
+      gap: 4px;
+      padding: 6px 8px;
+      font-size: 0.72rem;
+      line-height: 1.1;
+    }
+    .item svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .item.large svg { width: 28px; height: 28px; }
+    .item:hover:not(.on) { background: rgba(1, 28, 64, 0.06); }
+    .item.on {
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 1px 2px rgba(1, 28, 64, 0.12), 0 0 0 1px rgba(1, 28, 64, 0.1);
+    }
+    .item:focus-visible, .field input:focus-visible, .field select:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(1, 28, 64, 0.08);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 5px;
+      padding-top: 2px;
+    }
+    .field .name {
+      font-size: 0.62rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      line-height: 1;
+    }
+    .field .hint { font-size: 0.68rem; color: var(--ink-muted); margin-top: -2px; }
+    .unit {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .unit input, .field select {
+      height: 28px;
+      border: 1px solid rgba(1, 28, 64, 0.16);
+      border-radius: 4px;
+      background: #fff;
+      font-size: 0.78rem;
+    }
+    .unit input {
+      width: 5.6rem;
+      padding: 0 2.1rem 0 8px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .unit span {
+      position: absolute;
+      right: 8px;
+      font-size: 0.68rem;
+      color: var(--ink-soft);
+      pointer-events: none;
+    }
+    .field select { padding: 0 8px; min-width: 8.5rem; }
+    .field input[type="text"] {
+      height: 28px;
+      width: 9rem;
+      padding: 0 8px;
+      border: 1px solid rgba(1, 28, 64, 0.16);
+      border-radius: 4px;
+      background: #fff;
+      font-size: 0.78rem;
+    }
+
+    /* What is left under the plan once the header buttons have moved. */
+    .column { display: flex; flex-direction: column; height: 420px; background: var(--bg-primary); }
+    .plan {
+      flex: 1 1 auto;
+      min-height: 0;
+      background:
+        linear-gradient(rgba(1, 28, 64, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(1, 28, 64, 0.04) 1px, transparent 1px),
+        #f7f4ee;
+      background-size: 24px 24px;
+    }
+    .elev {
+      flex: 0 0 50%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: #f8f4ed;
+      border-top: 1px solid rgba(1, 28, 64, 0.25);
+      padding: 8px 12px 10px;
+    }
+    .elev-title {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .elev svg { flex: 1; width: 100%; min-height: 0; }
+    .status {
+      margin: 0;
+      padding: 6px 14px;
+      background: #fff;
+      border-top: 1px solid var(--hairline);
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+      min-height: 32px;
+    }
+    .status strong { color: var(--ink); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Wall finish ribbon</h1>
+  <p class="lede">While a wall face is open, its commands sit on <strong>Modify | Wall finish</strong>. The function row stays 104px. The elevation keeps one line: the wall, the side, and the size. <strong>Show on plan</strong> lights up while that side is flashing, and the sentence goes to the status bar. Choose <strong>Finish selected</strong> to see Type and Product join the row.</p>
+  <div class="presets" role="group" aria-label="What is selected">
+    <button type="button" data-state="face" aria-pressed="true">Face open</button>
+    <button type="button" data-state="finish" aria-pressed="false">Finish selected</button>
+  </div>
+
+  <div class="frame">
+    <div class="ribbon">
+      <div class="ribbon-tabrow" role="tablist">
+        <button type="button" class="tab" role="tab">Build</button>
+        <button type="button" class="tab" role="tab">Document</button>
+        <button type="button" class="tab" role="tab">Modify</button>
+        <button type="button" class="tab tab-context active" role="tab" aria-selected="true">Modify | Wall finish · Masonry wall, left</button>
+        <button type="button" class="tab" role="tab">Output</button>
+        <button type="button" class="tab" role="tab">Check</button>
+      </div>
+      <div class="ribbon-functions">
+        <div class="group">
+          <div class="items">
+            <button type="button" class="item large" title="Stop and go back to selecting (Esc).">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H14"/><path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/></svg>
+              <span>Exit</span>
+            </button>
+          </div>
+          <div class="group-label">Select</div>
+        </div>
+
+        <div class="group">
+          <div class="items">
+            <button type="button" class="item large" title="Add a finish, then choose where it goes. Nothing is added until then.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 9v6M9 12h6"/></svg>
+              <span>Add a finish</span>
+            </button>
+            <button type="button" class="item" title="Choose a foundation for this wall.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v9M15 3v9"/><path d="M5 14h14v5H5z" stroke-dasharray="2.5 2"/><path d="M12 6v4M10 8h4"/></svg>
+              <span>+ Foundation</span>
+            </button>
+          </div>
+          <div class="group-label">Finish</div>
+        </div>
+
+        <div class="group">
+          <div class="items">
+            <button type="button" class="item" title="View the other face of this wall.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M8 8 4 12l4 4M16 8l4 4-4 4"/></svg>
+              <span>Flip face</span>
+            </button>
+            <button type="button" class="item" title="Line this elevation up with the wall on the plan.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M8 4v16" stroke-dasharray="2 2"/><path d="M12 8h8M16 12l4-4M16 4l4 4"/></svg>
+              <span>Align to drawing</span>
+            </button>
+            <button type="button" class="item" title="Fit the whole wall in the elevation.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v4M15 4h4v4M9 20H5v-4M15 20h4v-4"/><rect x="8" y="8" width="8" height="8"/></svg>
+              <span>Fit whole wall</span>
+            </button>
+            <button type="button" class="item on" id="show-plan" aria-pressed="true" title="Show this side of the wall on the plan.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14"/><path d="M4 12h16" stroke-width="2.4"/></svg>
+              <span>Show on plan</span>
+            </button>
+            <button type="button" class="item" title="Move this elevation to its own window, for a second monitor.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="10" height="8" rx="1"/><rect x="14" y="10" width="7" height="8" rx="1"/><path d="M6 18h4"/></svg>
+              <span>Second screen</span>
+            </button>
+          </div>
+          <div class="group-label">View</div>
+        </div>
+
+        <div class="group">
+          <div class="items">
+            <label class="field" title="A guideline, millimetres down from the top of the wall.">
+              <span class="name">Down from top</span>
+              <span class="unit">
+                <input type="text" inputmode="decimal" placeholder="0" aria-label="Guideline, millimetres down from the top of the wall" />
+                <span>mm</span>
+              </span>
+            </label>
+          </div>
+          <div class="group-label">Guide</div>
+        </div>
+
+        <div class="group" id="this-finish" hidden>
+          <div class="items">
+            <label class="field">
+              <span class="name">Type</span>
+              <select aria-label="Finish type">
+                <option>Plaster</option>
+                <option>Paint</option>
+                <option>Tile</option>
+              </select>
+              <span class="hint">From the wall type</span>
+            </label>
+            <label class="field">
+              <span class="name">Product</span>
+              <input type="text" value="" placeholder="Product" aria-label="Product" />
+            </label>
+          </div>
+          <div class="group-label">This finish</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="column">
+      <div class="plan" aria-hidden="true"></div>
+      <div class="elev">
+        <p class="elev-title">This wall · Left side · 5200 × 2100 mm</p>
+        <svg viewBox="0 0 640 180" preserveAspectRatio="xMidYMid meet" aria-label="Wall elevation">
+          <rect x="70" y="28" width="500" height="124" fill="#fff" stroke="#011C40" stroke-width="1.6"/>
+          <rect x="150" y="62" width="70" height="90" fill="#f3eee4" stroke="#011C40" stroke-width="1.2"/>
+          <rect x="360" y="70" width="90" height="48" fill="#d5e4ef" stroke="#011C40" stroke-width="1.2"/>
+          <path d="M70 28h500" stroke="#941519" stroke-width="2"/>
+          <text x="320" y="22" text-anchor="middle" fill="#3E5168" font-size="11" font-family="Segoe UI, sans-serif">2100</text>
+          <text x="320" y="168" text-anchor="middle" fill="#3E5168" font-size="11" font-family="Segoe UI, sans-serif">5200</text>
+        </svg>
+      </div>
+    </div>
+    <p class="status" id="status"><strong>Flashing the left side</strong> of Masonry wall 110mm on the plan.</p>
+  </div>
+
+  <script>
+    const finish = document.getElementById("this-finish");
+    const show = document.getElementById("show-plan");
+    const status = document.getElementById("status");
+
+    document.querySelector(".presets").addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      for (const other of event.currentTarget.querySelectorAll("button")) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      }
+      finish.hidden = button.dataset.state !== "finish";
+    });
+
+    show.addEventListener("click", () => {
+      const on = show.classList.toggle("on");
+      show.setAttribute("aria-pressed", on ? "true" : "false");
+      status.innerHTML = on
+        ? "<strong>Flashing the left side</strong> of Masonry wall 110mm on the plan."
+        : "";
+    });
+  </script>
+</body>
+</html>

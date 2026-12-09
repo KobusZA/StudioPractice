@@ -20,25 +20,27 @@ export const FAVOURITE_CATALOG = [
   {
     id: "section-screen",
     command: "section-screen",
-    label: "Sections window",
+    label: "Saved sections",
     svg: '<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 12h16"/><path d="M8 9l-2 3 2 3M16 9l2 3-2 3"/>',
   },
   {
     id: "view-3d",
     command: "view-3d",
     label: "3D",
+    // Two letters fit the rail tile. The cube alone is a view; the letters say which.
+    caption: "3D",
     svg: '<path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
   },
   {
     id: "boq",
     command: "boq",
-    label: "BOQ",
+    label: "Bill of quantities",
     svg: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
   },
   {
     id: "bom",
     command: "bom",
-    label: "BOM",
+    label: "Bill of materials",
     svg: '<path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   },
   {
@@ -154,12 +156,18 @@ export function renderFavouriteButtons(ids) {
   return ids
     .map((id) => catalogItem(id))
     .filter(Boolean)
-    .map((item) => (
-      `<button type="button" class="app-rail-item" data-rail-command="${item.command}" data-favourite-id="${item.id}" title="${escapeHtml(item.label)}">`
-      + `<svg viewBox="0 0 24 24" aria-hidden="true">${item.svg}</svg>`
-      + `<span class="visually-hidden">${escapeHtml(item.label)}</span>`
-      + `</button>`
-    ))
+    .map((item) => {
+      const name = escapeHtml(item.label);
+      const written = item.caption
+        ? `<span class="app-rail-caption">${escapeHtml(item.caption)}</span>`
+        : `<span class="visually-hidden">${name}</span>`;
+      return (
+        `<button type="button" class="app-rail-item${item.caption ? " has-caption" : ""}" data-rail-command="${item.command}" data-favourite-id="${item.id}" title="${name}">`
+        + `<svg viewBox="0 0 24 24" aria-hidden="true">${item.svg}</svg>`
+        + written
+        + `</button>`
+      );
+    })
     .join("");
 }
 

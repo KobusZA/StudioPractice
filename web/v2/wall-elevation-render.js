@@ -23,6 +23,8 @@ import { archVoidPolygon } from "./arch-head.js";
 
 const PAD = 14;
 const HANDLE = 5;
+/** Room under the floor line for the length caption. */
+const LINKED_CAPTION = 16;
 
 /** Four corner handles, named by station. `xOf` carries a mirrored face, so the
  *  left station can sit on the right of the screen and the handle still edits it. */
@@ -106,6 +108,38 @@ export function clampElevationView(fit, view, width, height) {
     panX: clamp(left0, fit.spanX * zoom, Number(view?.panX) || 0, width),
     panY: clamp(fit.top, fit.spanY * zoom, Number(view?.panY) || 0, height),
   };
+}
+
+/**
+ * Metres from the lowest footing or nearby level to the highest guide.
+ * The open strip uses this, at the plan's scale, to be only as tall as the
+ * drawing. `offer` is the footing still being chosen, included when the
+ * strip will draw it.
+ */
+export function elevationWorldSpan(model, { offer = null } = {}) {
+  if (!model) return null;
+  const guide = model.guide && Number.isFinite(model.guide.elevation) ? model.guide : null;
+  const spanTop = Math.max(model.top, guide?.elevation ?? model.top);
+  const near = (model.levels || []).filter((l) => l.elevation >= model.base - 0.6 && l.elevation <= spanTop + 0.6);
+  const footBases = (model.foundations || []).map((f) => f.base);
+  if (offer) footBases.push(offer.base);
+  const zLo = Math.min(model.base, ...footBases, ...near.map((l) => l.elevation)) - 0.1;
+  const zHi = Math.max(spanTop, ...near.map((l) => l.elevation)) + 0.2;
+  const footing = Math.max(
+    0,
+    ...((model.foundations || []).map((f) => model.base - f.base)),
+    offer ? Number(offer.depth) || 0 : 0,
+  );
+  return { zLo, zHi, footing };
+}
+
+/** Pixel height of the drawing for a plan-linked face. A taller strip is empty
+ *  white: the face is drawn at `scale`, which is the plan's scale. */
+export function linkedElevationBodyPx(model, scale) {
+  if (!model || !(scale > 0)) return 0;
+  const span = elevationWorldSpan(model, { offer: model.foundationOffer || null });
+  if (!span) return 0;
+  return Math.ceil((span.zHi - span.zLo) * scale + PAD + LINKED_CAPTION);
 }
 
 /**
@@ -992,7 +1026,7 @@ function drawCoatMarks(parts, model, xOf, yOf) {
         const pts = inset.map(([x, y]) => `${x},${y}`).join(" ");
         const colour = esc(band.fill || finishSwatch(band.category));
         const name = esc(band.label || FINISH_CATEGORIES[band.category]?.label || "Finish");
-        parts.push(`<polygon points="${pts}" fill="none" stroke="#fffdf8" stroke-width="3.5" class="elev-coat-halo" pointer-events="none"/>`);
+        parts.push(`<polygon points="${pts}" fill="none" stroke="#FFFFFF" stroke-width="3.5" class="elev-coat-halo" pointer-events="none"/>`);
         parts.push(`<polygon points="${pts}" fill="none" stroke="${colour}" stroke-width="1.25" class="elev-coat-line" pointer-events="none"><title>${name} is under the finish on top</title></polygon>`);
       });
     }
@@ -1030,14 +1064,11 @@ export function elevationSvg(model, { width, height, interactive = false, select
 
   // The next floor or the roof stays in frame even when the wall stops short
   // of it, so a shorter wall is still read against that line.
-  const guide = model.guide && Number.isFinite(model.guide.elevation) ? model.guide : null;
-  const spanTop = Math.max(model.top, guide?.elevation ?? model.top);
-  const near = model.levels.filter((l) => l.elevation >= model.base - 0.6 && l.elevation <= spanTop + 0.6);
   const offer = interactive && model.foundationOffer ? model.foundationOffer : null;
-  const footBases = (model.foundations || []).map((f) => f.base);
-  if (offer) footBases.push(offer.base);
-  const zLo = Math.min(model.base, ...footBases, ...near.map((l) => l.elevation)) - 0.1;
-  const zHi = Math.max(spanTop, ...near.map((l) => l.elevation)) + 0.2;
+  const span = elevationWorldSpan(model, { offer });
+  const zLo = span.zLo;
+  const zHi = span.zHi;
+  const guide = model.guide && Number.isFinite(model.guide.elevation) ? model.guide : null;
   // Span the same width as the level lines. The open elevation keeps a strip
   // on the left for the height figure; the preview uses the whole graph.
   const x0 = interactive ? Math.max(PAD / 2, 32) : PAD / 2;
@@ -1052,11 +1083,7 @@ export function elevationSvg(model, { width, height, interactive = false, select
   if (locked) {
     // The floor is the anchor. A footing under it keeps its own height, and
     // is clipped once it no longer fits beneath that floor.
-    const footing = Math.max(
-      0,
-      ...((model.foundations || []).map((f) => model.base - f.base)),
-      offer ? Number(offer.depth) || 0 : 0,
-    );
+    const footing = span.footing;
     let originY = H - PAD - footing * planScale;
     if (originY < PAD) originY = H - PAD;
     fit = {
@@ -1104,6 +1131,7 @@ export function elevationSvg(model, { width, height, interactive = false, select
   const hatch = interactive ? "a" : "b";
   parts.push(`<defs>
     <pattern id="elev-rule-${hatch}" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8 L8 0" stroke="#5c5348" stroke-width="1"/></pattern>
+    <pattern id="elev-conc-${hatch}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#9AA8B8" stroke-width="0.9" stroke-opacity="0.45"/></pattern>
   </defs>`);
   parts.push(`<rect x="0" y="0" width="${W}" height="${H}" class="elev-bg"/>`);
 
@@ -1149,8 +1177,13 @@ export function elevationSvg(model, { width, height, interactive = false, select
     const fh = (f.top - f.base) * scaleY;
     if (fw < 1 || fh < 1) continue;
     parts.push(`<rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" class="elev-foundation" data-elev-foundation="${esc(f.id)}"><title>${esc(f.name)}</title></rect>`);
+    parts.push(`<rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="url(#elev-conc-${hatch})" class="elev-foundation-hatch" pointer-events="none"/>`);
+    parts.push(`<line x1="${fx}" x2="${fx + fw}" y1="${fy + fh}" y2="${fy + fh}" class="elev-foundation-base" pointer-events="none"/>`);
     if (fh >= 14 && fw >= 36) {
-      parts.push(`<text x="${fx + fw / 2}" y="${fy + fh / 2 + 4}" text-anchor="middle" class="elev-dim" pointer-events="none">${mm(f.depth)}</text>`);
+      const depth = mm(f.depth);
+      const tw = String(depth).length * 6.5 + 8;
+      parts.push(`<rect x="${fx + fw / 2 - tw / 2}" y="${fy + fh / 2 - 7}" width="${tw}" height="14" rx="2" class="elev-foundation-tag" pointer-events="none"/>`);
+      parts.push(`<text x="${fx + fw / 2}" y="${fy + fh / 2 + 4}" text-anchor="middle" class="elev-dim" pointer-events="none">${depth}</text>`);
     }
   }
   if (offer) {

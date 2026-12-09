@@ -225,14 +225,16 @@ test("an open finish picture has its own short tab, and can name what it shows",
   const wall = wallFinishTab();
   assert.equal(wall.key, "wall-finish");
   assert.equal(wall.label, "Wall finish");
-  assert.deepEqual(wall.groups[0].items.map((i) => i.id), ["add-finish", "flip-face", "second-screen", "finish-done"]);
+  // Add a finish, Flip face and Second screen are the real face-header
+  // buttons, mounted onto this row by ui.js (FACE_RIBBON_GROUPS), not
+  // declared as items here — only Done has no header twin.
+  assert.deepEqual(wall.groups[0].items.map((i) => i.id), ["finish-done"]);
   assert.equal(wallFinishTab("230 Brick, Kitchen side").label, "Wall finish · 230 Brick, Kitchen side");
   const floor = floorFinishTab();
   assert.equal(floor.key, "floor-finish");
   assert.equal(floor.label, "Floor finish");
-  assert.deepEqual(floor.groups[0].items.map((i) => i.id), ["add-finish", "second-screen", "finish-done"]);
+  assert.deepEqual(floor.groups[0].items.map((i) => i.id), ["finish-done"]);
   assert.equal(floorFinishTab("Kitchen").label, "Floor finish · Kitchen");
-  assert.equal(ribbonItems().get("add-finish").label, "Add a finish");
   assert.equal(ribbonItems().get("finish-done").label, "Done");
 });
 

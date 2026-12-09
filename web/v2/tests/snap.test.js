@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { emptyDoc, rectShape } from "../model.js";
-import { ALIGN_ORIGIN_MAX_M, GAP_MAX_M, applyNicePoint, bestEndpointSnap, bestLinearMoveSnap, chainAngleJump, collectSnapEdges, collectSnapTargets, faceCorners, faceEdges, isExactPointSnap, nearestAlignments, probeAlongEdge, probeAlongOccupiedEdge, probeDirection, resolveProbes, snapCoord, snapEdgeToLine, snapLengthFrom, snapLinearEnd, snapNiceDelta, snapPoint, snapToFace } from "../snap.js";
+import { ALIGN_ORIGIN_MAX_M, GAP_MAX_M, applyNicePoint, bestEndpointSnap, bestLinearMoveSnap, chainAngleJump, collectSnapEdges, collectSnapTargets, faceCorners, faceEdges, isExactPointSnap, nearestAlignments, probeAlongEdge, probeAlongOccupiedEdge, probeDirection, resolveProbes, snapCoord, snapDraggedOutlineCorner, snapEdgeToLine, snapLengthFrom, snapLinearEnd, snapNiceDelta, snapOutlineCorner, snapPoint, snapToFace } from "../snap.js";
 
 function docWithWall(x1, y1, x2, y2, id = "s1") {
   const doc = emptyDoc();
@@ -872,4 +872,80 @@ test("another wall's line wins over the angle jump", () => {
   const cross = point.x * uy - point.y * ux;
   assert.ok(Math.abs(cross) < 1e-8, cross);
   assert.equal(point.jump, null);
+});
+
+const outlineOpts = { originsX: [0], originsY: [0], tolWorld: 0.02, lines: [], minStep: 0.001 };
+
+test("the first side of an outline snaps straight", () => {
+  const from = { x: 0, y: 0 };
+  const p = aim(3, 2);
+  const point = snapOutlineCorner(p.x, p.y, { ...outlineOpts, from, corners: [] });
+  assert.ok(Math.abs(point.y) < 1e-9, point.y);
+  assert.ok(point.x > 1);
+});
+
+test("the next side of an outline snaps square to the one just drawn", () => {
+  const from = { x: 2, y: 0 };
+  const prev = { x: 2, y: 0 };
+  const p = aim(87, 2);
+  const point = snapOutlineCorner(from.x + p.x, from.y + p.y, { ...outlineOpts, from, prev, corners: [{ x: 0, y: 0 }] });
+  assert.ok(Math.abs(point.x - from.x) < 1e-6, point.x);
+  assert.ok(point.y > 1);
+});
+
+test("the third corner meets the first, so the far side is not left slanted", () => {
+  // 100 mm high over 1.5 m is about 3.8°, inside the catch and outside a 10 px magnet.
+  const from = { x: 1.5, y: 0 };
+  const prev = { x: 1.5, y: 0 };
+  const corners = [{ x: 0, y: 0 }, { x: 0, y: 1.9 }];
+  const point = snapOutlineCorner(1.52, 2.0, {
+    ...outlineOpts, from, prev, corners, originsX: [1.5], originsY: [0],
+  });
+  assert.ok(Math.abs(point.x - 1.5) < 1e-6, point.x);
+  assert.ok(Math.abs(point.y - 1.9) < 1e-6, point.y);
+});
+
+test("a slope past the catch is kept", () => {
+  const from = { x: 1.5, y: 0 };
+  const prev = { x: 1.5, y: 0 };
+  const corners = [{ x: 0, y: 0 }, { x: 0, y: 1.9 }];
+  const point = snapOutlineCorner(1.52, 1.9 + 1.5 * Math.tan(6 * Math.PI / 180), {
+    ...outlineOpts, from, prev, corners, originsX: [1.5], originsY: [0],
+  });
+  assert.ok(Math.abs(point.y - 1.9) > 0.05, point.y);
+});
+
+test("after the outline snaps square, pulling off to two degrees places the slope", () => {
+  const from = { x: 0, y: 0 };
+  const straight = snapOutlineCorner(2, 0, { ...outlineOpts, from, corners: [] });
+  const p = aim(2, 2);
+  const left = snapOutlineCorner(p.x, p.y, { ...outlineOpts, from, corners: [], latch: straight.latch });
+  const got = Math.atan2(left.y - from.y, left.x - from.x) * 180 / Math.PI;
+  assert.ok(Math.abs(got - 2) < 1e-6, got);
+});
+
+test("an exact join still wins over squaring an outline", () => {
+  const from = { x: 0, y: 0 };
+  const join = snapPoint(1.52, 2.02, [{ x: 1.5, y: 2 }], 0.1);
+  const point = snapOutlineCorner(1.52, 2.02, {
+    ...outlineOpts, from, prev: { x: 1, y: 0 }, join, corners: [{ x: 0, y: 1.9 }], tolWorld: 0.1,
+  });
+  assert.equal(point.x, 1.5);
+  assert.equal(point.y, 2);
+});
+
+test("dragging a corner squares both edges that meet there", () => {
+  const neighbors = [
+    { x: 0, y: 1.9, prev: { x: 0, y: 1 } },
+    { x: 1.5, y: 0, prev: { x: 1, y: 0 } },
+  ];
+  const point = snapDraggedOutlineCorner(1.52, 2.0, {
+    ...outlineOpts,
+    neighbors,
+    corners: [...neighbors, { x: 0, y: 0 }],
+    originsX: [0],
+    originsY: [0],
+  });
+  assert.ok(Math.abs(point.x - 1.5) < 1e-6, point.x);
+  assert.ok(Math.abs(point.y - 1.9) < 1e-6, point.y);
 });

@@ -44,6 +44,7 @@ export const RIBBON = [
           { id: "sheet-use-as", label: "Use as…", command: "sheet-use-as", contextOnly: true },
           { id: "sheet-zoom", label: "Zoom to", command: "sheet-zoom", contextOnly: true },
           { id: "sheet-untrace", label: "Don't trace", command: "sheet-untrace", contextOnly: true },
+          { id: "sheet-split", label: "Split page", command: "sheet-split", contextOnly: true },
           { id: "sheet-move-all", label: "Move floor…", command: "sheet-move-all", contextOnly: true },
           { id: "sheet-replace", label: "Replace file…", command: "sheet-replace", contextOnly: true },
           { id: "sheet-revision", label: "New revision…", command: "sheet-revision", contextOnly: true },
@@ -343,6 +344,7 @@ export const HINTS = {
   "sheet-use-as": "Show this page beside the plan as an elevation, section or other page. It comes off the floor.",
   "sheet-zoom": "Zoom the plan to this sheet.",
   "sheet-untrace": "Take this sheet off the plan but keep it in the list under Not drawn.",
+  "sheet-split": "Split this page into two plans that share one scale, each on its own floor.",
   "sheet-replace": "Swap this sheet's PDF file for another. Other files stay.",
   "sheet-revision": "Match a newer version of this sheet's PDF to its sheets and keep their placement.",
   "sheet-move-all": "Move every sheet on this sheet's floor to another floor.",
@@ -528,7 +530,7 @@ export const CONTEXT_TABS = {
 export const SHEET_TAB = {
   label: "Sheet",
   groups: [
-    { label: "This sheet", items: ["calibrate", "sheet-opacity", "sheet-floor", "sheet-use-as", "sheet-zoom", "sheet-untrace", "underlay-off"] },
+    { label: "This sheet", items: ["calibrate", "sheet-opacity", "sheet-floor", "sheet-use-as", "sheet-zoom", "sheet-untrace", "sheet-split", "underlay-off"] },
     { label: "Plan set", items: ["sheet-list", "align-floors", "reference", "sheet-move-all", "sheet-replace", "sheet-revision"] },
   ],
 };
@@ -649,17 +651,26 @@ export function placingTab(itemId) {
   };
 }
 
-/** The picture of a wall face. Trim, split and height stay on Modify | Walls until this closes. */
+/**
+ * The picture of a wall face. Trim, split and height stay on Modify | Walls
+ * until this closes. Add a finish, + Foundation, Flip face, Align to
+ * drawing, Fit whole wall, Show on plan, Second screen and the guideline
+ * field are the real face-header controls, moved onto this row by
+ * `mountFaceRibbon()` in ui.js (see FACE_RIBBON_GROUPS there) rather than
+ * declared here as items, so only one copy of each exists. Only Done, which
+ * has no header twin, is a plain ribbon item — labelled "Close" so it does
+ * not sit next to the mounted "Finish" group under the same caption.
+ */
 const WALL_FINISH_TAB = {
   groups: [
-    { label: "Finish", items: ["add-finish", "flip-face", "second-screen", "finish-done"] },
+    { label: "Close", items: ["finish-done"] },
   ],
 };
 
 /** The picture of a floor. The floor's own edit commands stay on Modify | Floors until this closes. */
 const FLOOR_FINISH_TAB = {
   groups: [
-    { label: "Finish", items: ["add-finish", "second-screen", "finish-done"] },
+    { label: "Close", items: ["finish-done"] },
   ],
 };
 
@@ -693,9 +704,9 @@ function permanentGroups(tab) {
 /**
  * Render the tab strip and the active tab's functions.
  * Renders every RIBBON tab/item as-is, including the grey roadmap items.
- * `state.contextTab` is the green tab for the selection or the armed draw
- * tool (see `selectionTab` / `placingTab`), or null. It sits right after the
- * permanent Modify tab, and `state.activeTab === CONTEXT_TAB_ID` shows it.
+ * `state.contextTab` is the pine tab for the selection or the armed draw
+ * tool (see `selectionTab` / `placingTab`), or null. It sits beside Modify,
+ * and `state.activeTab === CONTEXT_TAB_ID` shows it.
  * `state.hasSelection()` greys out the `needsSelection` items.
  * `state.hasUnderlay()` shows the `needsUnderlay` items (the Edit sheet button).
  * A loaded plan set counts even when this floor is not drawing a sheet, so
@@ -725,7 +736,13 @@ export function renderRibbon(tabsEl, functionsEl, state) {
   };
   for (const tab of RIBBON) {
     addTab(tab.id, tab.label, "tab");
-    if (tab.id === "modify" && context) addTab(CONTEXT_TAB_ID, `Modify | ${context.label}`, "tab tab-context");
+    if (tab.id === "modify" && context) {
+      const sep = document.createElement("span");
+      sep.className = "tab-context-sep";
+      sep.setAttribute("aria-hidden", "true");
+      tabsEl.appendChild(sep);
+      addTab(CONTEXT_TAB_ID, `Modify | ${context.label}`, "tab tab-context");
+    }
   }
 
   const shown = state.activeTab === CONTEXT_TAB_ID && context

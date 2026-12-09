@@ -431,9 +431,178 @@ export function mirrorLegacySource(set) {
   else delete set.assetId;
 }
 
-/** Pages drawn on a level, in page order. */
+/** Regions of a page that holds more than one plan. Absent when the whole page is one plan. */
+export function regionsOf(page) {
+  return Array.isArray(page?.regions) && page.regions.length ? page.regions : null;
+}
+
+export function regionForLevel(page, levelId) {
+  return regionsOf(page)?.find((r) => r.levelId === levelId) || null;
+}
+
+function placementCentre(placement) {
+  const w = placement.pixelWidth * placement.metresPerPixel;
+  const h = placement.pixelHeight * placement.metresPerPixel;
+  return { x: placement.x + w / 2, y: placement.y + h / 2, w, h };
+}
+
+/** A crop of the full page, placed so that at rotation 0 it sits where that part of the page sat. */
+export function regionPlacement(pagePlacement, crop, { name, regionId, levelId, sheetPixelWidth, sheetPixelHeight }) {
+  const mpp = pagePlacement.metresPerPixel;
+  const { x: pcx, y: pcy, w, h } = placementCentre(pagePlacement);
+  const lx = (crop.x + crop.w / 2) * mpp - w / 2;
+  const ly = (crop.y + crop.h / 2) * mpp - h / 2;
+  const rad = ((pagePlacement.rotation || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const worldX = pcx + lx * cos - ly * sin;
+  const worldY = pcy + lx * sin + ly * cos;
+  const rw = crop.w * mpp;
+  const rh = crop.h * mpp;
+  return {
+    name,
+    pixelWidth: crop.w,
+    pixelHeight: crop.h,
+    x: worldX - rw / 2,
+    y: worldY - rh / 2,
+    metresPerPixel: mpp,
+    opacity: pagePlacement.opacity ?? 0.55,
+    rotation: pagePlacement.rotation || 0,
+    hidden: false,
+    calibrated: Boolean(pagePlacement.calibrated),
+    pinned: Boolean(pagePlacement.pinned),
+    sheetPage: pagePlacement.sheetPage,
+    regionId,
+    levelId,
+    sheetPixelWidth,
+    sheetPixelHeight,
+    crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h },
+  };
+}
+
+/**
+ * Copy scale, opacity and rotation from the placement just edited onto every
+ * region of the page. Positions stay, scaled about each region's own centre.
+ */
+export function shareRegionLook(page, { metresPerPixel, opacity, rotation, calibrated } = {}) {
+  const regions = regionsOf(page);
+  if (!regions) return;
+  const apply = (p, rescalePageBox) => {
+    if (!p) return;
+    if (opacity != null) p.opacity = opacity;
+    if (rotation != null) p.rotation = rotation;
+    if (calibrated != null) p.calibrated = calibrated;
+    if (!(metresPerPixel > 0) || p.metresPerPixel === metresPerPixel) return;
+    const cx = p.x + (p.pixelWidth * p.metresPerPixel) / 2;
+    const cy = p.y + (p.pixelHeight * p.metresPerPixel) / 2;
+    p.metresPerPixel = metresPerPixel;
+    p.x = cx - (p.pixelWidth * metresPerPixel) / 2;
+    p.y = cy - (p.pixelHeight * metresPerPixel) / 2;
+    if (rescalePageBox) {
+      // The full-page placement is only a record of the print. Regions own the view.
+    }
+  };
+  for (const region of regions) apply(region.placement, false);
+  apply(page.placement, true);
+}
+
+function anchorInCrop(anchor, crop) {
+  if (!anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
+  const x = anchor.x - crop.x;
+  const y = anchor.y - crop.y;
+  if (x < -1 || y < -1 || x > crop.w + 1 || y > crop.h + 1) return null;
+  return { x, y };
+}
+
+/**
+ * Turn one plan page into two regions that share its scale. `axis` "x" splits
+ * left and right, "y" top and bottom. The half the page already occupied keeps
+ * this floor; the other half goes to `otherLevelId`.
+ */
+export function splitPageInTwo(set, pageIndex, { otherLevelId, axis = "x", levelIds = null } = {}) {
+  const page = set?.pages.find((p) => p.index === pageIndex);
+  if (!page?.placement || !isPlanPage(page)) return { ok: false, reason: "Only a plan page can be split." };
+  if (regionsOf(page)) return { ok: false, reason: "This page is already split." };
+  if (!otherLevelId || otherLevelId === page.levelId) return { ok: false, reason: "Pick a different floor for the other plan." };
+  if (levelIds && !levelIds.includes(otherLevelId)) return { ok: false, reason: "That floor does not exist." };
+  const w = page.pixelWidth;
+  const h = page.pixelHeight;
+  const midX = Math.round(w / 2);
+  const midY = Math.round(h / 2);
+  const crops = axis === "y"
+    ? [{ x: 0, y: 0, w, h: midY }, { x: 0, y: midY, w, h: h - midY }]
+    : [{ x: 0, y: 0, w: midX, h }, { x: midX, y: 0, w: w - midX, h }];
+  const letters = ["A", "B"];
+  const levels = [page.levelId, otherLevelId];
+  page.regions = crops.map((crop, i) => {
+    const id = `${page.index}${letters[i]}`;
+    return {
+      id,
+      label: i === 0 ? page.label : `${page.label} · ${letters[i]}`,
+      levelId: levels[i],
+      crop,
+      anchor: anchorInCrop(page.anchor, crop),
+      shown: false,
+      suppressed: false,
+      placement: regionPlacement(page.placement, crop, {
+        name: `${page.label} · ${letters[i]}`,
+        regionId: id,
+        levelId: levels[i],
+        sheetPixelWidth: w,
+        sheetPixelHeight: h,
+      }),
+    };
+  });
+  page.anchor = null;
+  if (!set.activeByLevel) set.activeByLevel = {};
+  const waiting = pagesForLevel(set, otherLevelId).filter((p) => p.index !== page.index);
+  if (!waiting.length) set.activeByLevel[otherLevelId] = page.index;
+  return { ok: true, regions: page.regions };
+}
+
+/** Move one region onto another floor. The other region of the page stays. */
+export function moveRegionToLevel(set, pageIndex, regionId, levelId, { follow = false, levelIds = null } = {}) {
+  const page = set?.pages.find((p) => p.index === pageIndex);
+  const region = page?.regions?.find((r) => r.id === regionId);
+  if (!region?.placement) return { ok: false, changed: false, reason: "That part of the page is not a separate plan." };
+  if (!levelId || (levelIds && !levelIds.includes(levelId))) return { ok: false, changed: false, reason: "That floor does not exist." };
+  if (page.regions.some((r) => r !== region && r.levelId === levelId)) {
+    return { ok: false, changed: false, reason: "The other part of this page is already on that floor." };
+  }
+  if (region.levelId === levelId) return { ok: true, changed: false, from: levelId, following: false };
+  const from = region.levelId;
+  if (!set.activeByLevel) set.activeByLevel = {};
+  const waiting = rememberActive(set, levelId);
+  region.levelId = levelId;
+  region.placement.levelId = levelId;
+  if (page.levelId === from) page.levelId = page.regions.find((r) => r.levelId !== levelId)?.levelId || levelId;
+  repairActive(set, from);
+  if (follow || waiting === null) set.activeByLevel[levelId] = page.index;
+  else set.activeByLevel[levelId] = waiting;
+  return { ok: true, changed: true, from, following: Boolean(follow) };
+}
+
+/** Drop one region. The last region unplaces the whole page. */
+export function removeRegion(set, pageIndex, regionId) {
+  const page = set?.pages.find((p) => p.index === pageIndex);
+  const regions = regionsOf(page);
+  const region = regions?.find((r) => r.id === regionId);
+  if (!region) return { ok: false };
+  if (regions.length < 2) return unplacePage(set, pageIndex);
+  const from = region.levelId;
+  page.regions = regions.filter((r) => r !== region);
+  if (page.levelId === from) page.levelId = page.regions[0].levelId;
+  repairActive(set, from);
+  return { ok: true, from, unplaced: false };
+}
+
+/** Pages drawn on a level, in page order. A split page is listed on each floor it has a region for. */
 export function pagesForLevel(set, levelId) {
-  return (set?.pages || []).filter((p) => p.placement && p.levelId === levelId);
+  return (set?.pages || []).filter((p) => {
+    if (!p.placement) return false;
+    if (regionsOf(p)) return p.regions.some((r) => r.levelId === levelId);
+    return p.levelId === levelId;
+  });
 }
 
 export function isPlanPage(page) {
@@ -527,6 +696,7 @@ export function unplacePage(set, pageIndex) {
   page.role = "unused";
   page.placement = null;
   page.anchor = null;
+  page.regions = null;
   page.levelId = null;
   page.shown = false;
   page.suppressed = false;
@@ -550,6 +720,7 @@ export function setPageRole(set, pageIndex, role) {
   if (isPlanPage(page)) {
     page.placement = null;
     page.anchor = null;
+    page.regions = null;
     page.shown = false;
     page.suppressed = false;
     page.verified = false;
@@ -581,10 +752,11 @@ export function setPageShown(set, pageIndex, shown, currentIndex = null) {
 }
 
 /** The other plan pages drawn under the current one: same floor as it, marked shown, in page order. */
-export function shownPagesBeside(set, currentIndex) {
+export function shownPagesBeside(set, currentIndex, levelId = null) {
   const current = set?.pages.find((p) => p.index === currentIndex);
-  if (!current || !current.levelId) return [];
-  return pagesForLevel(set, current.levelId).filter((p) => p.index !== currentIndex && p.shown && isPlanPage(p));
+  const floor = levelId || current?.levelId;
+  if (!current || !floor) return [];
+  return pagesForLevel(set, floor).filter((p) => p.index !== currentIndex && p.shown && isPlanPage(p));
 }
 
 /** Whole-underlay hide: one flag on the set, so a page's eye is not confused with it. */
@@ -679,6 +851,7 @@ export function setPageScale(set, pageIndex, denominator) {
     p.metresPerPixel = next;
     p.x = cx - (p.pixelWidth * next) / 2;
     p.y = cy - (p.pixelHeight * next) / 2;
+    shareRegionLook(page, { metresPerPixel: next });
   }
   return true;
 }
@@ -701,6 +874,49 @@ export function applyCeilingHeights(levels, set) {
   const heights = set?.ceilingHeights;
   if (!heights || !Object.keys(heights).length) return levels;
   return levels.map((l) => (Number.isFinite(heights[l.id]) ? { ...l, floorToCeiling: heights[l.id] } : l));
+}
+
+function normalizeRegions(raw, sheetPixelWidth, sheetPixelHeight, pageIndex) {
+  if (!Array.isArray(raw)) return null;
+  const finite = (v) => typeof v === "number" && Number.isFinite(v);
+  const regions = [];
+  for (const r of raw) {
+    const crop = r?.crop;
+    const pl = r?.placement;
+    if (!crop || !(crop.w > 0) || !(crop.h > 0) || !finite(crop.x) || !finite(crop.y)) continue;
+    if (!pl || ![pl.x, pl.y, pl.metresPerPixel].every(finite) || !(pl.metresPerPixel > 0)) continue;
+    if (typeof r.levelId !== "string" || !r.levelId || typeof r.id !== "string" || !r.id) continue;
+    if (regions.some((q) => q.id === r.id || q.levelId === r.levelId)) continue;
+    regions.push({
+      id: r.id,
+      label: typeof r.label === "string" && r.label ? r.label : r.id,
+      levelId: r.levelId,
+      crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h },
+      anchor: finite(r.anchor?.x) && finite(r.anchor?.y) ? { x: r.anchor.x, y: r.anchor.y } : null,
+      shown: Boolean(r.shown),
+      suppressed: Boolean(r.suppressed),
+      placement: {
+        name: typeof pl.name === "string" ? pl.name : r.id,
+        pixelWidth: crop.w,
+        pixelHeight: crop.h,
+        x: pl.x,
+        y: pl.y,
+        metresPerPixel: pl.metresPerPixel,
+        opacity: finite(pl.opacity) ? Math.min(1, Math.max(0, pl.opacity)) : 0.55,
+        rotation: finite(pl.rotation) ? pl.rotation : 0,
+        hidden: false,
+        calibrated: Boolean(pl.calibrated),
+        pinned: Boolean(pl.pinned),
+        sheetPage: pageIndex,
+        regionId: r.id,
+        levelId: r.levelId,
+        sheetPixelWidth,
+        sheetPixelHeight,
+        crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h },
+      },
+    });
+  }
+  return regions.length ? regions : null;
 }
 
 /**
@@ -753,6 +969,7 @@ export function normalizeSheetSet(raw) {
       suppressed: Boolean(p.suppressed),
       anchor: placement && finite(p.anchor?.x) && finite(p.anchor?.y) ? { x: p.anchor.x, y: p.anchor.y } : null,
       placement,
+      regions: placement ? normalizeRegions(p.regions, p.pixelWidth, p.pixelHeight, p.index) : null,
     });
   }
   if (!pages.length) return null;

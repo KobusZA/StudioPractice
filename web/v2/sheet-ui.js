@@ -29,6 +29,12 @@ import {
   movePageToLevel,
   movePlansOnLevel,
   pagesForLevel,
+  regionsOf,
+  regionForLevel,
+  splitPageInTwo,
+  moveRegionToLevel,
+  removeRegion,
+  shareRegionLook,
   parsePrintedScale,
   parseSheetKind,
   placePage,
@@ -136,6 +142,10 @@ export function createSheetUi(ctx) {
   const tabDrawn = h("button", { type: "button", class: "sheet-set-tab is-on", role: "tab", "aria-selected": "true", text: "Drawn" });
   const tabOther = h("button", { type: "button", class: "sheet-set-tab", role: "tab", "aria-selected": "false", text: "Not drawn" });
   const sheetsTabs = h("div", { class: "sheet-set-tabs", role: "tablist", "aria-label": "Which sheets" }, tabDrawn, tabOther);
+  function paintTab(button, label, count) {
+    button.replaceChildren(document.createTextNode(label));
+    if (count) button.append(h("span", { class: "sheet-set-tab-count", text: String(count) }));
+  }
   function applyTab() {
     const drawn = listTab === "drawn";
     drawnList.classList.toggle("is-off", !drawn);
@@ -242,7 +252,8 @@ export function createSheetUi(ctx) {
     return choice === "yes";
   }
   const toastHost = h("div", { class: "sheet-set-toasts" });
-  ctx.mount?.append(bar, toastHost);
+  const nowCard = h("aside", { class: "sheet-now", hidden: true, "aria-label": "This sheet" });
+  ctx.mount?.append(nowCard, bar, toastHost);
 
   /** An in-page question instead of window.confirm. Resolves with the id of the chosen button. */
   function ask({ title, message, choices }) {
@@ -739,6 +750,14 @@ export function createSheetUi(ctx) {
     const set = doc.sheetSet;
     if (!set || !Number.isInteger(index)) return;
     const page = set.pages.find((p) => p.index === index);
+    if (page?.regions?.length && doc.underlay) {
+      shareRegionLook(page, {
+        metresPerPixel: doc.underlay.metresPerPixel,
+        opacity: doc.underlay.opacity,
+        rotation: doc.underlay.rotation,
+        calibrated: true,
+      });
+    }
     const factor = recordCalibration(set, index, doc.underlay.metresPerPixel);
     if (!factor || !page) return;
     const pct = (factor * 100).toFixed(1);
@@ -780,16 +799,20 @@ export function createSheetUi(ctx) {
 
   /** Go to a page: a plan page switches floor and shows that sheet; an elevation or section opens the reference panel.
    * Fitting is off by default so a zoomed-in overlay check stays where it is. Import still fits the new sheet. */
-  function goToPage(page, { fit = false } = {}) {
+  function goToPage(page, { fit = false, regionId = null } = {}) {
     const doc = ctx.doc();
     if (isPlanPage(page)) {
-      const changedFloor = page.levelId && page.levelId !== ctx.activeLevel();
-      ctx.goToLevel?.(page.levelId);
-      api.chooseSheet(doc, page.index);
+      const region = regionId
+        ? page.regions?.find((r) => r.id === regionId)
+        : regionForLevel(page, ctx.activeLevel()) || page.regions?.[0] || null;
+      const levelId = region?.levelId || page.levelId;
+      const changedFloor = levelId && levelId !== ctx.activeLevel();
+      ctx.goToLevel?.(levelId);
+      api.chooseSheet(doc, page.index, region?.id);
       if (doc.sheetSet?.hidden) doc.sheetSet.hidden = false;
       api.ensureSheetBitmap(doc)?.then(() => ctx.changed());
       ctx.changed();
-      if (changedFloor) ctx.setStatus(`Now on ${floorName(page.levelId)}.`, "ok");
+      if (changedFloor) ctx.setStatus(`Now on ${floorName(levelId)}.`, "ok");
       if (fit) ctx.fitSheet?.();
     } else {
       openReference(page.index);
@@ -797,9 +820,43 @@ export function createSheetUi(ctx) {
   }
 
   /** Move one plan page to another floor. The view follows only when that page is the one on screen. */
+  function activeRegion(page = editedPage()) {
+    if (!page) return null;
+    const id = ctx.doc().underlay?.regionId;
+    return id ? page.regions?.find((r) => r.id === id) || null : null;
+  }
+
+  function moveRegion(page, region, levelId) {
+    const doc = ctx.doc();
+    const set = doc.sheetSet;
+    if (!set || !region || !levelId || levelId === region.levelId) return;
+    const showing = ctx.doc().underlay?.regionId === region.id;
+    ctx.pushUndo?.(`Moved ${region.label}`);
+    const result = moveRegionToLevel(set, page.index, region.id, levelId, { follow: showing, levelIds: realLevelIds() });
+    if (!result.ok) {
+      ctx.setStatus(result.reason || "That plan could not be moved.", "warn");
+      return;
+    }
+    if (showing) {
+      ctx.goToLevel?.(levelId);
+      api.chooseSheet(doc, page.index, region.id);
+      api.ensureSheetBitmap(doc)?.then(() => ctx.changed());
+      ctx.setStatus(`${region.label} is now on ${floorName(levelId)}.`, "ok");
+    } else {
+      ctx.setStatus(`${region.label} moved to ${floorName(levelId)}. The view stays where it was.`, "ok");
+    }
+    listSignature = "";
+    ctx.changed();
+  }
+
   function moveSheet(page, levelId) {
     const doc = ctx.doc();
     const set = doc.sheetSet;
+    const region = page.regions?.find((r) => r.levelId === page.levelId) || activeRegion(page);
+    if (region) {
+      moveRegion(page, region, levelId);
+      return;
+    }
     if (!set || !levelId || levelId === page.levelId) return;
     const showing = doc.underlay?.sheetPage === page.index;
     ctx.pushUndo?.(`Moved sheet ${page.label}`);
@@ -894,6 +951,18 @@ export function createSheetUi(ctx) {
     api.ensureSheetBitmap(doc)?.then(() => ctx.changed());
     ctx.setStatus(`${page.label} placed on ${floorName(levelId)} at its printed scale. Scale is unverified - use Set scale to check it.`, "ok");
     listTab = "drawn";
+    listSignature = "";
+    ctx.changed();
+  }
+
+  function dropRegion(page, region) {
+    const doc = ctx.doc();
+    const set = doc.sheetSet;
+    if (!set || !region) return;
+    ctx.pushUndo?.(`Took ${region.label} off the plan`);
+    const result = removeRegion(set, page.index, region.id);
+    if (!result.ok) return;
+    ctx.setStatus(regionsOf(page) ? `${region.label} is no longer traced. The other plan on this page stays.` : `${page.label} is no longer traced. It is under Not drawn.`, "ok");
     listSignature = "";
     ctx.changed();
   }
@@ -1060,16 +1129,25 @@ export function createSheetUi(ctx) {
     const set = ctx.doc().sheetSet;
     if (kind === "sheet-zoom") {
       goToPage(page, { fit: true });
+    } else if (kind === "sheet-split") {
+      if (page.regions?.length) {
+        ctx.setStatus("This page is already split.", "warn");
+        return;
+      }
+      splitMenu(page, anchor);
     } else if (kind === "sheet-untrace") {
-      unplaceSheet(page);
+      const region = activeRegion(page);
+      if (region && page.regions.length > 1) dropRegion(page, region);
+      else unplaceSheet(page);
     } else if (kind === "sheet-opacity") {
-      const shown = () => `${Math.round((page.placement?.opacity ?? 0.55) * 100)}%`;
+      const target = activeRegion(page)?.placement || page.placement;
+      const shown = () => `${Math.round((target?.opacity ?? 0.55) * 100)}%`;
       const readout = h("span", { class: "sheet-menu-value", text: shown() });
       const slider = h("input", {
         type: "range", min: "5", max: "100", step: "5",
         class: "sheet-menu-slider",
         "aria-label": "Sheet opacity",
-        value: String(Math.round((page.placement?.opacity ?? 0.55) * 100)),
+        value: String(Math.round((target?.opacity ?? 0.55) * 100)),
       });
       let undone = false;
       slider.addEventListener("input", () => {
@@ -1077,7 +1155,8 @@ export function createSheetUi(ctx) {
           ctx.pushUndo?.("Set sheet opacity");
           undone = true;
         }
-        if (page.placement) page.placement.opacity = Math.min(1, Math.max(0.05, Number(slider.value) / 100));
+        if (target) target.opacity = Math.min(1, Math.max(0.05, Number(slider.value) / 100));
+        shareRegionLook(page, { opacity: target?.opacity });
         readout.textContent = shown();
         ctx.changed();
       });
@@ -1086,8 +1165,10 @@ export function createSheetUi(ctx) {
       });
       openSheetMenu(kind, anchor, "Sheet opacity", h("div", { class: "sheet-menu-row" }, slider, readout));
     } else if (kind === "sheet-floor") {
-      openSheetMenu(kind, anchor, "Move this sheet to", h("div", { class: "sheet-menu-title", text: "Move this sheet to" }),
-        ...ctx.levels().map((l) => menuButton(l.name || l.id, () => moveSheet(page, l.id), { current: l.id === page.levelId })));
+      const region = activeRegion(page);
+      const current = region?.levelId || page.levelId;
+      openSheetMenu(kind, anchor, "Move this sheet to", h("div", { class: "sheet-menu-title", text: region ? "Move this plan to" : "Move this sheet to" }),
+        ...ctx.levels().map((l) => menuButton(l.name || l.id, () => (region ? moveRegion(page, region, l.id) : moveSheet(page, l.id)), { current: l.id === current })));
     } else if (kind === "sheet-move-all") {
       const many = (set.sources || []).length > 1;
       openSheetMenu(kind, anchor, "Move every sheet on this floor to", h("div", { class: "sheet-menu-title", text: `Move all of ${floorName(page.levelId)} to` }),
@@ -1112,14 +1193,16 @@ export function createSheetUi(ctx) {
     const levels = ctx.levels();
     const drawnCount = set.pages.filter((p) => isPlanPage(p)).length;
     const otherCount = set.pages.length - drawnCount;
-    tabDrawn.textContent = `Drawn${drawnCount ? ` ${drawnCount}` : ""}`;
-    tabOther.textContent = `Not drawn${otherCount ? ` ${otherCount}` : ""}`;
+    paintTab(tabDrawn, "Drawn", drawnCount);
+    paintTab(tabOther, "Not drawn", otherCount);
     applyTab();
     const sig = JSON.stringify([
       showing,
       Boolean(set.hidden),
       levels.map((l) => [l.id, l.name]),
-      set.pages.map((p) => [p.index, p.label, p.levelId, p.role, p.verified, p.printedScale, p.shown, p.suppressed, p.sourceId]),
+      doc.underlay?.regionId || null,
+      set.pages.map((p) => [p.index, p.label, p.levelId, p.role, p.verified, p.printedScale, p.shown, p.suppressed, p.sourceId,
+        (p.regions || []).map((r) => [r.id, r.levelId, r.label, Boolean(r.anchor)])]),
       (set.sources || []).map((s) => [s.id, s.name]),
     ]);
     if (sig === listSignature) {
@@ -1131,34 +1214,51 @@ export function createSheetUi(ctx) {
     }
     listSignature = sig;
 
-    const planRow = (p) => {
-      const isShowing = p.index === showing;
-      const name = h("input", { type: "text", class: "sheet-set-list-name", value: p.label, "aria-label": "Sheet name" });
-      name.addEventListener("click", (e) => e.stopPropagation());
-      name.addEventListener("dblclick", (e) => e.stopPropagation());
-      name.addEventListener("keydown", (e) => {
+    const planRow = (p, floorId) => {
+      const region = p.regions?.find((r) => r.levelId === floorId) || null;
+      const isShowing = region ? doc.underlay?.regionId === region.id : p.index === showing;
+      const labelText = region?.label || p.label;
+      const name = h("span", { class: "sheet-set-list-name is-text", text: labelText });
+      // A click on the name is a click on the row, so it shows that sheet.
+      // The name becomes a field only when this sheet is already showing and the name is double-clicked.
+      name.addEventListener("dblclick", (e) => {
+        if (!isShowing) return;
         e.stopPropagation();
-        if (e.key === "Enter") name.blur();
+        e.preventDefault();
+        const input = h("input", { type: "text", class: "sheet-set-list-name", value: labelText, "aria-label": "Sheet name" });
+        const finish = (commit) => {
+          if (!input.isConnected) return;
+          const next = input.value.trim();
+          if (commit && next && next !== labelText) {
+            ctx.pushUndo?.(`Renamed sheet ${labelText} to ${next}`);
+            if (region) region.label = next;
+            else p.label = next;
+            if (p.placement && !region) p.placement.name = `${sourceOf(set, p)?.name ?? set.pdfName} - ${next}`;
+            listSignature = "";
+            ctx.changed();
+            return;
+          }
+          input.replaceWith(name);
+        };
+        input.addEventListener("click", (ev) => ev.stopPropagation());
+        input.addEventListener("dblclick", (ev) => ev.stopPropagation());
+        input.addEventListener("mousedown", (ev) => ev.stopPropagation());
+        input.addEventListener("keydown", (ev) => {
+          ev.stopPropagation();
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            finish(true);
+          } else if (ev.key === "Escape") {
+            ev.preventDefault();
+            input.value = labelText;
+            finish(false);
+          }
+        });
+        input.addEventListener("blur", () => finish(true));
+        name.replaceWith(input);
+        input.focus();
+        input.select();
       });
-      name.addEventListener("change", () => {
-        const next = name.value.trim();
-        if (!next) {
-          name.value = p.label;
-          return;
-        }
-        ctx.pushUndo?.(`Renamed sheet ${p.label} to ${next}`);
-        p.label = next;
-        if (p.placement) p.placement.name = `${sourceOf(set, p)?.name ?? set.pdfName} - ${next}`;
-        listSignature = "";
-        ctx.changed();
-      });
-      // Floor, Use as, Zoom to, Don't trace and Opacity are on Modify | Sheet, not on the row.
-      const view = h("button", { type: "button", class: "sheet-set-list-fit", title: "Look at this page in the panel beside the plan", text: "View" });
-      view.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openReference(p.index);
-      });
-      view.addEventListener("dblclick", (e) => e.stopPropagation());
       const visible = pageDrawn(set, p, showing);
       const waiting = eyeWaiting(set, p, showing);
       const eye = h("button", {
@@ -1182,30 +1282,16 @@ export function createSheetUi(ctx) {
         ctx.changed();
       });
       eye.addEventListener("dblclick", (e) => e.stopPropagation());
-      const grip = h("span", { class: "sheet-set-list-grip", draggable: "true", title: "Drag onto another sheet on this floor to change the draw order", "aria-label": "Reorder", text: "⠿" });
-      grip.addEventListener("dragstart", (e) => {
-        e.stopPropagation();
-        e.dataTransfer?.setData("application/x-sheet-reorder", String(p.index));
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-      });
       const row = h("div", {
         class: `sheet-set-list-row${isShowing ? " is-showing" : ""}`,
         tabindex: "0",
         draggable: "true",
-        title: "Show this sheet. Double-click to zoom to it. Press m to change its floor. Its other settings are on Modify | Sheet.",
+        title: "Show this sheet. Drag it onto another floor to move it. Double-click to zoom to it.",
         "data-page": String(p.index),
       },
       h("div", { class: "sheet-set-list-line" },
-        grip,
         h("span", { class: "sheet-set-list-dot", "aria-hidden": "true", text: isShowing ? "●" : "○" }),
         name,
-        h("span", { class: "sheet-set-list-scale", text: `1:${p.printedScale}` }),
-        h("span", {
-          class: `sheet-set-list-verify${p.verified ? " is-verified" : " is-unverified"}`,
-          title: p.verified ? "Scale checked" : "Scale not yet checked",
-          "aria-label": p.verified ? "Scale checked" : "Scale not yet checked",
-        }),
-        view,
         eye));
       row.addEventListener("dragover", (e) => {
         if (!e.dataTransfer?.types?.includes("application/x-sheet-reorder")) return;
@@ -1230,21 +1316,21 @@ export function createSheetUi(ctx) {
         listSignature = "";
         ctx.changed();
       });
-      row.addEventListener("click", () => goToPage(p));
-      row.addEventListener("dblclick", () => goToPage(p, { fit: true }));
+      row.addEventListener("click", () => goToPage(p, { regionId: region?.id }));
+      row.addEventListener("dblclick", () => goToPage(p, { fit: true, regionId: region?.id }));
       row.addEventListener("keydown", (e) => {
         if (e.target !== row) return;
         if (e.key === "m" || e.key === "M") {
           e.preventDefault();
-          goToPage(p);
+          goToPage(p, { regionId: region?.id });
           sheetAction("sheet-floor", row);
         } else if (e.key === "Enter") {
           e.preventDefault();
-          goToPage(p);
+          goToPage(p, { regionId: region?.id });
         }
       });
       row.addEventListener("dragstart", (e) => {
-        e.dataTransfer?.setData("text/plain", String(p.index));
+        e.dataTransfer?.setData("text/plain", region ? `${p.index}:${region.id}` : String(p.index));
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
       });
       return row;
@@ -1296,9 +1382,13 @@ export function createSheetUi(ctx) {
           if (e.dataTransfer?.types?.includes("application/x-sheet-reorder")) return;
           e.preventDefault();
           head.classList.remove("is-drop-target");
-          const index = Number(e.dataTransfer?.getData("text/plain"));
+          const raw = e.dataTransfer?.getData("text/plain") || "";
+          const [indexText, regionId] = raw.split(":");
+          const index = Number(indexText);
           const page = set.pages.find((q) => q.index === index);
-          if (page && isPlanPage(page)) moveSheet(page, dropLevel);
+          const region = regionId ? page?.regions?.find((r) => r.id === regionId) : null;
+          if (region) moveRegion(page, region, dropLevel);
+          else if (page && isPlanPage(page)) moveSheet(page, dropLevel);
         });
       }
       return head;
@@ -1312,12 +1402,16 @@ export function createSheetUi(ctx) {
       const out = [];
       if (tab === "drawn") {
         const floorIds = many ? [] : levels.map((l) => l.id);
-        for (const p of pages) if (isPlanPage(p) && p.levelId && !floorIds.includes(p.levelId)) floorIds.push(p.levelId);
+        for (const p of pages) {
+          if (!isPlanPage(p)) continue;
+          const ids = p.regions?.length ? p.regions.map((r) => r.levelId) : [p.levelId];
+          for (const id of ids) if (id && !floorIds.includes(id)) floorIds.push(id);
+        }
         // With several files each floor shows only the sheets of that file, so a floor is listed where it has some.
         const ordered = many ? [...levels.map((l) => l.id), ...floorIds].filter((id, i, a) => a.indexOf(id) === i && floorIds.includes(id)) : floorIds;
         for (const id of ordered) {
-          const here = pages.filter((p) => isPlanPage(p) && p.levelId === id);
-          out.push(heading(floorName(id), here.length, null, id), ...here.map(planRow));
+          const here = pages.filter((p) => isPlanPage(p) && (p.regions?.length ? p.regions.some((r) => r.levelId === id) : p.levelId === id));
+          out.push(heading(floorName(id), here.length, null, id), ...here.map((p) => planRow(p, id)));
         }
         return out;
       }
@@ -1400,12 +1494,13 @@ export function createSheetUi(ctx) {
     const set = doc.sheetSet;
     const current = set?.pages.find((p) => p.index === doc.underlay?.sheetPage);
     if (!set || !current || !isPlanPage(current)) return;
-    const pages = pagesForLevel(set, current.levelId);
+    const floor = doc.underlay?.levelId || current.levelId;
+    const pages = pagesForLevel(set, floor);
     if (pages.length < 2) return;
     const at = pages.findIndex((p) => p.index === current.index);
     const next = pages[at + (e.key === "PageDown" ? 1 : -1)];
     e.preventDefault();
-    if (next) goToPage(next);
+    if (next) goToPage(next, { regionId: regionForLevel(next, floor)?.id });
   });
 
   function syncSnap() {
@@ -1425,6 +1520,69 @@ export function createSheetUi(ctx) {
     else snapNote.textContent = "";
   }
 
+  let nowKey = "";
+  let nowBits = null;
+
+  function splitMenu(page, anchor) {
+    const others = ctx.levels().filter((l) => l.id !== page.levelId);
+    if (!others.length) {
+      ctx.setStatus("Add another level before splitting this page.", "warn");
+      return;
+    }
+    const items = [];
+    for (const level of others) {
+      items.push(menuButton(`Right half on ${level.name || level.id}`, () => splitOnto(page, level.id, "x")));
+    }
+    for (const level of others) {
+      items.push(menuButton(`Bottom half on ${level.name || level.id}`, () => splitOnto(page, level.id, "y")));
+    }
+    openSheetMenu("sheet-split", anchor, "Split this page", h("div", { class: "sheet-menu-title", text: "Two plans on this page" }), ...items);
+  }
+
+  function splitOnto(page, levelId, axis) {
+    const set = ctx.doc().sheetSet;
+    ctx.pushUndo?.("Split sheet");
+    const result = splitPageInTwo(set, page.index, { otherLevelId: levelId, axis, levelIds: realLevelIds() });
+    if (!result.ok) {
+      ctx.setStatus(result.reason || "That page could not be split.", "warn");
+      return;
+    }
+    ctx.setStatus(`${page.label} is split. Both plans keep 1:${page.printedScale}. The other half is on ${floorName(levelId)}.`, "ok");
+    listSignature = "";
+    nowKey = "";
+    ctx.changed();
+  }
+
+  function ensureNow() {
+    if (nowBits) return nowBits;
+    const name = h("span", { class: "sheet-now-name" });
+    const scale = h("span", { class: "sheet-now-scale" });
+    const scaleBtn = h("button", { type: "button", text: "Set scale" });
+    scaleBtn.addEventListener("click", () => ctx.calibrate?.());
+    nowCard.append(name, scale, scaleBtn);
+    nowBits = { name, scale, scaleBtn };
+    return nowBits;
+  }
+
+  function syncNow() {
+    const page = editedPage();
+    if (!page) {
+      nowCard.hidden = true;
+      nowKey = "";
+      return;
+    }
+    nowCard.hidden = false;
+    const ui = ensureNow();
+    const region = activeRegion(page);
+    const verified = Boolean(page.verified);
+    ui.name.textContent = region?.label || page.label;
+    ui.scale.textContent = verified ? `1:${page.printedScale}` : `1:${page.printedScale}, not checked`;
+    ui.scale.classList.toggle("is-ok", verified);
+    ui.scale.classList.toggle("is-warn", !verified);
+    ui.scaleBtn.hidden = verified;
+    ui.scaleBtn.textContent = page.regions?.length > 1 ? "Recalibrate both" : "Set scale";
+  }
+
   /** Refresh the status bar. Cheap; called on every render. */
   function sync() {
     const needs = api.sheetSetNeedsPdf(ctx.doc());
@@ -1441,6 +1599,7 @@ export function createSheetUi(ctx) {
         : `${first?.name ?? "The plan file"} was saved before plan files were stored. Choose it once and it will be kept.${more}`;
     }
     syncList();
+    syncNow();
     syncSnap();
   }
 

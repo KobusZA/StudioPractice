@@ -631,7 +631,7 @@ function pushOpenedWall(faces, start, end, z0, height, thick, id, hits, fill, st
 function pushWallBox(faces, start, end, z0, height, thick, id, openings, status, opts = {}) {
   const hits = openingsOnWall(start, end, openings);
   const wallFill = "rgba(26,22,18,0.45)";
-  const wallStroke = opts.fillFront || opts.fillBack ? "#4a433c" : "#1a1612";
+  const wallStroke = opts.fillFront || opts.fillBack ? "#3E5168" : "#1a1612";
   if (!hits.length) {
     pushWallPrism(faces, start, end, z0, z0 + height, thick, id, "wall", wallFill, wallStroke, status, opts);
     return;
@@ -1867,7 +1867,7 @@ export function faceStyle(face) {
     return { fill: face.fill || "rgba(58,95,122,0.5)", stroke: "#3a5f7a" };
   }
   if (status === "existing" && (face.kind === "wall" || face.kind === "room")) {
-    return { fill: face.kind === "wall" ? "rgba(90,84,76,0.42)" : "rgba(92,83,72,0.28)", stroke: "#5c5348" };
+    return { fill: face.kind === "wall" ? "rgba(62,81,104,0.42)" : "rgba(140,152,160,0.28)", stroke: "#3E5168" };
   }
   return { fill: face.fill, stroke: face.stroke };
 }
@@ -1882,7 +1882,7 @@ export function massViewStyle(next) {
  * Lines is a hidden-line drawing: white faces, dark edges. Existing / new
  * recolours every element and leaves the Both / Existing / Proposed filter
  * to hide things. X-ray keeps these colours; the canvas fades the model and
- * paints the selection orange, the same treatment as a quantities pick.
+ * paints the selection in red, the same treatment as a quantities pick.
  * A person or car stays an outline in every style. A cut face keeps its
  * poché colour.
  */
@@ -1891,21 +1891,21 @@ export function viewFaceStyle(face, viewStyle = "colour") {
     return { ...faceStyle(face), flat: true, heavy: true };
   }
   if (viewStyle === "lines" && face?.kind === "ground") {
-    return { fill: "rgb(248, 244, 236)", stroke: "rgba(90,84,76,0.28)", flat: true };
+    return { fill: "rgb(232, 235, 238)", stroke: "rgba(1,28,64,0.22)", flat: true };
   }
   if (face?.kind === "ground" || face?.cut) return { ...faceStyle(face) };
   if (viewStyle === "lines") {
-    return { fill: "rgb(252, 249, 244)", stroke: "#2a2622", flat: true, heavy: true };
+    return { fill: "rgb(255, 255, 255)", stroke: "#011C40", flat: true, heavy: true };
   }
   if (viewStyle === "status") {
     const status = resolvedStatus(face.status);
-    if (status === "existing") return { fill: "rgba(138,132,124,0.96)", stroke: "#5c5348" };
-    return { fill: "rgba(196,112,58,0.96)", stroke: "#8a3a1e" };
+    if (status === "existing") return { fill: "rgba(140,152,160,0.96)", stroke: "#3E5168" };
+    return { fill: "rgba(148,21,25,0.96)", stroke: "#6F1013" };
   }
   return { ...faceStyle(face) };
 }
 
-const PAPER_RGB = [248, 241, 229];
+const PAPER_RGB = [255, 255, 255];
 /** Sun from the upper left, a little behind the viewer, in plan x/y/z. */
 const SUN = (() => {
   const v = [-0.45, -0.55, 0.7];
@@ -2027,7 +2027,7 @@ function paintPlateCallouts(ctx, projected, width, height) {
     const y = Math.min(height - 20, Math.max(16, rec.sy / rec.n - 18));
     const w = ctx.measureText(label.text).width + 12;
     const h = 18;
-    ctx.fillStyle = "rgba(244, 237, 225, 0.94)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
     ctx.strokeStyle = "#243044";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -2098,7 +2098,7 @@ export function paintLevelLines(ctx, lines, frame, width, height, { selectedId =
     // from the right-hand side.
     if (!Number.isFinite(y) || !Number.isFinite(labelY)) return;
     const picked = line.id === selectedId;
-    const ink = picked ? "#941519" : line.kind === "reference" ? "#8a8074" : "#3a5f7a";
+    const ink = picked ? "#941519" : line.kind === "reference" ? "#8C98A0" : "#3a5f7a";
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
     ctx.lineWidth = picked ? 1.4 : 0.9;
@@ -2573,15 +2573,15 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
       item.pts.forEach((p, i) => (i === 0 ? viewCtx.moveTo(p[0], p[1]) : viewCtx.lineTo(p[0], p[1])));
       viewCtx.closePath();
       if (picked) {
-        viewCtx.fillStyle = "rgba(255,170,0,0.78)";
-        viewCtx.strokeStyle = "#c2410c";
+        viewCtx.fillStyle = "rgba(148,21,25,0.55)";
+        viewCtx.strokeStyle = "#941519";
         viewCtx.lineWidth = 1.4;
         viewCtx.fill();
         strokeFaceEdges(viewCtx, item.pts, item.face);
         return;
       }
       viewCtx.fillStyle = item.face.cut
-        ? (item.face.kind === "wall" ? "rgba(90,84,76,0.72)" : style.fill)
+        ? (item.face.kind === "wall" ? "rgba(1,28,64,0.72)" : style.fill)
         : (style.flat || isCutView ? style.fill : opaqueFill(item.face, style.fill));
       viewCtx.strokeStyle = style.stroke;
       viewCtx.lineWidth = projected.length > 8000
@@ -2622,8 +2622,8 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
         viewCtx.beginPath();
         item.pts.forEach((p, i) => (i === 0 ? viewCtx.moveTo(p[0], p[1]) : viewCtx.lineTo(p[0], p[1])));
         viewCtx.closePath();
-        viewCtx.fillStyle = "rgba(255,170,0,0.28)";
-        viewCtx.strokeStyle = "#c2410c";
+        viewCtx.fillStyle = "rgba(148,21,25,0.22)";
+        viewCtx.strokeStyle = "#941519";
         viewCtx.lineWidth = 1.6;
         viewCtx.fill();
         viewCtx.stroke();
@@ -2681,8 +2681,8 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
         if (isLook && p[2] < LOOK_NEAR) continue;
         viewCtx.beginPath();
         viewCtx.arc(p[0], p[1], 5, 0, Math.PI * 2);
-        viewCtx.fillStyle = "#ea580c";
-        viewCtx.strokeStyle = "#fffdf8";
+        viewCtx.fillStyle = "#941519";
+        viewCtx.strokeStyle = "#FFFFFF";
         viewCtx.lineWidth = 2;
         viewCtx.fill();
         viewCtx.stroke();
@@ -2690,7 +2690,7 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
           const pulse = Math.abs(Math.sin(t * Math.PI * 3));
           viewCtx.beginPath();
           viewCtx.arc(p[0], p[1], 9 + 18 * pulse, 0, Math.PI * 2);
-          viewCtx.strokeStyle = "#ea580c";
+          viewCtx.strokeStyle = "#941519";
           viewCtx.globalAlpha = (1 - t) * (0.4 + 0.6 * pulse);
           viewCtx.lineWidth = 2.4;
           viewCtx.stroke();
@@ -2709,13 +2709,13 @@ export function createMassingView({ canvas, emptyEl, hintEl, titleEl, onDraw, on
       viewCtx.globalAlpha = 0.2;
       paintServiceRoutes(viewCtx, routes.filter((route) => !highlight.has(route.id)), projectRoute, routePx, isLook);
       viewCtx.globalAlpha = 1;
-      paintServiceRoutes(viewCtx, pickedRoutes.map((route) => ({ ...route, colour: "#ea580c", dash: null, diameter: 0.08 })), projectRoute, routePx, isLook);
+      paintServiceRoutes(viewCtx, pickedRoutes.map((route) => ({ ...route, colour: "#941519", dash: null, diameter: 0.08 })), projectRoute, routePx, isLook);
     } else if (xray) {
       const pickedRoutes = routes.filter((route) => selected.has(route.id));
       viewCtx.globalAlpha = 0.2;
       paintServiceRoutes(viewCtx, routes.filter((route) => !selected.has(route.id)), projectRoute, routePx, isLook);
       viewCtx.globalAlpha = 1;
-      paintServiceRoutes(viewCtx, pickedRoutes.map((route) => ({ ...route, colour: "#ea580c", dash: null, diameter: 0.08 })), projectRoute, routePx, isLook);
+      paintServiceRoutes(viewCtx, pickedRoutes.map((route) => ({ ...route, colour: "#941519", dash: null, diameter: 0.08 })), projectRoute, routePx, isLook);
     } else {
       paintServiceRoutes(viewCtx, routes, projectRoute, routePx, isLook);
     }

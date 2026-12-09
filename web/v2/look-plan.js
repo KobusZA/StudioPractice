@@ -332,7 +332,7 @@ function drawDim(ctx, line, toScreen) {
   ctx.textBaseline = "middle";
   const pad = 3;
   const tw = ctx.measureText(line.label).width + pad * 2;
-  ctx.fillStyle = "rgba(244,237,225,0.92)";
+  ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
   ctx.fillRect(mx - tw / 2, my - 8, tw, 16);
   ctx.fillStyle = colour;
   ctx.fillText(line.label, mx, my);
@@ -358,7 +358,7 @@ export function drawLookPlan(canvas, payload, cam) {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = "#f4ede1";
+  ctx.fillStyle = "#E8EBEE";
   ctx.fillRect(0, 0, width, height);
 
   const model = lookPlanModel(payload, cam);
@@ -375,7 +375,7 @@ export function drawLookPlan(canvas, payload, cam) {
   for (const room of model.rooms) {
     strokePoly(ctx, room.pts, toScreen, true);
     ctx.fillStyle = "rgba(92,83,72,0.12)";
-    ctx.strokeStyle = "#8a8074";
+    ctx.strokeStyle = "#8C98A0";
     ctx.lineWidth = 1;
     ctx.fill();
     ctx.stroke();
@@ -464,7 +464,7 @@ export function drawLookPlan(canvas, payload, cam) {
     ctx.textBaseline = "bottom";
     const pad = 10;
     const tw = ctx.measureText(model.note).width + 16;
-    ctx.fillStyle = "rgba(244,237,225,0.94)";
+    ctx.fillStyle = "rgba(232, 235, 238, 0.96)";
     ctx.strokeStyle = "rgba(26,22,18,0.18)";
     ctx.lineWidth = 1;
     ctx.fillRect(pad, height - 32, tw, 22);

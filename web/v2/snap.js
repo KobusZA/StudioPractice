@@ -1085,3 +1085,203 @@ export function bestLinearMoveSnap(seg, thickness, targets, edges, tolWorld) {
     },
   };
 }
+
+/** The nearer world axis, as a unit direction. Used when a floor has no previous edge yet. */
+function nearerAxis(dx, dy) {
+  if (Math.abs(dx) >= Math.abs(dy)) return { x: dx >= 0 ? 1 : -1, y: 0 };
+  return { x: 0, y: dy >= 0 ? 1 : -1 };
+}
+
+/** Degrees from the nearest axis, and whether that axis is horizontal. */
+function axisMiss(corner, x, y) {
+  const dx = x - corner.x;
+  const dy = y - corner.y;
+  if (Math.hypot(dx, dy) < 1e-9) return null;
+  const deg = Math.abs(Math.atan2(dy, dx) / DEG);
+  const toHoriz = Math.min(deg, Math.abs(180 - deg));
+  const toVert = Math.abs(90 - deg);
+  return { horizontal: toHoriz <= toVert, deg: toHoriz <= toVert ? toHoriz : toVert };
+}
+
+function cornerKey(corner) {
+  return `${Math.round(corner.x * 1e6)},${Math.round(corner.y * 1e6)}`;
+}
+
+/**
+ * Pull one axis onto `corners` when the edge to that corner is within the
+ * chain-jump catch of horizontal or vertical. `horizontal` chooses which
+ * axis. The latch is the chain jump's, so a slope still places once the
+ * pointer leaves it.
+ */
+function axisLock(x, y, corners, horizontal, latch) {
+  const prev = horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
+  let best = null;
+  for (const corner of corners || []) {
+    if (![corner?.x, corner?.y].every(Number.isFinite)) continue;
+    const miss = axisMiss(corner, x, y);
+    if (!miss || miss.horizontal !== horizontal) continue;
+    if (!best || miss.deg < best.deg) best = { corner, deg: miss.deg };
+  }
+  if (!best) return { apply: false, latch: null };
+  const key = cornerKey(best.corner);
+  const state = latch && latch.key === key ? latch.state : null;
+  const hit = chainAngleJump(best.corner, x, y, prev, state);
+  return {
+    apply: Boolean(hit.jumped && hit.kind === "straight"),
+    coord: horizontal ? best.corner.y : best.corner.x,
+    latch: hit.latch ? { key, state: hit.latch } : null,
+  };
+}
+
+/** Axes a linear snap has already fixed, so a later corner lock does not pull the edge off that ray. */
+function outlineHeldAxes(from, linear) {
+  if (linear?.ortho === "x") return { x: false, y: true };
+  if (linear?.ortho === "y") return { x: true, y: false };
+  if (!from || linear?.latch?.freed) return { x: false, y: false };
+  const sameX = Math.abs(linear.x - from.x) < 1e-7;
+  const sameY = Math.abs(linear.y - from.y) < 1e-7;
+  if (sameX || sameY) return { x: sameX, y: sameY };
+  if (linear?.jump) return { x: true, y: true };
+  return { x: false, y: false };
+}
+
+/**
+ * Where the next corner of a floor, room, or roof sketch lands.
+ *
+ * The same rules as a wall end. With no previous edge, the nearer axis
+ * stands in, so the first side snaps straight the way the next side snaps
+ * square. `corners` are the earlier corners of this outline. A free axis
+ * locks to one of them when the edge between them is within the chain-jump
+ * catch of horizontal or vertical — the third corner of a rectangle then
+ * meets the first, and closing does not leave the far side slanted.
+ * An exact join, or an alignment already on an axis, is kept.
+ */
+export function snapOutlineCorner(wx, wy, opts = {}) {
+  const join = opts.join || { snapped: false, x: wx, y: wy, guideX: null, guideY: null };
+  const from = opts.from || null;
+  let prev = opts.prev;
+  if (from && Math.hypot(prev?.x || 0, prev?.y || 0) < 1e-9) {
+    prev = nearerAxis(wx - from.x, wy - from.y);
+  }
+  const linear = snapLinearEnd(wx, wy, { ...opts, from, prev, join });
+  if (!from) return { ...linear, cornerLatch: null };
+  let held = outlineHeldAxes(from, linear);
+  if (isExactPointSnap(join) || (join.snapped && join.guideX != null)) held = { ...held, x: true };
+  if (isExactPointSnap(join) || (join.snapped && join.guideY != null)) held = { ...held, y: true };
+  let x = linear.x;
+  let y = linear.y;
+  let cornerLatch = { h: null, v: null };
+  if (!held.y) {
+    const lock = axisLock(x, y, opts.corners, true, opts.cornerLatch?.h);
+    if (lock.apply) y = lock.coord;
+    cornerLatch.h = lock.latch;
+  }
+  if (!held.x) {
+    const lock = axisLock(x, y, opts.corners, false, opts.cornerLatch?.v);
+    if (lock.apply) x = lock.coord;
+    cornerLatch.v = lock.latch;
+  }
+  return { ...linear, x, y, cornerLatch };
+}
+
+/**
+ * Where a dragged corner of a floor, room, or roof lands.
+ *
+ * `neighbors` are the two corners joined to this one. `{ x, y, prev, latch }`
+ * — `prev` is the edge beyond that neighbour, so this edge can square to it.
+ * Each neighbour is snapped as a wall end would be, and a horizontal lock
+ * from one combines with a vertical lock from the other. A far corner in
+ * `corners` can still take a free axis. Shift (`ortho`) keeps the nearer
+ * axis from each neighbour.
+ */
+export function snapDraggedOutlineCorner(wx, wy, opts = {}) {
+  const join = opts.join || { snapped: false, x: wx, y: wy, guideX: null, guideY: null };
+  const neighbors = opts.neighbors || [];
+  const blank = { snapped: false, x: wx, y: wy, guideX: null, guideY: null };
+  if (isExactPointSnap(join) || (join.snapped && (join.guideX != null || join.guideY != null))) {
+    const point = applyNicePoint(wx, wy, { ...opts, join });
+    return { ...point, latches: neighbors.map(() => null), cornerLatch: null, latch: null, jump: null, angle: null };
+  }
+  if (!neighbors.length) {
+    const point = applyNicePoint(wx, wy, { ...opts, join });
+    return { ...point, latches: [], cornerLatch: null, latch: null, jump: null, angle: null };
+  }
+
+  let axisX = null;
+  let axisY = null;
+  let diagonal = null;
+  const latches = [];
+  for (const neighbor of neighbors) {
+    const prev = Math.hypot(neighbor.prev?.x || 0, neighbor.prev?.y || 0) > 1e-9
+      ? neighbor.prev
+      : nearerAxis(wx - neighbor.x, wy - neighbor.y);
+    const end = snapLinearEnd(wx, wy, {
+      ...opts,
+      from: { x: neighbor.x, y: neighbor.y },
+      prev,
+      latch: neighbor.latch || null,
+      join: blank,
+      ortho: Boolean(opts.ortho),
+    });
+    latches.push(end.latch || null);
+    if (opts.ortho) {
+      if (end.ortho === "x") {
+        const mag = Math.abs(wy - neighbor.y);
+        if (!axisY || mag < axisY.mag) axisY = { y: neighbor.y, mag };
+      } else if (end.ortho === "y") {
+        const mag = Math.abs(wx - neighbor.x);
+        if (!axisX || mag < axisX.mag) axisX = { x: neighbor.x, mag };
+      }
+      continue;
+    }
+    if (end.latch?.freed) continue;
+    const onX = Math.abs(end.x - neighbor.x) < 1e-7;
+    const onY = Math.abs(end.y - neighbor.y) < 1e-7;
+    if (onX) {
+      const mag = Math.abs(neighbor.x - wx);
+      if (!axisX || mag < axisX.mag) axisX = { x: neighbor.x, mag };
+    }
+    if (onY) {
+      const mag = Math.abs(neighbor.y - wy);
+      if (!axisY || mag < axisY.mag) axisY = { y: neighbor.y, mag };
+    }
+    if (!onX && !onY && end.jump) {
+      const mag = Math.hypot(end.x - wx, end.y - wy);
+      if (!diagonal || mag < diagonal.mag) diagonal = { x: end.x, y: end.y, mag };
+    }
+  }
+
+  let x = wx;
+  let y = wy;
+  let held = { x: false, y: false };
+  if (axisX || axisY) {
+    const tolWorld = opts.tolWorld ?? 0;
+    const minStep = opts.minStep ?? NICE_MIN_STEP_M;
+    x = axisX ? axisX.x : snapCoord(wx, opts.originsX || [0], tolWorld, minStep);
+    y = axisY ? axisY.y : snapCoord(wy, opts.originsY || [0], tolWorld, minStep);
+    held = { x: Boolean(axisX), y: Boolean(axisY) };
+  } else if (diagonal) {
+    x = diagonal.x;
+    y = diagonal.y;
+    held = { x: true, y: true };
+  } else {
+    const point = applyNicePoint(wx, wy, { ...opts, join: blank });
+    x = point.x;
+    y = point.y;
+  }
+
+  const neighborKeys = new Set(neighbors.map((neighbor) => cornerKey(neighbor)));
+  const far = (opts.corners || []).filter((corner) => corner && !neighborKeys.has(cornerKey(corner)));
+  let cornerLatch = { h: null, v: null };
+  if (!held.y) {
+    const lock = axisLock(x, y, far, true, opts.cornerLatch?.h);
+    if (lock.apply) y = lock.coord;
+    cornerLatch.h = lock.latch;
+  }
+  if (!held.x) {
+    const lock = axisLock(x, y, far, false, opts.cornerLatch?.v);
+    if (lock.apply) x = lock.coord;
+    cornerLatch.v = lock.latch;
+  }
+  return { x, y, latches, cornerLatch, latch: null, jump: null, angle: null };
+}

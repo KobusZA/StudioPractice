@@ -292,7 +292,7 @@ test("faceStyle colours a planned wall copper and an existing one grey", () => {
   const planned = faceStyle({ kind: "wall", status: "planned" });
   const existing = faceStyle({ kind: "wall", status: "existing" });
   assert.equal(planned.stroke, "#941519");
-  assert.equal(existing.stroke, "#5c5348");
+  assert.equal(existing.stroke, "#3E5168");
 });
 
 test("faceStyle passes a ground face's own fill/stroke through unchanged", () => {

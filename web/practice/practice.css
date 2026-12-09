@@ -912,7 +912,7 @@ h4.form-group:first-child { margin-top: 0; }
 
 .toast {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
-  background: var(--navy); color: #f3eee4; padding: 8px 14px;
+  background: var(--navy); color: #FFFFFF; padding: 8px 14px;
   border-radius: var(--radius-md); font-size: 12.5px; max-width: 70ch; z-index: 20;
 }
 .toast.bad { background: var(--copper-dark); }

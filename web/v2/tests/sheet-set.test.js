@@ -14,7 +14,10 @@ import {
   parseSheetKind,
   recordCalibration,
   referencePixelSize,
+  pagesForLevel,
   resolveActivePage,
+  shareRegionLook,
+  splitPageInTwo,
   scaledMetresPerPixel,
   seedMetresPerPixel,
   setCeilingHeight,
@@ -631,4 +634,26 @@ test("mirrorLegacySource copies the first source and drops a stale asset id", ()
   set.sources[0].assetId = "ast_new";
   mirrorLegacySource(set);
   assert.equal(set.assetId, "ast_new");
+});
+
+test("a split page is on both floors and both regions keep one scale", () => {
+  const set = createSheetSet("plans.pdf", [
+    { index: 0, label: "GROUND AND FIRST", kind: "ground", use: true, levelId: "L0", printedScale: 100, pixelWidth: 2000, pixelHeight: 1000 },
+  ]);
+  const result = splitPageInTwo(set, 0, { otherLevelId: "L1", axis: "x" });
+  assert.equal(result.ok, true);
+  assert.equal(pagesForLevel(set, "L0").length, 1);
+  assert.equal(pagesForLevel(set, "L1")[0].index, 0);
+  const [a, b] = set.pages[0].regions;
+  assert.equal(a.crop.w, 1000);
+  assert.equal(b.crop.x, 1000);
+  assert.equal(a.placement.metresPerPixel, b.placement.metresPerPixel);
+  const before = a.placement.x;
+  shareRegionLook(set.pages[0], { metresPerPixel: a.placement.metresPerPixel * 2 });
+  assert.equal(b.placement.metresPerPixel, a.placement.metresPerPixel);
+  assert.ok(a.placement.x !== before);
+  const saved = normalizeSheetSet(JSON.parse(JSON.stringify(set)));
+  assert.equal(saved.pages[0].regions.length, 2);
+  assert.equal(saved.pages[0].regions[1].levelId, "L1");
+  assert.equal(resolveActivePage(saved, "L1").index, 0);
 });

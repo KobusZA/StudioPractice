@@ -19,7 +19,7 @@ import {
 } from "./services.js";
 import { pipeRadius } from "./service-walls.js";
 
-const PAPER = "#fffdf8";
+const PAPER = "#FFFFFF";
 /** Joints and rise marks are ink, not the pipe colour, so they stay visible on the run. */
 const JOINT_INK = "#1a1612";
 
@@ -807,11 +807,11 @@ export function drawServiceProfile(canvas, profile, { colour = "#2675b8", drag =
 
   const labels = makeLabelSpace();
   ctx.font = "11px Source Sans 3, sans-serif";
-  ctx.fillStyle = "#8a8074";
+  ctx.fillStyle = "#8C98A0";
   for (const level of profile.levels) {
     if (level.elevation < zLo || level.elevation > zHi) continue;
     const y = Y(level.elevation);
-    ctx.strokeStyle = "#d9d2c8";
+    ctx.strokeStyle = "#D5D7DC";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL, y);
@@ -1067,7 +1067,7 @@ export function drawServiceProfile(canvas, profile, { colour = "#2675b8", drag =
     strokeSelectionRing(ctx, X(p.s), Y(z), selectionColour);
   }
 
-  ctx.fillStyle = "#8a8074";
+  ctx.fillStyle = "#8C98A0";
   ctx.font = "11px Source Sans 3, sans-serif";
   ctx.textAlign = "right";
   ctx.textBaseline = "alphabetic";

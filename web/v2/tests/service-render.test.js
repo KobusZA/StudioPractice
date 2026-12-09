@@ -220,7 +220,7 @@ test("a plan run is its true diameter, and only a hairline when that would vanis
   assert.equal(drain.width, 0.11 * 48);
   assert.deepEqual(drain.joints, [2.5, 2.5]);
   assert.equal(ctx.strokeStyle, "#1a1612");
-  assert.equal(ctx.fillStyle, "#fffdf8");
+  assert.equal(ctx.fillStyle, "#FFFFFF");
   const gas = draw("GAS22", 100);
   assert.equal(gas.width, 0.022 * 100);
   assert.deepEqual(gas.joints, [0.022 * 100 / 2, 0.022 * 100 / 2]);

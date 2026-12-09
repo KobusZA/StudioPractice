@@ -27,7 +27,9 @@ test("the default favourites are all real catalogue entries", () => {
 });
 
 test("catalogItem finds an entry by id, or null for a stranger", () => {
-  assert.equal(catalogItem("boq").label, "BOQ");
+  assert.equal(catalogItem("section-screen").label, "Saved sections");
+  assert.equal(catalogItem("boq").label, "Bill of quantities");
+  assert.equal(catalogItem("bom").label, "Bill of materials");
   assert.equal(catalogItem("not-a-real-id"), null);
 });
 
@@ -82,6 +84,13 @@ test("renderFavouriteButtons emits one icon button per chosen id, in order", () 
   const order = [...html.matchAll(/data-rail-command="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["boq", "view-3d"]);
   assert.ok(html.includes("Sections window") === false, "only the chosen ids render");
+});
+
+test("the 3D favourite writes the letters on the button", () => {
+  const html = renderFavouriteButtons(["view-3d"]);
+  assert.match(html, /class="app-rail-item has-caption"/);
+  assert.match(html, /class="app-rail-caption">3D</);
+  assert.equal([...html.matchAll(/visually-hidden/g)].length, 0);
 });
 
 test("renderFavouriteButtons skips an id the catalogue no longer knows", () => {
