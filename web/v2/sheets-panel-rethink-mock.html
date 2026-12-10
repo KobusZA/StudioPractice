@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sheets panel: one list, one selection, one icon set</title>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-tertiary: #E8EBEE; --bg-hover: rgba(1, 28, 64, 0.05); --sel: rgba(1, 28, 64, 0.065);
+      --ink: #011C40; --ink-soft: #3E5168; --ink-muted: #8C98A0;
+      --copper: #941519; --copper-tint-16: rgba(148, 21, 25, 0.16);
+      --chrome: #011C40; --chrome-raised: #1D2554;
+      --line: #D5D7DC; --btn-line: #C3C9D2; --btn-line-hover: #8C98A0;
+      --font-ui: "Source Sans 3", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #F4F5F7; color: var(--ink); font-family: var(--font-ui); }
+    body { padding: 28px 32px 56px; }
+    h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 6px; }
+    h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 8px; }
+    .lede { color: var(--ink-soft); max-width: 86ch; margin: 0 0 22px; line-height: 1.45; }
+    .eyebrow { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; }
+    .stage { display: grid; grid-template-columns: 320px 320px minmax(280px, 1fr); gap: 32px; align-items: start; }
+    .frame { background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; box-shadow: 0 2px 10px rgba(1, 28, 64, .08); }
+
+    /* ---------- Today (static replica, numbered problems) ---------- */
+    .old { font-size: 15px; }
+    .old .hd { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: var(--chrome); }
+    .old .hd h3 { margin: 0; font-size: 10px; letter-spacing: .12em; color: rgba(255,255,255,.62); }
+    .old .hd button { font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.3); border-radius: 6px; padding: 4px 12px; }
+    .old .chips { display: flex; gap: 4px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .old .chips span { font-size: 13px; border: 1px solid var(--btn-line); border-radius: 6px; padding: 2px 8px; color: var(--ink-soft); }
+    .old .chips span.on { background: var(--sel); color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--copper); }
+    .old .tabs { display: flex; margin: 0 6px; }
+    .old .tabs span { flex: 1; text-align: center; font-size: 13px; padding: 5px 0; color: var(--ink-soft); background: var(--bg-tertiary); }
+    .old .tabs span.on { background: #fff; color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--copper); }
+    .old sup { font-size: 9px; color: var(--copper); }
+    .old .file { display: flex; justify-content: space-between; gap: 8px; padding: 8px 14px 6px; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
+    .old .file span:last-child { font-weight: 400; color: var(--ink-muted); white-space: nowrap; }
+    .old .file span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .old .grp { display: flex; justify-content: space-between; padding: 10px 12px 2px 14px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--ink-soft); }
+    .old .grp.here { color: var(--ink); font-weight: 700; }
+    .old .row { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 14px; }
+    .old .row .nm { flex: 1; }
+    .old .row.cur { background: var(--sel); box-shadow: inset 2.5px 0 0 var(--copper); font-weight: 700; }
+    .old .row .eye { color: var(--copper); }
+    .old .row .off { color: var(--ink-muted); }
+    .old .props { display: grid; grid-template-columns: 4.2rem 1fr; gap: 5px 8px; padding: 6px 12px 8px 30px; font-size: 13px; background: rgba(1,28,64,.035); box-shadow: inset 2.5px 0 0 var(--copper); }
+    .old .props .lbl { color: var(--ink-soft); }
+    .old .props .fld { border: 1px solid var(--btn-line); padding: 1px 6px; }
+    .n { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: #E0A100; color: #011C40; font-size: 10px; font-weight: 700; flex: none; margin-left: 4px; vertical-align: middle; letter-spacing: 0; }
+
+    /* ---------- Proposed ---------- */
+    .sp { font-size: 13px; display: flex; flex-direction: column; max-height: 640px; }
+    .sp-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 12px; height: 38px; background: var(--chrome); }
+    .sp-head h3 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+    .sp-head button { font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: transparent; border: 0; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+    .sp-head button:hover { background: var(--chrome-raised); }
+    .sp-body { flex: 1; overflow: auto; padding: 0 0 10px; }
+
+    /* One heading style: file, floor, off-the-plan, role groups. */
+    .h { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 6px 0 12px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--ink-soft); }
+    .h .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .h .c { color: var(--ink-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+    .h.file { border-bottom: 1px solid var(--line); min-height: 34px; color: var(--ink); }
+    .h.floor { margin-top: 6px; cursor: pointer; }
+    .h.floor:hover { background: var(--bg-hover); }
+    .h.floor.empty .t, .h.floor.empty .c { color: var(--ink-muted); font-weight: 400; }
+    .h.floor.drop { background: var(--copper-tint-16); outline: 2px dashed var(--copper); outline-offset: -2px; }
+    .h.sub { min-height: 24px; padding-left: 12px; color: var(--ink-muted); font-weight: 400; }
+    .h.off { margin-top: 10px; border-top: 1px solid var(--line); min-height: 34px; cursor: pointer; color: var(--ink); }
+    .h.off:hover { background: var(--bg-hover); }
+    .h.off svg { transition: transform .12s; color: var(--ink-soft); }
+    .h.off.closed svg { transform: rotate(-90deg); }
+
+    /* One selection style: tint + red left edge, for a floor and for a sheet. */
+    .is-sel { background: var(--sel); box-shadow: inset 2.5px 0 0 var(--copper); }
+    .h.floor.is-sel .t { color: var(--ink); font-weight: 700; }
+
+    .r { display: flex; align-items: center; gap: 2px; min-height: 28px; padding: 0 4px 0 24px; cursor: pointer; }
+    .r:hover { background: var(--bg-hover); }
+    .r.is-sel:hover { background: var(--sel); }
+    .r .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .r.is-sel .nm { font-weight: 600; }
+    .r.hidden-sheet .nm { color: var(--ink-muted); }
+    .r[draggable="true"] { cursor: grab; }
+
+    .ib { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink-soft); cursor: pointer; position: relative; }
+    .ib:hover, .ib:focus-visible { color: var(--copper); background: var(--bg-hover); }
+    .ib svg { width: 16px; height: 16px; }
+    .ib.busy svg { visibility: hidden; }
+    .ib.busy::after { content: ""; position: absolute; width: 11px; height: 11px; border: 2px solid rgba(0,0,0,.15); border-top-color: var(--copper); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .r .ib.more { visibility: hidden; }
+    .r.is-sel .ib.more, .r:hover .ib.more { visibility: visible; }
+
+    .props { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 6px 10px 10px 24px; font-size: 12px; box-shadow: inset 2.5px 0 0 var(--copper); background: rgba(1, 28, 64, .03); border-bottom: 1px solid var(--line); }
+    .props label { color: var(--ink-soft); }
+    .props select { font: inherit; font-size: 12px; width: 100%; height: 26px; padding: 0 6px; border: 1px solid var(--btn-line); border-radius: 4px; background: #fff; color: var(--ink); }
+    .props select:hover { border-color: var(--btn-line-hover); }
+    .props .slider { display: flex; align-items: center; gap: 8px; }
+    .props input[type=range] { flex: 1; margin: 0; accent-color: var(--copper); }
+    .props .val { min-width: 2.4rem; text-align: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+    .menu { position: absolute; z-index: 10; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(1,28,64,.18); min-width: 170px; padding: 4px 0; font-size: 13px; }
+    .menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; font: inherit; padding: 6px 12px; cursor: pointer; color: var(--ink); }
+    .menu button:hover { background: var(--bg-hover); color: var(--copper); }
+    .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+    .toast { min-height: 1.4em; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
+
+    /* ---------- Notes ---------- */
+    .notes ol, .notes ul { margin: 0 0 18px; padding-left: 20px; line-height: 1.5; max-width: 62ch; }
+    .notes li { margin-bottom: 8px; }
+    .spec { border-collapse: collapse; font-size: 13px; margin: 4px 0 18px; }
+    .spec th, .spec td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; background: #fff; }
+    .spec th { background: var(--bg-tertiary); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Sheets panel: one list, one selection, one icon set</h1>
+  <p class="lede">
+    Today the panel shows floors twice, marks “selected” four ways, and splits the pages across two tabs.
+    The proposal keeps one top-down list. Floors are the headings, pages that are not on the plan sit in a section at the bottom,
+    and anything selected (a floor or a sheet) gets the same tint and red edge.
+  </p>
+
+  <div class="stage">
+    <div>
+      <p class="eyebrow">Today</p>
+      <div class="frame old" aria-hidden="true">
+        <div class="hd"><h3>SHEETS</h3><button>Exit</button></div>
+        <div class="chips"><span>L2</span><span>L1</span><span class="on">L1.1 asfasdf</span><span>L0</span><span>00</span><span class="n">1</span></div>
+        <div class="tabs"><span class="on">Drawn<sup>3</sup></span><span>Not drawn<sup>3</sup></span></div>
+        <div class="file"><span>26_48_ERF 23-214 RIVERGLEN (CONCEPT)_20…</span><span>3 pages</span></div>
+        <div class="grp"><span>L0 <span class="n">1</span></span><span>2</span></div>
+        <div class="row"><span>○</span><span class="nm">SITEPLAN</span><span class="off">◌</span><span class="n">4</span></div>
+        <div class="row"><span>○</span><span class="nm">GROUND FLOOR PLAN</span><span class="off">◌</span></div>
+        <div class="grp here"><span>L1.1 ASFASDF <span class="n">2</span></span><span>1</span></div>
+        <div class="row cur"><span style="color:var(--copper)">●</span><span class="nm">FIRST FLOOR PLAN <span class="n">5</span></span><span class="eye">👁</span><span>⋯</span></div>
+        <div class="props">
+          <span class="lbl">Floor</span><span class="fld">L1.1 asfasdf</span>
+          <span class="lbl">Use as</span><span class="fld">Plan on this floor</span>
+          <span class="lbl">On plan</span><span>☑ Traced <span class="n">3</span></span>
+          <span class="lbl">Opacity</span><span>━━━━●──── 55%</span>
+        </div>
+        <div class="grp"><span>L1</span><span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="eyebrow">Proposed (click, drag, try the eye and ⋯)</p>
+      <div class="frame sp">
+        <div class="sp-head"><h3>Sheets</h3><button type="button" id="done">Done</button></div>
+        <div class="sp-body" id="list"></div>
+      </div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+
+    <section class="notes">
+      <h2>What was wrong (numbers on the left)</h2>
+      <ol>
+        <li><strong>Two floor pickers.</strong> Chips and floor headings both switch floors, in opposite orders.</li>
+        <li><strong>Floors listed bottom-up and renamed.</strong> “L1.1 asfasdf” becomes “L1.1 ASFASDF”, and L1.1 sorts above L1.</li>
+        <li><strong>Three controls decide whether a sheet is on the plan:</strong> the tabs, Use as, and the Traced box. The box can only be unticked.</li>
+        <li><strong>Mixed icons.</strong> ○ and ● are text, the eye is a red emoji, and the hidden-sheet ◌ looks like the loading spinner.</li>
+        <li><strong>Sheet names are the loudest text</strong> because they inherit a larger size than everything around them.</li>
+      </ol>
+
+      <h2>What the proposal does</h2>
+      <ul>
+        <li><strong>Floors appear once</strong>, top-down like the Levels panel, spelled as named. Click a heading to go to that floor. Empty floors stay, muted, so you can drop a sheet on them.</li>
+        <li><strong>No tabs.</strong> Pages off the plan sit under <em>Off the plan</em>, which can be collapsed. Choosing <em>Floor plan</em> for one of them moves it up to its floor. Choosing <em>Not used</em> for a plan sheet moves it down.</li>
+        <li><strong>Every page uses the same fields:</strong> Floor, Use as and Opacity. Off-plan pages only show Use as, plus Floor once they are a plan.</li>
+        <li><strong>One selection style</strong> for the current floor and the current sheet. The ○/● dots are gone.</li>
+        <li><strong>One icon set.</strong> Eye and crossed-out eye drawn as SVG in the same grey. The spinner only means “loading”.</li>
+        <li><strong>⋯ per level of thing.</strong> On the file: Replace, New revision, Remove file. On a sheet: Zoom to, Rename, Remove.</li>
+      </ul>
+
+      <h2>Type and spacing</h2>
+      <table class="spec">
+        <tr><th>Element</th><th>Style</th></tr>
+        <tr><td>Panel title</td><td>11px caps, 700, on navy</td></tr>
+        <tr><td>File, floor, group headings</td><td>11px, 600, as written, muted</td></tr>
+        <tr><td>Sheet row</td><td>13px regular · selected 600 · 28px tall</td></tr>
+        <tr><td>Fields under a sheet</td><td>12px, 26px controls</td></tr>
+        <tr><td>Counts</td><td>11px muted, always shown (0 too)</td></tr>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const ICON = {
+      eye: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>',
+      eyeOff: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.8A6.6 6.6 0 0 1 8 3.5c4.1 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.7 2.2M4 5.1A11 11 0 0 0 1.5 8S3.9 12.5 8 12.5a6.4 6.4 0 0 0 3.1-.8"/><path d="M2 2l12 12"/></svg>',
+      more: '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>',
+      chev: '<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M3.2 5.2h9.6L8 12z"/></svg>',
+    };
+    const FILE = "26_48_ERF 23-214 RIVERGLEN (CONCEPT)_2026.pdf";
+    const LEVELS = [
+      { id: "L2", name: "L2" },
+      { id: "L1", name: "L1" },
+      { id: "L1.1", name: "L1.1 asfasdf" },
+      { id: "L0", name: "L0" },
+      { id: "00", name: "00 NGL" },
+    ];
+    const ROLES = [["plan", "Floor plan"], ["elevation", "Elevation"], ["section", "Section"], ["other", "Other"], ["unused", "Not used"]];
+    const PAGES = [
+      { id: 1, name: "SITEPLAN", role: "plan", level: "L0", shown: false, op: 55 },
+      { id: 2, name: "GROUND FLOOR PLAN", role: "plan", level: "L0", shown: false, op: 55 },
+      { id: 3, name: "FIRST FLOOR PLAN", role: "plan", level: "L1.1", shown: true, op: 55 },
+      { id: 4, name: "NORTH & EAST ELEVATIONS", role: "elevation", level: null, shown: true, op: 55 },
+      { id: 5, name: "SECTION A-A", role: "section", level: null, shown: true, op: 55 },
+      { id: 6, name: "COVER SHEET", role: "unused", level: null, shown: true, op: 55 },
+    ];
+    let floor = "L1.1", current = 3, offOpen = true, busy = null, dragId = null;
+    const list = document.getElementById("list");
+    const toast = (t) => { document.getElementById("toast").textContent = t; };
+    const page = (id) => PAGES.find((p) => p.id === id);
+    const lvl = (id) => LEVELS.find((l) => l.id === id);
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+    function render() {
+      const plans = PAGES.filter((p) => p.role === "plan");
+      const off = PAGES.filter((p) => p.role !== "plan");
+      let out = `<div class="h file"><span class="t" title="${esc(FILE)}">${esc(FILE)}</span><span class="c">${PAGES.length} pages</span>
+        <button class="ib" data-menu="file" aria-label="More for this file" title="Replace, new revision, remove">${ICON.more}</button></div>`;
+      for (const l of LEVELS) {
+        const here = plans.filter((p) => p.level === l.id);
+        out += `<div class="h floor ${l.id === floor ? "is-sel" : ""} ${here.length ? "" : "empty"}" data-floor="${l.id}" title="Go to ${esc(l.name)}. Drop a sheet here to move it.">
+          <span class="t">${esc(l.name)}${here.length ? "" : " · no sheets"}</span><span class="c">${here.length}</span></div>`;
+        out += here.map(rowHtml).join("");
+      }
+      out += `<div class="h off ${offOpen ? "" : "closed"}" data-off>${ICON.chev}<span class="t">Off the plan</span><span class="c">${off.length}</span></div>`;
+      if (offOpen) {
+        for (const [role, label] of [["elevation", "Elevations"], ["section", "Sections"], ["other", "Other"], ["unused", "Not used"]]) {
+          const g = off.filter((p) => p.role === role);
+          if (!g.length) continue;
+          out += `<div class="h sub"><span class="t">${label}</span><span class="c">${g.length}</span></div>` + g.map(rowHtml).join("");
+        }
+      }
+      list.innerHTML = out;
+    }
+
+    function rowHtml(p) {
+      const sel = p.id === current;
+      const onPlan = p.role === "plan";
+      const eye = onPlan
+        ? `<button class="ib ${busy === p.id ? "busy" : ""}" data-eye="${p.id}" aria-pressed="${p.shown}" aria-label="${p.shown ? "Hide" : "Show"} this sheet" title="${p.shown ? "Hide" : "Show"} this sheet">${p.shown ? ICON.eye : ICON.eyeOff}</button>`
+        : "";
+      const row = `<div class="r ${sel ? "is-sel" : ""} ${onPlan && !p.shown ? "hidden-sheet" : ""}" data-page="${p.id}" ${onPlan ? 'draggable="true"' : ""} title="${onPlan ? "Show this sheet. Drag onto a floor to move it. Double-click to zoom to it." : "Open this page beside the plan"}">
+        <span class="nm">${esc(p.name)}</span>${eye}
+        <button class="ib more" data-menu="sheet" data-id="${p.id}" aria-label="More for this sheet">${ICON.more}</button></div>`;
+      if (!sel) return row;
+      const roleSel = `<select data-role="${p.id}">${ROLES.map(([v, t]) => `<option value="${v}" ${v === p.role ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+      const floorSel = `<select data-level="${p.id}">${LEVELS.map((l) => `<option value="${l.id}" ${l.id === p.level ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>`;
+      const props = onPlan
+        ? `<label>Use as</label>${roleSel}<label>Floor</label>${floorSel}
+           <label>Opacity</label><span class="slider"><input type="range" min="5" max="100" step="5" value="${p.op}" data-op="${p.id}" aria-label="Opacity" /><span class="val">${p.op}%</span></span>`
+        : `<label>Use as</label>${roleSel}`;
+      return row + `<div class="props">${props}</div>`;
+    }
+
+    function closeMenu() { document.querySelector(".menu")?.remove(); }
+    function openMenu(btn) {
+      closeMenu();
+      const r = btn.getBoundingClientRect();
+      const m = document.createElement("div");
+      m.className = "menu";
+      m.style.left = r.right + scrollX - 170 + "px";
+      m.style.top = r.bottom + scrollY + 2 + "px";
+      m.innerHTML = btn.dataset.menu === "file"
+        ? `<button>Replace file…</button><button>New revision…</button><hr/><button>Remove file…</button>`
+        : `<button>Zoom to</button><button>Rename</button><hr/><button>Remove…</button>`;
+      m.onclick = (e) => { if (e.target.tagName === "BUTTON") { toast(`${e.target.textContent} (mock)`); closeMenu(); } };
+      document.body.appendChild(m);
+    }
+
+    function moveTo(p, levelId) {
+      const from = p.level;
+      p.role = "plan"; p.level = levelId; floor = levelId; current = p.id;
+      render();
+      toast(from && from !== levelId ? `${p.name} moved from ${lvl(from).name} to ${lvl(levelId).name}.` : `${p.name} is on ${lvl(levelId).name}.`);
+    }
+
+    list.addEventListener("click", (e) => {
+      const menu = e.target.closest("[data-menu]");
+      if (menu) { e.stopPropagation(); openMenu(menu); return; }
+      closeMenu();
+      if (e.target.closest(".props")) return;
+      const eye = e.target.closest("[data-eye]");
+      if (eye) {
+        const p = page(+eye.dataset.eye);
+        if (!p.shown) { busy = p.id; render(); setTimeout(() => { busy = null; p.shown = true; render(); }, 600); }
+        else { p.shown = false; render(); }
+        return;
+      }
+      if (e.target.closest("[data-off]")) { offOpen = !offOpen; render(); return; }
+      const f = e.target.closest("[data-floor]");
+      if (f) {
+        floor = f.dataset.floor;
+        const first = PAGES.find((p) => p.role === "plan" && p.level === floor);
+        if (first) current = first.id;
+        render(); toast(`On ${lvl(floor).name}.`); return;
+      }
+      const row = e.target.closest("[data-page]");
+      if (row) { const p = page(+row.dataset.page); current = p.id; if (p.role === "plan") floor = p.level; render(); }
+    });
+    list.addEventListener("dblclick", (e) => { const row = e.target.closest("[data-page]"); if (row && !e.target.closest("button")) toast(`Zoom to ${page(+row.dataset.page).name} (mock)`); });
+    list.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.dataset.level) moveTo(page(+t.dataset.level), t.value);
+      if (t.dataset.role) {
+        const p = page(+t.dataset.role);
+        if (t.value === "plan") { moveTo(p, floor); return; }
+        p.role = t.value; p.level = null; render();
+        toast(`${p.name} is off the plan, under ${ROLES.find(([v]) => v === t.value)[1]}.`);
+      }
+    });
+    list.addEventListener("input", (e) => {
+      if (!e.target.dataset.op) return;
+      page(+e.target.dataset.op).op = +e.target.value;
+      e.target.nextElementSibling.textContent = e.target.value + "%";
+    });
+
+    list.addEventListener("dragstart", (e) => { dragId = +e.target.closest("[data-page]")?.dataset.page || null; });
+    list.addEventListener("dragover", (e) => {
+      const f = e.target.closest("[data-floor]");
+      document.querySelectorAll(".drop").forEach((x) => x.classList.remove("drop"));
+      if (f && dragId) { e.preventDefault(); f.classList.add("drop"); }
+    });
+    list.addEventListener("drop", (e) => {
+      const f = e.target.closest("[data-floor]");
+      if (!f || !dragId) return;
+      e.preventDefault();
+      const p = page(dragId); dragId = null;
+      if (p.level !== f.dataset.floor) moveTo(p, f.dataset.floor); else render();
+    });
+    list.addEventListener("dragend", () => { dragId = null; render(); });
+    document.addEventListener("click", (e) => { if (!e.target.closest(".menu") && !e.target.closest("[data-menu]")) closeMenu(); });
+    document.getElementById("done").onclick = () => toast("Done: back to the Levels panel (mock).");
+    render();
+  </script>
+</body>
+</html>

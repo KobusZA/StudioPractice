@@ -404,7 +404,7 @@ belong to one printed drawing, not to the SKU catalog or the rule pack.
   `planLevel` / `scaleOverride` is read as one viewport. A view may sit on
   any number of sheets. `sheet.annotations` holds text and lines in paper
   mm, so they print on that sheet only. The title block's Scale row is the
-  shared scale, or "As shown" when viewports differ. Double-clicking a
+  shared scale, or "As indicated" when viewports differ. Double-clicking a
   viewport opens its view for editing, with a "Back to sheet" button.
 - **Each viewport drawn schematically.** The Sheets panel
   (`ui.js`) draws each view into its viewport at that viewport's

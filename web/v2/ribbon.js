@@ -35,19 +35,10 @@ export const RIBBON = [
           { id: "calibrate", label: "Set scale", command: "calibrate", contextOnly: true },
           { id: "reference", label: "Elevations & sections", command: "reference", contextOnly: true },
           { id: "align-floors", label: "Align sheets", command: "align-floors", contextOnly: true },
-          { id: "sheet-list", label: "Sheet list", command: "sheet-list", contextOnly: true },
           { id: "underlay-toggle", label: "Hide", command: "underlay-toggle", contextOnly: true },
-          { id: "underlay-off", label: "Remove…", command: "underlay-off", contextOnly: true },
-          // The selected sheet's own settings. They used to sit on its row in the sheet list.
-          { id: "sheet-opacity", label: "Opacity", command: "sheet-opacity", contextOnly: true },
-          { id: "sheet-floor", label: "Floor…", command: "sheet-floor", contextOnly: true },
-          { id: "sheet-use-as", label: "Use as…", command: "sheet-use-as", contextOnly: true },
-          { id: "sheet-zoom", label: "Zoom to", command: "sheet-zoom", contextOnly: true },
-          { id: "sheet-untrace", label: "Don't trace", command: "sheet-untrace", contextOnly: true },
+          // Floor, use and opacity sit on the selected row. Replace, revision and
+          // remove sit on the file row. Zoom and rename sit on the sheet row.
           { id: "sheet-split", label: "Split page", command: "sheet-split", contextOnly: true },
-          { id: "sheet-move-all", label: "Move floor…", command: "sheet-move-all", contextOnly: true },
-          { id: "sheet-replace", label: "Replace file…", command: "sheet-replace", contextOnly: true },
-          { id: "sheet-revision", label: "New revision…", command: "sheet-revision", contextOnly: true },
         ],
       },
       {
@@ -225,7 +216,7 @@ export const RIBBON = [
           // The open wall face or floor picture has its own tab. These two
           // are that tab's work: add a finish, and close the picture.
           { id: "add-finish", label: "Add a finish", command: "add-finish", contextOnly: true },
-          { id: "finish-done", label: "Done", command: "finish-done", contextOnly: true },
+          { id: "finish-done", label: "Exit", command: "finish-done", contextOnly: true },
           { id: "flip-hinge", label: "Flip hinge", command: "flip-hinge", contextOnly: true },
           { id: "flip-swing", label: "Flip swing", command: "flip-swing", contextOnly: true },
           { id: "roof-cut-here", label: "Cut into this roof", command: "roof-cut-here", contextOnly: true },
@@ -332,23 +323,13 @@ const ITEM_INDEX = ribbonItems();
 export const HINTS = {
   underlay: "Load a PDF or image to trace.",
   satellite: "Load a satellite view of an address or coordinates, already at true scale.",
-  "sheet-list": "Show or hide the list of pages in the inspector.",
   "align-floors": "Click the same point on each sheet, such as a building corner. That lines up different floors, or two drawings of one floor — walls on one sheet, something else on the other. The other sheets move onto the one that stays put. Walls already drawn on a moved floor move with that sheet. A second drawing of the same floor moves on its own, and the walls stay with the sheet that does not move.",
   reference: "Open the elevations and sections from the imported PDF, and type each floor-to-ceiling height.",
   calibrate: "Click two points on the sheet, then type the real distance or drag a corner to resize.",
-  "underlay-adjust": "Edit this sheet. Its scale, alignment and removal are on Modify | Sheet.",
+  "underlay-adjust": "Edit this sheet. Its scale and alignment are on Modify | Sheet; its floor, opacity and removal are in the Sheets tab.",
   "underlay-toggle": "Hide the sheet without removing it.",
   "trace-view": "Switch between the sheet and the modelled walls. The sheet view keeps PDF openings visible.",
-  "sheet-opacity": "How strongly this sheet shows under the plan.",
-  "sheet-floor": "Move this sheet to another floor.",
-  "sheet-use-as": "Show this page beside the plan as an elevation, section or other page. It comes off the floor.",
-  "sheet-zoom": "Zoom the plan to this sheet.",
-  "sheet-untrace": "Take this sheet off the plan but keep it in the list under Not drawn.",
   "sheet-split": "Split this page into two plans that share one scale, each on its own floor.",
-  "sheet-replace": "Swap this sheet's PDF file for another. Other files stay.",
-  "sheet-revision": "Match a newer version of this sheet's PDF to its sheets and keep their placement.",
-  "sheet-move-all": "Move every sheet on this sheet's floor to another floor.",
-  "underlay-off": "Remove the sheet, or the whole imported plan set, from the plan. Asks first, and can be undone for a few seconds.",
   walls: "Click to start a wall, click again to end. Chain continues from the last end; untick it to start each wall fresh. Offset shifts the wall off the line you click. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
   boundary: "Click to start a boundary wall or a fence, click again to end. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
   foundations: "Click to start a foundation, click again to end. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
@@ -530,8 +511,8 @@ export const CONTEXT_TABS = {
 export const SHEET_TAB = {
   label: "Sheet",
   groups: [
-    { label: "This sheet", items: ["calibrate", "sheet-opacity", "sheet-floor", "sheet-use-as", "sheet-zoom", "sheet-untrace", "sheet-split", "underlay-off"] },
-    { label: "Plan set", items: ["sheet-list", "align-floors", "reference", "sheet-move-all", "sheet-replace", "sheet-revision"] },
+    { label: "Scale & fit", items: ["calibrate", "align-floors", "sheet-split"] },
+    { label: "Pages", items: ["reference"] },
   ],
 };
 
@@ -657,9 +638,9 @@ export function placingTab(itemId) {
  * drawing, Fit whole wall, Show on plan, Second screen and the guideline
  * field are the real face-header controls, moved onto this row by
  * `mountFaceRibbon()` in ui.js (see FACE_RIBBON_GROUPS there) rather than
- * declared here as items, so only one copy of each exists. Only Done, which
- * has no header twin, is a plain ribbon item — labelled "Close" so it does
- * not sit next to the mounted "Finish" group under the same caption.
+ * declared here as items, so only one copy of each exists. Only Exit, which
+ * has no header twin, is a plain ribbon item — the group is labelled "Close"
+ * so it does not sit next to the mounted "Finish" group under the same caption.
  */
 const WALL_FINISH_TAB = {
   groups: [
@@ -701,6 +682,72 @@ function permanentGroups(tab) {
     .filter((group) => group.items.length);
 }
 
+/** Drop tools that need a loaded sheet when none is loaded, and drop a group that then has nothing left. */
+function groupsOnRow(groups, state) {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !(item.needsUnderlay && !state.hasUnderlay?.())),
+    }))
+    .filter((group) => group.items.length);
+}
+
+/**
+ * The groups one tab shows, in order. The green tab leads with Exit.
+ * A permanent tab leaves out what only a contextual tab shows.
+ * The tool row and the collapsed menu both read this, so they list the same tools.
+ */
+export function ribbonGroupsFor(tabId, state) {
+  const context = state.contextTab || null;
+  if (tabId === CONTEXT_TAB_ID) {
+    if (!context) return [];
+    return groupsOnRow([EXIT_GROUP, ...context.groups], state);
+  }
+  const tab = RIBBON.find((t) => t.id === tabId);
+  if (!tab) return [];
+  return groupsOnRow(permanentGroups(tab), state);
+}
+
+/**
+ * Whether a tool can run, and why not.
+ * The tool row and the collapsed menu both use this: not built yet, no types
+ * in the template, nothing selected, and whatever `commandState` adds.
+ * `tag` is the short reason a menu row prints. The full reason stays on `title`.
+ */
+export function ribbonItemAvailability(item, state) {
+  const extra = state.commandState?.(item) || {};
+  const hasSelection = Boolean(state.hasSelection?.());
+  const empty = Boolean(item.categories && state.skuCount?.(item.categories) === 0);
+  const label = extra.label || item.label;
+  if (item.todo) {
+    return { disabled: true, title: `Not built yet. ${item.todo}`, tag: "Not built", label, active: false };
+  }
+  if (empty) {
+    return {
+      disabled: true,
+      title: `The template has no ${item.categories.join(" or ")} types.`,
+      tag: "Not built",
+      label,
+      active: false,
+    };
+  }
+  if (item.needsSelection && !hasSelection) {
+    return { disabled: true, title: "Select something first.", tag: "Select first", label, active: false };
+  }
+  if (extra.disabled) {
+    const title = extra.title || "Load a PDF or image first.";
+    return { disabled: true, title, tag: /select/i.test(title) ? "Select first" : "", label, active: false };
+  }
+  let title = "";
+  if (extra.title) title = extra.title;
+  else if (HINTS[item.id]) title = HINTS[item.id];
+  else if (item.categories) {
+    const count = state.skuCount(item.categories);
+    title = item.hint ? `${item.hint} (${count} types)` : `${count} types`;
+  } else if (item.hint) title = item.hint;
+  return { disabled: false, title, tag: "", label, active: Boolean(extra.active || item.id === state.activeFunction) };
+}
+
 /**
  * Render the tab strip and the active tab's functions.
  * Renders every RIBBON tab/item as-is, including the grey roadmap items.
@@ -717,7 +764,6 @@ function permanentGroups(tab) {
  */
 export function renderRibbon(tabsEl, functionsEl, state) {
   const context = state.contextTab || null;
-  const hasSelection = Boolean(state.hasSelection?.());
 
   tabsEl.innerHTML = "";
   tabsEl.setAttribute("role", "tablist");
@@ -745,13 +791,13 @@ export function renderRibbon(tabsEl, functionsEl, state) {
     }
   }
 
-  const shown = state.activeTab === CONTEXT_TAB_ID && context
-    ? context
-    : RIBBON.find((t) => t.id === state.activeTab) || RIBBON[0];
+  const shownId = state.activeTab === CONTEXT_TAB_ID && context
+    ? CONTEXT_TAB_ID
+    : (RIBBON.some((t) => t.id === state.activeTab) ? state.activeTab : RIBBON[0]?.id);
   functionsEl.innerHTML = "";
-  functionsEl.classList.toggle("is-contextual", shown === context);
-  if (!shown) return;
-  const groups = shown === context ? [EXIT_GROUP, ...shown.groups] : permanentGroups(shown);
+  functionsEl.classList.toggle("is-contextual", shownId === CONTEXT_TAB_ID);
+  if (!shownId) return;
+  const groups = ribbonGroupsFor(shownId, state);
 
   for (const group of groups) {
     const wrap = document.createElement("div");
@@ -778,36 +824,19 @@ export function renderRibbon(tabsEl, functionsEl, state) {
     let menuCount = 0;
     let rowCount = 0;
     for (const item of group.items) {
-      // Acts on a loaded sheet: with none, it is not on the row at all.
-      if (item.needsUnderlay && !state.hasUnderlay?.()) continue;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = item.anchor ? "ribbon-item anchor" : "ribbon-item";
       btn.dataset.function = item.id;
 
-      const extra = state.commandState?.(item) || {};
-      btn.textContent = extra.label || item.label;
-
-      const empty = item.categories && state.skuCount(item.categories) === 0;
-      if (item.todo) {
+      const avail = ribbonItemAvailability(item, state);
+      btn.textContent = avail.label;
+      if (avail.disabled) {
         btn.disabled = true;
-        btn.title = `Not built yet. ${item.todo}`;
-      } else if (empty) {
-        btn.disabled = true;
-        btn.title = `The template has no ${item.categories.join(" or ")} types.`;
-      } else if (item.needsSelection && !hasSelection) {
-        btn.disabled = true;
-        btn.title = "Select something first.";
-      } else if (extra.disabled) {
-        btn.disabled = true;
-        btn.title = extra.title || "Load a PDF or image first.";
+        btn.title = avail.title;
       } else {
-        btn.classList.toggle("active", extra.active || item.id === state.activeFunction);
-        if (extra.title) btn.title = extra.title;
-        else if (HINTS[item.id]) btn.title = HINTS[item.id];
-        else if (item.categories) {
-          btn.title = item.hint ? `${item.hint} (${state.skuCount(item.categories)} types)` : `${state.skuCount(item.categories)} types`;
-        }
+        btn.classList.toggle("active", avail.active);
+        if (avail.title) btn.title = avail.title;
         btn.addEventListener("click", () => state.onFunction(item));
       }
       if (menuIds.has(item.id)) {

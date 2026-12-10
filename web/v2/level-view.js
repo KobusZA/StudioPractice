@@ -915,9 +915,11 @@ function drawStack(levels, selectedId) {
   const r0 = Math.min(...runs);
   const r1 = Math.max(...runs);
   const stepped = r1 - r0 > 0.04;
-  const barW = stepped ? 30 : 52;
-  const xLeft = 6;
-  const xRight = 104;
+  // Bars sit left, and a little narrower, so the names beside them
+  // are not clipped. Labels in v2.css start just past `lead` below.
+  const barW = stepped ? 26 : 46;
+  const xLeft = 4;
+  const xRight = 68;
   const xOf = (run) => (stepped
     ? xLeft + ((run - r0) / (r1 - r0)) * (xRight - xLeft - barW)
     : (xLeft + xRight - barW) / 2);
@@ -1051,7 +1053,7 @@ function drawStackSvg(stack) {
       parts.push(`<circle class="${stackClass("head", ground, on)}" data-mark="${id}" fill="#fff" pointer-events="none" cx="${stackNum(it.x2 + 4)}" cy="${stackNum(it.y)}" r="2.6" />`);
     }
     const from = it.floor ? it.x2 + 2 : it.x2 + 8;
-    const lead = 112;
+    const lead = 76;
     if (Math.abs(it.labelY - it.y) > 3) {
       parts.push(`<path class="leader" fill="none" pointer-events="none" d="M ${stackNum(from)} ${stackNum(it.y)} H ${stackNum(from + 6)} L ${lead} ${stackNum(it.labelY)}" />`);
     } else {

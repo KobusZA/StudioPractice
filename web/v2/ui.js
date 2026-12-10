@@ -32,8 +32,8 @@
 import { complianceGaps, normalizePackUnits, GEOMETRY_LENGTH_KEYS } from "./schema.js";
 import { RULE_PACK, evaluateCompliance, groupFindingsByPart, summarizeFindings } from "./rules.js";
 import { deriveBuildingLine, hitPropertyLine, setBuildingLine, setPropertyLine, setSgReference } from "./site.js?v=20261015-property";
-import { CONTEXT_TAB_ID, HINTS, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261202-sheet-tab2";
-import { closeOverflowMenus, decorateRibbon, fitRibbon } from "./ribbon-fit.js?v=20261201-wall-ends";
+import { CONTEXT_TAB_ID, HINTS, RIBBON, firstTabId, floorFinishTab, isAnnotatingTab, placingTab, renderRibbon, ribbonGroupsFor, ribbonItemAvailability, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "./ribbon.js?v=20261210-ribbon-menu";
+import { closeOverflowMenus, decorateRibbon, fitRibbon, ribbonGlyph } from "./ribbon-fit.js?v=20261201-wall-ends";
 import {
   visibleLevels as visibleLevelsFor,
   floorRemovalTarget,
@@ -128,6 +128,7 @@ import {
   activateSheetForLevel,
   alignmentPointWorld,
   markAlignmentPoint,
+  datumPage,
   adoptSheetSet,
   chooseSheet,
   clearUnderlay,
@@ -174,6 +175,7 @@ import {
   underlayFrameBounds,
   underlayPixelFromWorld,
   underlayWorldFromPixel,
+  placementCorners,
   ensurePageLinework,
   pageLinework,
   pageLineworkStatus,
@@ -182,7 +184,7 @@ import {
   snapReferencePixel,
 } from "./underlay.js?v=20261208-regions";
 import { alignablePages, applyCeilingHeights, setCeilingHeight, isPlanPage, mirrorLegacySource, pagesOfSource, sameSheetGeometry, setPageShown, shareRegionLook, shownPagesBeside } from "./sheet-set.js";
-import { createSheetUi } from "./sheet-ui.js?v=20261208-sheet-pick";
+import { createSheetUi } from "./sheet-ui.js?v=20261210-place-here-ribbon-only";
 import { SATELLITE_ATTRIBUTION, locateSuggestion, suggestAddresses } from "./satellite.js?v=20261015-geocode";
 import { pickedDimension, planDimensionLines } from "./dimensions.js?v=20260917-measure";
 import {
@@ -559,6 +561,9 @@ const el = {
   modeStep: document.getElementById("v2-mode-step"),
   modePrompt: document.getElementById("v2-mode-prompt"),
   modeSheet: document.getElementById("v2-mode-sheet"),
+  modeEmpty: document.getElementById("v2-mode-empty"),
+  modePlace: document.getElementById("v2-mode-place"),
+  modeAdjustControls: document.getElementById("v2-mode-adjust-controls"),
   modeCancel: document.getElementById("v2-mode-cancel"),
   modeDone: document.getElementById("v2-mode-done"),
   modeEsc: document.getElementById("v2-mode-esc"),
@@ -612,6 +617,9 @@ const el = {
   ribbonTabs: document.getElementById("v2-ribbon-tabs"),
   ribbonCollapse: document.getElementById("v2-ribbon-collapse"),
   ribbonFunctions: document.getElementById("v2-ribbon-functions"),
+  ribbonFind: document.getElementById("v2-ribbon-find"),
+  ribbonFindList: document.getElementById("v2-ribbon-find-list"),
+  ribbonStrip: document.getElementById("v2-ribbon-strip"),
   ribbonSettingsPark: document.getElementById("v2-ribbon-settings-park"),
   textBar: document.getElementById("v2-text-bar"),
   textBarStyle: document.getElementById("v2-text-bar-style"),
@@ -1000,6 +1008,7 @@ const el = {
   projectInfoOverlay: document.getElementById("v2-project-info-overlay"),
   projectInfoClose: document.getElementById("v2-project-info-close"),
   projectInfoJobNumber: document.getElementById("v2-project-info-job-number"),
+  projectInfoDescription: document.getElementById("v2-project-info-description"),
   projectInfoClientName: document.getElementById("v2-project-info-client-name"),
   jobPricing: document.getElementById("v2-job-pricing"),
   jobMaterials: document.getElementById("v2-job-materials"),
@@ -1619,6 +1628,16 @@ let underlaySelected = false;
 // restored when search is cleared.
 let activeTab = firstTabId();
 let activeFunction = null;
+// The folded ribbon is a menu bar. The choice outlives a reload. Menus and
+// the search field read this; the class on the ribbon is applied with it.
+let ribbonCollapsed = false;
+try { ribbonCollapsed = window.localStorage.getItem("v2-ribbon-collapsed") === "1"; } catch { /* private mode */ }
+if (ribbonCollapsed) document.querySelector("nav.ribbon")?.classList.add("is-collapsed");
+let ribbonMenuTab = null;
+let ribbonMenuEl = null;
+const recentRibbonIds = [];
+let ribbonFindHits = [];
+let ribbonFindActive = 0;
 let paletteFilter = null;
 // Flat, on-screen order of the palette's current listing, rebuilt by
 // renderPalette(). Backs the type detail overlay's prev/next and side rail
@@ -2129,7 +2148,7 @@ function hideAuth() {
   // a much wider window until something re-triggers fitRibbon (a resize, or
   // a Simple/Full click, which redraws and refits). Now that the chrome is
   // actually visible, refit for real once layout has settled.
-  requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
+  requestAnimationFrame(() => { if (!ribbonCollapsed) fitRibbon(el.ribbonFunctions); });
 }
 
 function setAuthError(message) {
@@ -2422,7 +2441,7 @@ function syncLibrarySurface() {
   // fitRibbon measured everything as zero-width while it was up. When it
   // comes back down and the chrome is visible again, refit for real rather
   // than leaving every group stuck at its unshrunk "large" scale.
-  if (wasHome && !home) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
+  if (wasHome && !home && !ribbonCollapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
   if (el.libraryTitle) el.libraryTitle.textContent = home ? "Your drawings" : "Projects";
   if (el.libraryKicker) {
     el.libraryKicker.hidden = !home;
@@ -2931,7 +2950,29 @@ function wireJobName() {
  * shrink-to-width fit whenever the window (not just the canvas) resizes. */
 function wireRibbonFit() {
   document.addEventListener("click", () => closeOverflowMenus());
-  window.addEventListener("resize", () => fitRibbon(el.ribbonFunctions));
+  window.addEventListener("resize", () => {
+    if (!ribbonCollapsed) fitRibbon(el.ribbonFunctions);
+    placeRibbonMenu();
+    placeRibbonFind();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!ribbonMenuTab) return;
+    if (ribbonMenuEl?.contains(event.target) || el.ribbonTabs?.contains(event.target)) return;
+    closeRibbonMenu(false);
+  });
+  el.ribbonTabs?.addEventListener("pointerover", (event) => {
+    const btn = event.target.closest?.("[data-tab]");
+    if (!btn || !ribbonCollapsed || !ribbonMenuTab || ribbonMenuTab === btn.dataset.tab) return;
+    openRibbonMenu(btn.dataset.tab);
+  });
+  el.ribbonTabs?.addEventListener("keydown", (event) => {
+    const btn = event.target.closest?.("[data-tab]");
+    if (!btn || !ribbonCollapsed || event.key !== "ArrowDown") return;
+    event.preventDefault();
+    event.stopPropagation();
+    openRibbonMenu(btn.dataset.tab, "first");
+  });
+  wireRibbonFind();
 }
 
 boot();
@@ -4154,6 +4195,8 @@ let activeStationId = null;
 /** The Levels panel: full or the narrow strip, which tab, and a field being typed. */
 let levelsSmall = false;
 let levelsTab = "levels";
+/** The sheet list is standing in for the Levels panel (syncSheetPanel). */
+let sheetPanelOn = false;
 let levelsEditing = null;
 /** Hover in the stack: a level id to preview, or a gap index to offer a new level. */
 let levelsHoverId = null;
@@ -4213,7 +4256,7 @@ function drawLevelSwitcher() {
     if (home) activeLevel = home.id;
   }
   widgetLevels = levels;
-  if (el.levelWidget) el.levelWidget.hidden = levels.length < 2 && !levelInsertOpen;
+  if (el.levelWidget) el.levelWidget.hidden = levels.length < 2 && !levelInsertOpen && !sheetPanelOn;
   if (!levels.length || !el.levelWidget) return;
 
   houseStations = buildHouseStations(levels);
@@ -4233,6 +4276,21 @@ function panelLevelRows() {
   return rows;
 }
 
+/**
+ * While sheets are being worked on, the sheet list takes the Levels panel
+ * over (see syncSheetPanel). Hand it the panel's sheet host then, and take it
+ * back otherwise, so the Levels redraws cannot throw it away.
+ */
+function dockSheetList(host) {
+  let changed = false;
+  try {
+    changed = sheetUi.dockList(host);
+  } catch {
+    // The sheet UI is built later in startup; nothing is docked yet.
+  }
+  if (changed) drawRibbon();
+}
+
 function renderLevelsPanel() {
   const widget = el.levelWidget;
   // The screed, foundation and Add level fields are real inputs with
@@ -4245,7 +4303,8 @@ function renderLevelsPanel() {
   const pane = document.getElementById("v2-levels-pane");
   const mini = document.getElementById("v2-levels-mini");
   if (!widget || !pane) return;
-  widget.classList.toggle("is-small", levelsSmall);
+  widget.classList.toggle("is-small", levelsSmall && !sheetPanelOn);
+  widget.classList.toggle("is-sheets", sheetPanelOn);
   const sizeBtn = document.getElementById("v2-levels-size");
   if (sizeBtn) {
     const title = levelsSmall ? "Full size" : "Make it small";
@@ -4276,7 +4335,10 @@ function renderLevelsPanel() {
   if (cutName) cutName.innerHTML = level ? levelsCutNameHtml(level) : "";
   if (bar) bar.innerHTML = level ? levelsBarHtml(level, station) : "";
   paintLevelsPreview();
-  if (levelsSmall) {
+  dockSheetList(sheetPanelOn ? document.getElementById("v2-levels-sheets-host") : null);
+  if (sheetPanelOn) {
+    parkSlabBlock(false);
+  } else if (levelsSmall) {
     renderLevelsMini(mini);
     parkSlabBlock(false);
   } else if (levelsTab === "sections") {
@@ -4480,10 +4542,12 @@ function levelsPick(level, { current, floor }) {
   const d = levelDisplayName(level);
   const id = escapeHtml(level.id);
   const mm = sectionMm(level.elevation, true);
+  const code = d.code ? `<span class="levels-code">${escapeHtml(d.code)}</span>` : "";
+  const noCode = d.code ? "" : " no-code";
   if (isReferenceLevel(level)) {
-    return `<div class="levels-pick is-ref" data-hot="${id}"><span class="levels-code"></span><span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${mm}</span></div>`;
+    return `<div class="levels-pick is-ref${noCode}" data-hot="${id}">${code}<span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${mm}</span></div>`;
   }
-  return `<button type="button" class="levels-pick${floor ? "" : " is-datum"}" data-level="${id}" data-id="${id}" data-hot="${id}" ${current ? 'aria-current="true"' : ""} title="${escapeHtml(`${d.name}, ${mm} mm from L0`)}"><span class="levels-code">${escapeHtml(d.code)}</span><span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${mm}</span></button>`;
+  return `<button type="button" class="levels-pick${floor ? "" : " is-datum"}${noCode}" data-level="${id}" data-id="${id}" data-hot="${id}" ${current ? 'aria-current="true"' : ""} title="${escapeHtml(`${d.name}, ${mm} mm from L0`)}">${code}<span class="levels-name">${escapeHtml(d.name)}</span><span class="levels-mm">${mm}</span></button>`;
 }
 
 function gapHeightLabel(metres) {
@@ -4841,6 +4905,13 @@ function selectStationIndex(idx, { keepSelection = false } = {}) {
   const levelChanged = level && level.id !== activeLevel;
   if (s.id === activeStationId && !levelChanged) return;
   activeStationId = s.id;
+  // A floor with no sheet yet drops Modify | Sheet. Hold the sheet panel
+  // across that, or it flips back to Levels the moment the floor changes.
+  const holdSheetList = levelChanged && sheetPanelOn && !sheetListAsked;
+  if (holdSheetList) {
+    sheetListAsked = true;
+    sheetListHeld = true;
+  }
   if (levelChanged) {
     activeLevel = level.id;
     beamStart = null;
@@ -4864,6 +4935,16 @@ function selectStationIndex(idx, { keepSelection = false } = {}) {
     if (warning) setStatusMessage(warning, "warn");
   }
   render();
+  if (sheetListHeld && currentUnderlayMode()) {
+    sheetListAsked = false;
+    sheetListHeld = false;
+  }
+  // Landing on a floor with no sheet, in a loaded plan set: open the Sheets
+  // panel so the pages that could go here are in view, not just reachable by
+  // dragging. render() above has already pointed doc.underlay at this floor.
+  if (levelChanged && store.doc?.sheetSet && !store.doc?.underlay && !sheetListAsked) {
+    sheetUi.setListVisible(true);
+  }
 }
 
 function houseLocalPoint(clientX, clientY) {
@@ -4909,6 +4990,7 @@ function houseStoreyStep(dir) {
 function onLevelsClick(e) {
   const t = e.target;
   if (t.closest("#v2-levels-size")) { toggleLevelsSize(); return; }
+  if (t.closest("#v2-sheets-exit")) { exitSheetPanel(); return; }
   const openTab = t.closest("[data-levels-open]");
   if (openTab) {
     levelsSmall = false;
@@ -5402,7 +5484,11 @@ const COLOUR = {
   door: "#941519",
   window: "#3a5f7a",
   selection: "#243044",
-  hover: "#6F1013",
+  // Hover is the most frequent, least committal state on the canvas - it
+  // fires on mere mouse-over, long before anything is clicked. It should
+  // read as "interactive", not "error", so it sits a step below selection
+  // on the same navy-grey ramp rather than borrowing the brand red.
+  hover: "#3E5168",
   slab: "rgba(58, 95, 122, 0.14)",
   roof: "rgba(154, 107, 31, 0.10)",
   // Site: distinct from every drawable category above, since a property
@@ -6319,7 +6405,7 @@ function drawCalloutMarkers() {
     if (!g) continue;
     const open = callout.id === openCalloutId;
     const selected = callout.id === calloutMarkerSel || open;
-    const ink = selected ? "#941519" : "#3a3a3a";
+    const ink = selected ? COLOUR.selection : "#3a3a3a";
     const [x0, y0] = worldToScreen(g.rect.minX, g.rect.minY);
     const [x1, y1] = worldToScreen(g.rect.maxX, g.rect.maxY);
     const [hx, hy] = worldToScreen(g.head[0], g.head[1]);
@@ -6599,9 +6685,16 @@ function selectionKindKeys() {
  *  Otherwise the armed draw tool, otherwise the selection.
  *  Existing and Proposed sit on that tab. A room has no other tab, so those
  *  two buttons are the one it opens. */
+/** The sheet list is standing in for Levels, including on a floor with no sheet. */
+function sheetListStays() {
+  return Boolean(store.doc?.sheetSet) && (sheetPanelOn || sheetListAsked || sheetEditing);
+}
+
 function currentContextTab() {
   // The sheet is not in store.selected. Its tab is open for as long as an
   // underlay mode is: Adjust (the sheet is selected), Set scale, Align sheets.
+  // An empty floor keeps the same tab, so the ribbon does not swap and the
+  // sheet panel does not jump.
   if (currentUnderlayMode()) return sheetTab();
   const finish = openFinishTab();
   if (finish) return finish;
@@ -6619,6 +6712,7 @@ function currentContextTab() {
   if (!tab && store.selected.length > 1) {
     tab = { id: CONTEXT_TAB_ID, key: "multi", label: "Multi-Select", groups: [] };
   }
+  if (!tab && sheetListStays()) return sheetTab();
   if (!tab) return null;
   const all = (...kinds) => store.selected.length > 0 && store.selected.every((ref) => kinds.includes(ref.kind));
   // Text, lines and fills name their own tab, where their settings sit.
@@ -6872,7 +6966,18 @@ function currentUnderlayMode() {
   if (tool === "align") return "align";
   // A hidden sheet stays selected, so its opacity can be changed without drawing it.
   // A plan set's Hide flag is on the set, not on the page, so it counts too.
-  if (tool === "select" && underlaySelected && store.doc?.underlay && (underlayIsVisible() || currentSheetConcealed() || isUnderlayHidden(store.doc))) return "adjust";
+  // A floor change points the underlay at the new page before its bitmap exists.
+  // That page is still the sheet being edited; treating it as gone is what
+  // sends the sheet panel back to Levels while the page is read.
+  const pageLoading = Boolean(
+    store.doc?.underlay
+    && Number.isInteger(store.doc.underlay.sheetPage)
+    && !underlayBitmap()
+    && !isUnderlayHidden(store.doc),
+  );
+  if (tool === "select" && underlaySelected && store.doc?.underlay && (underlayIsVisible() || currentSheetConcealed() || isUnderlayHidden(store.doc) || pageLoading)) return "adjust";
+  // No sheet on this floor. Keep Adjust's bar, empty, so the ribbon keeps its height.
+  if (tool === "select" && underlaySelected && sheetListStays() && !store.doc?.underlay) return "adjust";
   return null;
 }
 
@@ -7048,6 +7153,29 @@ function syncSketchBar(sketch) {
   bar.setAttribute("aria-label", "Outline");
 }
 
+/** Adjust on an empty floor: a picker standing in for the sheet controls, listing
+ * pages off the plan first, then plan pages parked on another floor. */
+function syncModeEmptyPlace() {
+  const empty = el.modeEmpty;
+  const select = el.modePlace;
+  if (!empty || !select) return;
+  empty.hidden = false;
+  const set = store.doc?.sheetSet;
+  const { unplaced, elsewhere } = set ? sheetUi.placeableFor(activeLevel) : { unplaced: [], elsewhere: [] };
+  const makeOption = (text, index) => {
+    const opt = document.createElement("option");
+    opt.value = String(index);
+    opt.textContent = text;
+    return opt;
+  };
+  select.replaceChildren(makeOption("Place a page here…", ""));
+  for (const p of unplaced) select.append(makeOption(p.label, p.index));
+  for (const p of elsewhere) select.append(makeOption(`${p.label} (now on ${sheetUi.floorName(p.levelId)})`, p.index));
+  const any = Boolean(unplaced.length || elsewhere.length);
+  select.disabled = !any;
+  select.title = any ? "Move a page onto this floor." : "No pages to place here.";
+}
+
 function syncModeBar() {
   if (!el.modeBar) return;
   const mode = currentUnderlayMode();
@@ -7094,7 +7222,7 @@ function syncModeBar() {
     const aSet = Boolean(calibration?.a);
     const bSet = Boolean(calibration?.b);
     const n = !aSet ? 1 : !bSet ? 2 : 3;
-    step = `${n} of 3`;
+    step = `Step ${n} of 3`;
     prompt = [
       "Click the first point of a dimension you know.",
       "Click the second point.",
@@ -7120,7 +7248,16 @@ function syncModeBar() {
     delete bar.dataset.distanceFocused;
   }
 
-  if (mode === "adjust") {
+  if (mode === "adjust" && !u) {
+    step = "";
+    prompt = "No sheet on this floor.";
+    escLabel = "Esc = Done";
+    if (el.modeAdjustControls) el.modeAdjustControls.hidden = true;
+    syncModeEmptyPlace();
+    sheetUi.syncPanel(el.modeSheet);
+  } else if (mode === "adjust") {
+    if (el.modeEmpty) el.modeEmpty.hidden = true;
+    if (el.modeAdjustControls) el.modeAdjustControls.hidden = false;
     const pinned = Boolean(u?.pinned);
     const concealed = currentSheetConcealed();
     step = showingPage?.label || u?.name || "";
@@ -7144,6 +7281,8 @@ function syncModeBar() {
         : "Hide this sheet. Its opacity can still be changed.";
     }
     for (const control of [el.underlayRotation, el.underlayRotateCcw, el.underlayRotateCw]) control.disabled = pinned || concealed;
+    if (el.underlayOpacity) el.underlayOpacity.disabled = false;
+    if (el.underlayShow) el.underlayShow.disabled = false;
   }
 
   if (mode === "align") {
@@ -7151,11 +7290,20 @@ function syncModeBar() {
     const marked = pages.filter((p) => p.anchor).length;
     const here = pages.find((p) => p.index === u?.sheetPage);
     const unmarked = pages.filter((p) => !p.anchor);
-    step = `${marked} of ${pages.length} marked`;
-    if (pages.length < 2) prompt = "Only one sheet is placed. Place another drawing of this floor, or another floor, to align them.";
-    else if (marked === 0) prompt = `Click a point that is on every sheet, such as a building corner, on ${here?.label || "this sheet"}.`;
-    else if (marked === pages.length) prompt = "Aligned. Check the faint overlay of the other sheet, then Done.";
-    else if (here?.anchor) prompt = `Marked. Switch to ${unmarked[0].label} and click the same point.`;
+    const datum = pages.length >= 2 && !pages.some((p) => p.regions?.length) ? datumPage(store.doc.sheetSet, visibleLevels().map((l) => l.id)) : null;
+    // Named as a step (not just a tally), and the sheet that stays put is named
+    // up front - the two things Set scale already does and Align previously did not.
+    step = pages.length >= 2 ? `Step ${Math.min(marked + 1, pages.length)} of ${pages.length}` : "";
+    // Kept short (full text still lives in the title tooltip): the mode bar's
+    // 46ch prompt cap - added so step, prompt and controls read as one tight
+    // wizard line - would otherwise clip a longer sentence into "...".
+    if (pages.length < 2) prompt = "Place a second sheet to align them.";
+    else if (marked === 0) {
+      prompt = datum && datum.index !== here?.index
+        ? `${datum.label} stays put. Mark the same point on ${here?.label || "this sheet"}.`
+        : `Click a shared point, such as a corner, on ${here?.label || "this sheet"}.`;
+    } else if (marked === pages.length) prompt = "Aligned - check the overlay, then Done.";
+    else if (here?.anchor) prompt = `Marked. Now click it on ${unmarked[0].label}.`;
     else prompt = `Click the same point on ${here?.label || "this sheet"}.`;
     primaryDisabled = marked === 1;
 
@@ -7227,6 +7375,7 @@ function doneUnderlayMode() {
     const marked = pages.filter((p) => p.anchor).length;
     setStatusMessage(marked >= 2 ? "Sheets aligned." : "Nothing marked, so nothing was aligned.", marked >= 2 ? "ok" : "warn");
     tool = "select";
+    pendingPdfClick = null;
     setGhostSheets([]);
   } else {
     underlaySelected = false;
@@ -7249,6 +7398,7 @@ function cancelUnderlayMode(message) {
     }
   }
   calibration = null;
+  pendingPdfClick = null;
   if (tool === "calibrate" || tool === "align") tool = "select";
   // Set scale and Align sheets run inside Modify | Sheet. Cancelling one of
   // them returns to the sheet, still selected. Cancelling Adjust leaves it.
@@ -7649,12 +7799,12 @@ function drawRoofCuts(roof, host) {
     if (selected && tool === "select") {
       ctx.save();
       ctx.fillStyle = "#E8EBEE";
-      ctx.strokeStyle = "#941519";
+      ctx.strokeStyle = COLOUR.selection;
       ctx.lineWidth = 1.6;
       raw.forEach(([x, y], i) => {
         const [hx, hy] = worldToScreen(x, y);
         const picked = selectedRoofCutVertex?.cutId === cut.id && selectedRoofCutVertex.index === i;
-        ctx.fillStyle = picked ? "#941519" : "#E8EBEE";
+        ctx.fillStyle = picked ? COLOUR.selection : "#E8EBEE";
         ctx.fillRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
         ctx.strokeRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE);
       });
@@ -13941,6 +14091,11 @@ function bindPanelResize(handle, { get, set, invert }) {
     const min = name === "--levels" ? 270 : 220;
     const clamped = Math.min(560, Math.max(min, Math.min(px, Math.max(min, room))));
     root?.style.setProperty(name, `${Math.round(clamped)}px`);
+    // Remembered separately so the inspector's narrow toggle (below) can
+    // restore the dragged-to width instead of the 320px default.
+    if (name === "--dock") {
+      try { window.localStorage.setItem("v2-dock-width", String(Math.round(clamped))); } catch { /* private mode */ }
+    }
   };
   bindPanelResize(document.getElementById("v2-resize-levels"), {
     get: () => readVar("--levels", 320),
@@ -13956,10 +14111,22 @@ function bindPanelResize(handle, { get, set, invert }) {
 
 // The inspector folds to a narrow strip and back. The choice outlives a reload.
 {
+  const root = document.getElementById("v2-app");
   let narrow = false;
   try { narrow = window.localStorage.getItem("v2-dock-size") === "narrow"; } catch { /* private mode */ }
+  const fullDockWidth = () => {
+    try {
+      const n = parseFloat(window.localStorage.getItem("v2-dock-width"));
+      if (Number.isFinite(n)) return n;
+    } catch { /* private mode */ }
+    return 320;
+  };
   const apply = () => {
     el.dockContext?.classList.toggle("is-narrow", narrow);
+    // The dock-context's own width isn't enough: it sits in a grid column
+    // sized by --dock, so that column must shrink too or the rest of its
+    // track shows through as a blank strip beside the narrow panel.
+    root?.style.setProperty("--dock", narrow ? "44px" : `${Math.round(fullDockWidth())}px`);
     if (!el.dockCollapse) return;
     const title = narrow ? "Full size" : "Make it narrow";
     el.dockCollapse.title = title;
@@ -13974,16 +14141,16 @@ function bindPanelResize(handle, { get, set, invert }) {
   apply();
 }
 
-// The ribbon's up arrow folds the tool row away. Tabs stay. The choice
-// outlives a reload, the same as the inspector's narrow strip.
+// The ribbon's up arrow folds the tool row away. Tabs stay, and each one
+// opens a menu of its tools. The choice outlives a reload, the same as the
+// inspector's narrow strip. Settings move onto the strip so folding does
+// not hide the command that is running.
 {
   const KEY = "v2-ribbon-collapsed";
-  let collapsed = false;
-  try { collapsed = window.localStorage.getItem(KEY) === "1"; } catch { /* private mode */ }
   const ribbon = document.querySelector("nav.ribbon");
   let motionTimer = 0;
   const releaseClip = () => {
-    if (!collapsed) ribbon?.classList.remove("is-animating");
+    if (!ribbonCollapsed) ribbon?.classList.remove("is-animating");
   };
   el.ribbonFunctions?.addEventListener("transitionend", (event) => {
     if (event.target !== el.ribbonFunctions || event.propertyName !== "height") return;
@@ -13993,27 +14160,34 @@ function bindPanelResize(handle, { get, set, invert }) {
     // Clip for the slide. While the row is open, overflow has to stay
     // visible or a group's menu is cut off.
     if (ribbon?.classList.contains("ribbon-motion")) ribbon.classList.add("is-animating");
-    ribbon?.classList.toggle("is-collapsed", collapsed);
+    ribbon?.classList.toggle("is-collapsed", ribbonCollapsed);
     const btn = el.ribbonCollapse;
     if (btn) {
-      const title = collapsed ? "Expand ribbon" : "Collapse ribbon";
+      const title = ribbonCollapsed ? "Expand ribbon" : "Collapse ribbon";
       btn.title = title;
       btn.setAttribute("aria-label", title);
-      btn.setAttribute("aria-expanded", String(!collapsed));
+      btn.setAttribute("aria-expanded", String(!ribbonCollapsed));
     }
     if (el.ribbonFunctions) {
-      el.ribbonFunctions.inert = collapsed;
-      if (collapsed) el.ribbonFunctions.setAttribute("aria-hidden", "true");
+      el.ribbonFunctions.inert = ribbonCollapsed;
+      if (ribbonCollapsed) el.ribbonFunctions.setAttribute("aria-hidden", "true");
       else el.ribbonFunctions.removeAttribute("aria-hidden");
     }
     window.clearTimeout(motionTimer);
     motionTimer = window.setTimeout(releaseClip, 220);
-    if (!collapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
   };
   el.ribbonCollapse?.addEventListener("click", () => {
-    collapsed = !collapsed;
-    try { window.localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch { /* private mode */ }
+    ribbonCollapsed = !ribbonCollapsed;
+    ribbonMenuTab = null;
+    try { window.localStorage.setItem(KEY, ribbonCollapsed ? "1" : "0"); } catch { /* private mode */ }
     apply();
+    closeRibbonMenu(false);
+    mountRibbonSettings(true);
+    mountModeBar();
+    mountFaceRibbon();
+    syncRibbonStrip();
+    decorateRibbonTabs();
+    if (!ribbonCollapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
   });
   apply();
   requestAnimationFrame(() => ribbon?.classList.add("ribbon-motion"));
@@ -14081,6 +14255,16 @@ function ribbonSettingPieces() {
   return RIBBON_SETTING_NODES.map((key) => el[key]).filter(Boolean);
 }
 
+/** The tool row while the ribbon is open, the strip under the tabs while it is folded. */
+function ribbonControlsHost() {
+  return ribbonCollapsed && el.ribbonStrip ? el.ribbonStrip : el.ribbonFunctions;
+}
+
+function removeRibbonHosts(selector) {
+  el.ribbonFunctions?.querySelectorAll(selector).forEach((node) => node.remove());
+  el.ribbonStrip?.querySelectorAll(selector).forEach((node) => node.remove());
+}
+
 /** The Adjust / Set scale / Align strip. It lives in the ribbon row, not under it. */
 function modeBarPark() {
   return document.getElementById("v2-mode-bar-park");
@@ -14091,7 +14275,7 @@ function parkModeBar() {
   const bar = el.modeBar;
   if (!park || !bar) return;
   if (bar.parentElement !== park) park.appendChild(bar);
-  el.ribbonFunctions?.querySelector(":scope > .ribbon-mode")?.remove();
+  removeRibbonHosts(":scope > .ribbon-mode");
 }
 
 /** Adjust, Set scale and Align sheets belong on Modify | Sheet, not on whichever tab is open. */
@@ -14099,9 +14283,20 @@ function modeBarOnSheetTab() {
   return activeTab === CONTEXT_TAB_ID && currentContextTab()?.key === "sheet";
 }
 
+/** " · <sheet name>" in Adjust while a sheet is showing, so switching pages
+ * is visible on the tab row without the bar changing height or moving. */
+function adjustCaptionSuffix(mode) {
+  if (mode !== "adjust") return "";
+  const u = store.doc?.underlay;
+  if (!u) return "";
+  const page = store.doc?.sheetSet?.pages.find((p) => p.index === u.sheetPage);
+  const name = page?.label || u.name || "";
+  return name ? ` · ${name}` : "";
+}
+
 /** Show the underlay controls in the ribbon's fixed-height row. A redraw replaces that row, so this runs again afterwards. */
 function mountModeBar() {
-  const row = el.ribbonFunctions;
+  const row = ribbonControlsHost();
   const bar = el.modeBar;
   const sketching = Boolean(sketchOffer());
   if (!row || !bar || bar.hidden || !(modeBarOnSheetTab() || sketching)) {
@@ -14110,7 +14305,9 @@ function mountModeBar() {
   }
   const host = row.querySelector(":scope > .ribbon-mode");
   if (host?.contains(bar)) return;
-  host?.remove();
+  const park = modeBarPark();
+  if (park && bar.parentElement !== park) park.appendChild(bar);
+  removeRibbonHosts(":scope > .ribbon-mode");
   const wrap = document.createElement("div");
   wrap.className = "ribbon-group ribbon-mode";
   wrap.dataset.fit = "fixed";
@@ -14121,7 +14318,10 @@ function mountModeBar() {
   const label = document.createElement("span");
   label.className = "ribbon-group-label";
   const mode = currentUnderlayMode();
-  label.textContent = sketching ? "Outline" : (MODE_NAMES[mode] || "Adjust");
+  // The sheet's own name, so switching pages reads on the tab row - the
+  // caption is the one part of this bar that does not change shape or
+  // position, unlike the controls underneath it.
+  label.textContent = sketching ? "Outline" : `${MODE_NAMES[mode] || "Adjust"}${adjustCaptionSuffix(mode)}`;
   if (mode === "adjust" || sketching) label.title = el.modePrompt?.textContent || "";
   wrap.append(items, label);
   // At the end of a full tab (Room, Roof) the bar sat past the window, so
@@ -14139,7 +14339,7 @@ function mountModeBar() {
   } else {
     row.appendChild(wrap);
   }
-  requestAnimationFrame(() => fitRibbon(row));
+  if (!ribbonCollapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
 }
 
 function parkRibbonSettings() {
@@ -14160,15 +14360,15 @@ let lastSettingsSig = "";
  * `force` rebuilds after the row's HTML was replaced.
  */
 function mountRibbonSettings(force = false) {
-  const row = el.ribbonFunctions;
+  const row = ribbonControlsHost();
   const park = el.ribbonSettingsPark;
   if (!row || !park) return false;
-  const sig = RIBBON_SETTING_NODES.map((key) => (el[key]?.hidden ? "0" : "1")).join("");
+  const sig = `${ribbonCollapsed ? "c" : "o"}${RIBBON_SETTING_NODES.map((key) => (el[key]?.hidden ? "0" : "1")).join("")}`;
   const host = row.querySelector(":scope > .ribbon-settings");
   if (!force && sig === lastSettingsSig && ribbonSettingsMounted(row, host)) return false;
   lastSettingsSig = sig;
   parkRibbonSettings();
-  host?.remove();
+  removeRibbonHosts(":scope > .ribbon-settings");
 
   const pieces = ribbonSettingPieces().filter((node) => !node.hidden);
   if (!pieces.length) return true;
@@ -14200,6 +14400,12 @@ function mountRibbonSettings(force = false) {
   wrap.setAttribute("role", "group");
   wrap.setAttribute("aria-label", "Settings");
   wrap.append(items);
+  if (ribbonCollapsed) {
+    const caption = document.createElement("span");
+    caption.className = "ribbon-group-label";
+    caption.textContent = "Settings";
+    wrap.append(caption);
+  }
   row.appendChild(wrap);
   return true;
 }
@@ -14247,7 +14453,7 @@ function parkFaceRibbon() {
       if (node && node.parentElement !== home) home.appendChild(node);
     }
   }
-  el.ribbonFunctions?.querySelectorAll(":scope > .ribbon-face-group").forEach((n) => n.remove());
+  removeRibbonHosts(":scope > .ribbon-face-group");
 }
 
 /**
@@ -14257,7 +14463,7 @@ function parkFaceRibbon() {
  * not something to fold away while it is open.
  */
 function mountFaceRibbon() {
-  const row = el.ribbonFunctions;
+  const row = ribbonControlsHost();
   if (!row) return;
   const key = faceRibbonContextKey();
   if (!key) {
@@ -14282,7 +14488,604 @@ function mountFaceRibbon() {
     wrap.append(items, label);
     row.appendChild(wrap);
   }
-  requestAnimationFrame(() => fitRibbon(row));
+  if (!ribbonCollapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
+}
+
+/** Modify | Sheet is open (a sheet is being edited). */
+let sheetEditing = false;
+/** The list was opened on its own (an import, or Edit sheet on a floor with no sheet), not by editing. */
+let sheetListAsked = false;
+/** sheetListAsked was set only to keep the panel up across a floor change. Cleared once a sheet is showing again. */
+let sheetListHeld = false;
+
+/**
+ * The Levels panel is replaced by the sheet list for as long as a sheet is
+ * being worked on, and gets its place back on Exit. It is not a tab: Levels,
+ * Sections and Callouts stay three. Floors are headings in the sheet list,
+ * so changing floor never needs the old panel.
+ */
+function syncSheetPanel(editing) {
+  sheetEditing = Boolean(editing);
+  applySheetPanel();
+}
+
+function applySheetPanel() {
+  const on = (sheetEditing || sheetListAsked) && Boolean(store.doc?.sheetSet);
+  if (on === sheetPanelOn) return;
+  sheetPanelOn = on;
+  if (on && el.levelWidget) el.levelWidget.hidden = false;
+  // Giving the panel back re-reads the levels, which may have changed meanwhile.
+  if (on) renderLevelsPanel();
+  else drawLevelSwitcher();
+}
+
+/** Exit: leave the sheet mode and give the Levels panel back. */
+function exitSheetPanel() {
+  sheetListAsked = false;
+  sheetListHeld = false;
+  const mode = currentUnderlayMode();
+  if (mode === "adjust") doneUnderlayMode();
+  else if (mode) {
+    cancelUnderlayMode();
+    if (currentUnderlayMode() === "adjust") doneUnderlayMode();
+  }
+  sheetEditing = false;
+  applySheetPanel();
+  drawRibbon();
+}
+
+/** Keys the plan already answers to. Only these are printed on a menu row. */
+const RIBBON_MENU_KEYS = {
+  "exit-modify": "Esc",
+  delete: "Del",
+  group: "Ctrl+G",
+  ungroup: "Ctrl+Shift+G",
+};
+
+function ribbonViewState() {
+  return {
+    activeTab,
+    activeFunction,
+    contextTab: currentContextTab(),
+    skuCount,
+    commandState: ribbonCommandState,
+    hasSelection: ribbonHasSelection,
+    hasUnderlay: () => Boolean(store.doc?.underlay || store.doc?.sheetSet),
+  };
+}
+
+function ribbonToolHint(item) {
+  return HINTS[item.id] || item.hint || "";
+}
+
+function rememberRibbonTool(item) {
+  if (!item?.id || item.id === "exit-modify" || item.id === "finish-done") return;
+  const at = recentRibbonIds.indexOf(item.id);
+  if (at >= 0) recentRibbonIds.splice(at, 1);
+  recentRibbonIds.unshift(item.id);
+  if (recentRibbonIds.length > 5) recentRibbonIds.length = 5;
+}
+
+/** Groups stay whole and in order. A column takes the next groups until it has had its share. Build uses at most three. */
+function ribbonMenuColumnCount(groups) {
+  const total = groups.reduce((n, group) => n + group.items.length, 0);
+  return Math.min(3, groups.length, total > 16 ? 3 : total > 7 ? 2 : 1);
+}
+
+function packRibbonMenuColumns(groups, cols) {
+  if (cols <= 1) return [groups];
+  const weight = (group) => group.items.length + 1.4;
+  const target = groups.reduce((sum, group) => sum + weight(group), 0) / cols;
+  const columns = [];
+  let current = [];
+  let filled = 0;
+  groups.forEach((group, index) => {
+    if (current.length && columns.length < cols - 1 && filled >= target * 0.85 && groups.length - index >= cols - columns.length) {
+      columns.push(current);
+      current = [];
+      filled = 0;
+    }
+    current.push(group);
+    filled += weight(group);
+  });
+  if (current.length) columns.push(current);
+  return columns;
+}
+
+function ribbonItemsTabList() {
+  const ctx = currentContextTab();
+  const out = [];
+  for (const tab of RIBBON) {
+    out.push({ id: tab.id, label: tab.label });
+    if (tab.id === "modify" && ctx) out.push({ id: CONTEXT_TAB_ID, label: `Modify | ${ctx.label}`, context: true });
+  }
+  return out;
+}
+
+function chooseRibbonTool(item, fromTabId) {
+  ribbonMenuTab = null;
+  closeRibbonMenu(false);
+  closeRibbonFind(true);
+  if (fromTabId && fromTabId !== CONTEXT_TAB_ID && activeTab !== CONTEXT_TAB_ID) {
+    activeTab = fromTabId;
+  } else if (fromTabId && fromTabId !== CONTEXT_TAB_ID && activeTab === CONTEXT_TAB_ID) {
+    previousTab = fromTabId;
+    activeTab = fromTabId;
+  }
+  onRibbonFunction(item);
+}
+
+function ribbonMenuNote(item, avail) {
+  if (avail.disabled) return avail.tag || "";
+  return RIBBON_MENU_KEYS[item.id] || "";
+}
+
+function ribbonMenuItem(item, fromTabId, view) {
+  const avail = ribbonItemAvailability(item, view);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ribbon-tabmenu-item";
+  btn.setAttribute("role", "menuitem");
+  if (avail.active) btn.classList.add("is-on");
+  btn.insertAdjacentHTML("afterbegin", ribbonGlyph(item.id));
+  const name = document.createElement("span");
+  name.className = "ribbon-tabmenu-name";
+  name.textContent = avail.label;
+  btn.append(name);
+  const note = ribbonMenuNote(item, avail);
+  if (note) {
+    const n = document.createElement("span");
+    n.className = "ribbon-tabmenu-note";
+    if (!avail.disabled) {
+      const key = document.createElement("kbd");
+      key.textContent = note;
+      n.append(key);
+    } else n.textContent = note;
+    btn.append(n);
+  }
+  if (avail.disabled) {
+    btn.setAttribute("aria-disabled", "true");
+    btn.title = avail.title;
+  } else {
+    const hint = ribbonToolHint(item) || avail.title;
+    if (hint) btn.title = hint;
+    btn.addEventListener("click", () => chooseRibbonTool(item, fromTabId));
+  }
+  return btn;
+}
+
+function buildRibbonMenu(tabId) {
+  const view = ribbonViewState();
+  const menu = document.createElement("div");
+  menu.className = "ribbon-tabmenu";
+  menu.setAttribute("role", "menu");
+  const tab = ribbonItemsTabList().find((entry) => entry.id === tabId);
+  menu.setAttribute("aria-label", tab?.label || "Tools");
+  if (tabId === CONTEXT_TAB_ID) menu.classList.add("is-context");
+  const groups = ribbonGroupsFor(tabId, view);
+  const cols = document.createElement("div");
+  cols.className = "ribbon-tabmenu-cols";
+  for (const column of packRibbonMenuColumns(groups, ribbonMenuColumnCount(groups))) {
+    const col = document.createElement("div");
+    col.className = "ribbon-tabmenu-col";
+    for (const group of column) {
+      const sec = document.createElement("div");
+      sec.className = "ribbon-tabmenu-sec";
+      sec.setAttribute("role", "group");
+      sec.setAttribute("aria-label", group.label);
+      const label = document.createElement("div");
+      label.className = "ribbon-tabmenu-label";
+      label.textContent = group.label;
+      sec.append(label);
+      for (const item of group.items) sec.append(ribbonMenuItem(item, tabId, view));
+      col.append(sec);
+    }
+    cols.append(col);
+  }
+  menu.append(cols);
+  return menu;
+}
+
+function tabCaret() {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  node.setAttribute("viewBox", "0 0 10 10");
+  node.setAttribute("class", "ribbon-tab-caret");
+  node.setAttribute("aria-hidden", "true");
+  node.innerHTML = '<path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  return node;
+}
+
+/** Collapsed, each tab is a menu. Expanded, they stay tabs. The label can ellipsise either way. */
+function decorateRibbonTabs() {
+  const tabs = el.ribbonTabs;
+  if (!tabs) return;
+  tabs.setAttribute("role", ribbonCollapsed ? "menubar" : "tablist");
+  for (const btn of tabs.querySelectorAll(".tab")) {
+    const label = btn.querySelector(".tab-label")?.textContent || btn.textContent.trim();
+    btn.title = label;
+    btn.replaceChildren();
+    const span = document.createElement("span");
+    span.className = "tab-label";
+    span.textContent = label;
+    btn.append(span);
+    if (!ribbonCollapsed) {
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", btn.classList.contains("active") ? "true" : "false");
+      btn.removeAttribute("aria-haspopup");
+      btn.removeAttribute("aria-expanded");
+      btn.classList.remove("open");
+      continue;
+    }
+    btn.setAttribute("role", "menuitem");
+    btn.setAttribute("aria-haspopup", "menu");
+    btn.removeAttribute("aria-selected");
+    const open = btn.dataset.tab === ribbonMenuTab;
+    btn.setAttribute("aria-expanded", String(open));
+    btn.classList.toggle("open", open);
+    btn.append(tabCaret());
+  }
+}
+
+function syncRibbonMenuTabs() {
+  for (const btn of el.ribbonTabs?.querySelectorAll(".tab") || []) {
+    const open = ribbonCollapsed && btn.dataset.tab === ribbonMenuTab;
+    btn.classList.toggle("open", open);
+    if (btn.getAttribute("aria-haspopup") === "menu") btn.setAttribute("aria-expanded", String(open));
+  }
+}
+
+function placeRibbonMenu() {
+  if (!ribbonMenuEl || !ribbonMenuTab) return;
+  const anchor = el.ribbonTabs?.querySelector(`[data-tab="${CSS.escape(ribbonMenuTab)}"]`);
+  if (!anchor) return;
+  const at = anchor.getBoundingClientRect();
+  let left = at.left;
+  const room = window.innerWidth - 8;
+  if (left + ribbonMenuEl.offsetWidth > room) left = Math.max(8, room - ribbonMenuEl.offsetWidth);
+  ribbonMenuEl.style.left = `${left}px`;
+  ribbonMenuEl.style.top = `${at.bottom}px`;
+}
+
+function placeRibbonFind() {
+  const input = el.ribbonFind;
+  const list = el.ribbonFindList;
+  if (!input || !list || list.hidden) return;
+  if (list.parentElement !== document.body) document.body.append(list);
+  const at = input.getBoundingClientRect();
+  const width = list.offsetWidth || 400;
+  let left = at.right - width;
+  if (left < 8) left = 8;
+  list.style.left = `${left}px`;
+  list.style.top = `${at.bottom + 5}px`;
+}
+
+function paintRibbonMenu() {
+  ribbonMenuEl?.remove();
+  ribbonMenuEl = null;
+  if (!ribbonCollapsed || !ribbonMenuTab) return;
+  const anchor = el.ribbonTabs?.querySelector(`[data-tab="${CSS.escape(ribbonMenuTab)}"]`);
+  const ribbon = document.querySelector("nav.ribbon");
+  if (!anchor || !ribbon) {
+    ribbonMenuTab = null;
+    syncRibbonMenuTabs();
+    return;
+  }
+  ribbonMenuEl = buildRibbonMenu(ribbonMenuTab);
+  document.body.append(ribbonMenuEl);
+  placeRibbonMenu();
+}
+
+function openRibbonMenu(tabId, focus) {
+  if (!ribbonCollapsed) return;
+  ribbonMenuTab = tabId;
+  syncRibbonMenuTabs();
+  paintRibbonMenu();
+  if (focus === "first") ribbonMenuEl?.querySelector(".ribbon-tabmenu-item")?.focus();
+  else el.ribbonTabs?.querySelector(`[data-tab="${CSS.escape(tabId)}"]`)?.focus({ preventScroll: true });
+}
+
+function closeRibbonMenu(refocus) {
+  const was = ribbonMenuTab;
+  ribbonMenuTab = null;
+  ribbonMenuEl?.remove();
+  ribbonMenuEl = null;
+  syncRibbonMenuTabs();
+  if (refocus && was) el.ribbonTabs?.querySelector(`[data-tab="${CSS.escape(was)}"]`)?.focus();
+}
+
+function handleRibbonMenuKey(ev) {
+  if (!ribbonCollapsed || !ribbonMenuTab || !ribbonMenuEl) return false;
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    closeRibbonMenu(true);
+    return true;
+  }
+  if (!ribbonMenuEl.contains(document.activeElement)) return false;
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    const list = [...ribbonMenuEl.querySelectorAll(".ribbon-tabmenu-item")];
+    if (!list.length) return false;
+    ev.preventDefault();
+    const at = list.indexOf(document.activeElement);
+    const next = at < 0 ? 0 : ev.key === "ArrowDown" ? at + 1 : at - 1;
+    list[(next + list.length) % list.length].focus();
+    return true;
+  }
+  if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+    const tabs = [...el.ribbonTabs.querySelectorAll(".tab")];
+    const at = tabs.findIndex((tab) => tab.dataset.tab === ribbonMenuTab);
+    if (at < 0 || tabs.length < 2) return false;
+    ev.preventDefault();
+    const step = ev.key === "ArrowRight" ? 1 : -1;
+    openRibbonMenu(tabs[(at + step + tabs.length) % tabs.length].dataset.tab, "first");
+    return true;
+  }
+  return false;
+}
+
+function ribbonCatalog() {
+  const view = ribbonViewState();
+  const out = [];
+  for (const tab of ribbonItemsTabList()) {
+    for (const group of ribbonGroupsFor(tab.id, view)) {
+      for (const item of group.items) {
+        if (item.id === "exit-modify" || item.id === "finish-done") continue;
+        out.push({ item, tabId: tab.id, tabLabel: tab.label, group: group.label });
+      }
+    }
+  }
+  return out;
+}
+
+function ribbonSearchHits(query) {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const rank = (hit) => {
+    const label = hit.item.label.toLowerCase();
+    if (label.startsWith(words[0])) return 0;
+    if (label.includes(words[0])) return 1;
+    return 2;
+  };
+  const view = ribbonViewState();
+  const seen = new Set();
+  return ribbonCatalog()
+    .filter((hit) => {
+      const avail = ribbonItemAvailability(hit.item, view);
+      const hay = `${avail.label} ${hit.item.label} ${hit.group} ${hit.tabLabel} ${ribbonToolHint(hit.item)}`.toLowerCase();
+      return words.every((word) => hay.includes(word));
+    })
+    .sort((a, b) => rank(a) - rank(b))
+    .filter((hit) => (seen.has(hit.item.id) ? false : seen.add(hit.item.id)))
+    .slice(0, 12);
+}
+
+function ribbonRecentHits() {
+  const all = ribbonCatalog();
+  return recentRibbonIds.map((id) => all.find((hit) => hit.item.id === id)).filter(Boolean);
+}
+
+function highlightMatch(label, query) {
+  const span = document.createElement("span");
+  span.className = "ribbon-find-name";
+  const words = [...new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean))];
+  if (!words.length) {
+    span.textContent = label;
+    return span;
+  }
+  const lower = label.toLowerCase();
+  const marks = [];
+  for (const word of words) {
+    let from = 0;
+    while (from < lower.length) {
+      const at = lower.indexOf(word, from);
+      if (at < 0) break;
+      marks.push([at, at + word.length]);
+      from = at + word.length;
+    }
+  }
+  marks.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [];
+  for (const mark of marks) {
+    const prev = merged[merged.length - 1];
+    if (prev && mark[0] <= prev[1]) prev[1] = Math.max(prev[1], mark[1]);
+    else merged.push(mark.slice());
+  }
+  let cursor = 0;
+  for (const [start, end] of merged) {
+    if (start > cursor) span.append(label.slice(cursor, start));
+    const mark = document.createElement("mark");
+    mark.textContent = label.slice(start, end);
+    span.append(mark);
+    cursor = end;
+  }
+  if (cursor < label.length) span.append(label.slice(cursor));
+  if (!span.childNodes.length) span.textContent = label;
+  return span;
+}
+
+function renderRibbonFind() {
+  const input = el.ribbonFind;
+  const list = el.ribbonFindList;
+  if (!input || !list) return;
+  const query = input.value;
+  const typed = Boolean(query.trim());
+  const hits = typed ? ribbonSearchHits(query) : ribbonRecentHits();
+  ribbonFindHits = hits;
+  if (ribbonFindActive >= hits.length) ribbonFindActive = 0;
+  const show = document.activeElement === input && (typed || hits.length > 0);
+  list.hidden = !show;
+  input.setAttribute("aria-expanded", String(Boolean(show)));
+  list.replaceChildren();
+  if (!show) {
+    input.removeAttribute("aria-activedescendant");
+    return;
+  }
+  if (!hits.length) {
+    const empty = document.createElement("div");
+    empty.className = "ribbon-find-empty";
+    empty.textContent = `No tool called “${query.trim()}”.`;
+    list.append(empty);
+    input.removeAttribute("aria-activedescendant");
+    placeRibbonFind();
+    return;
+  }
+  const head = document.createElement("div");
+  head.className = "ribbon-find-head";
+  head.setAttribute("role", "presentation");
+  head.textContent = typed ? `${hits.length} found` : "Recent";
+  list.append(head);
+  const view = ribbonViewState();
+  hits.forEach((hit, index) => {
+    const avail = ribbonItemAvailability(hit.item, view);
+    const opt = document.createElement("div");
+    opt.className = "ribbon-find-opt";
+    opt.id = `v2-ribbon-find-opt-${index}`;
+    opt.setAttribute("role", "option");
+    opt.setAttribute("aria-selected", String(index === ribbonFindActive));
+    if (avail.disabled) {
+      opt.classList.add("is-off");
+      opt.setAttribute("aria-disabled", "true");
+      opt.title = avail.title;
+    } else if (ribbonToolHint(hit.item)) opt.title = ribbonToolHint(hit.item);
+    opt.classList.toggle("is-active", index === ribbonFindActive);
+    opt.insertAdjacentHTML("afterbegin", ribbonGlyph(hit.item.id));
+    const path = document.createElement("span");
+    path.className = "ribbon-find-path";
+    path.textContent = `${hit.tabLabel} › ${hit.group}`;
+    opt.append(highlightMatch(avail.label, query), path);
+    const note = ribbonMenuNote(hit.item, avail);
+    if (note) {
+      const n = document.createElement("span");
+      n.className = "ribbon-find-note";
+      if (avail.disabled) n.textContent = note;
+      else {
+        const key = document.createElement("kbd");
+        key.textContent = note;
+        n.append(key);
+      }
+      opt.append(n);
+    }
+    opt.addEventListener("pointerdown", (event) => event.preventDefault());
+    opt.addEventListener("click", () => chooseRibbonFind(index));
+    opt.addEventListener("pointermove", () => {
+      if (ribbonFindActive === index) return;
+      ribbonFindActive = index;
+      renderRibbonFind();
+    });
+    list.append(opt);
+  });
+  input.setAttribute("aria-activedescendant", `v2-ribbon-find-opt-${ribbonFindActive}`);
+  placeRibbonFind();
+  list.querySelector(".ribbon-find-opt.is-active")?.scrollIntoView({ block: "nearest" });
+}
+
+function chooseRibbonFind(index) {
+  const hit = ribbonFindHits[index];
+  if (!hit) return;
+  const avail = ribbonItemAvailability(hit.item, ribbonViewState());
+  if (avail.disabled) {
+    setStatusMessage(avail.title, "warn");
+    return;
+  }
+  chooseRibbonTool(hit.item, hit.tabId);
+}
+
+function closeRibbonFind(clear) {
+  const input = el.ribbonFind;
+  if (!input) return;
+  if (clear) input.value = "";
+  ribbonFindActive = 0;
+  if (document.activeElement === input && clear) input.blur();
+  renderRibbonFind();
+}
+
+function focusRibbonFind() {
+  const input = el.ribbonFind;
+  if (!input) return;
+  if (ribbonMenuTab) closeRibbonMenu(false);
+  input.focus();
+  input.select();
+  renderRibbonFind();
+}
+
+function handleRibbonFindKey(ev) {
+  if (!el.ribbonFind || activeEl() !== el.ribbonFind) return false;
+  const count = ribbonFindHits.length;
+  if (ev.key === "ArrowDown" && count) {
+    ev.preventDefault();
+    ribbonFindActive = (ribbonFindActive + 1) % count;
+    renderRibbonFind();
+    return true;
+  }
+  if (ev.key === "ArrowUp" && count) {
+    ev.preventDefault();
+    ribbonFindActive = (ribbonFindActive - 1 + count) % count;
+    renderRibbonFind();
+    return true;
+  }
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    chooseRibbonFind(ribbonFindActive);
+    return true;
+  }
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    if (el.ribbonFind.value) {
+      el.ribbonFind.value = "";
+      ribbonFindActive = 0;
+      renderRibbonFind();
+    } else el.ribbonFind.blur();
+    return true;
+  }
+  return false;
+}
+
+function wireRibbonFind() {
+  const input = el.ribbonFind;
+  if (!input) return;
+  input.addEventListener("focus", () => {
+    if (ribbonMenuTab) closeRibbonMenu(false);
+    renderRibbonFind();
+  });
+  input.addEventListener("blur", () => renderRibbonFind());
+  input.addEventListener("input", () => {
+    ribbonFindActive = 0;
+    renderRibbonFind();
+  });
+}
+
+/** Exit while placing, and while a face or floor picture is open. */
+function stripWayOut() {
+  const key = currentContextTab()?.key || "";
+  if (key === "wall-finish" || key === "floor-finish") return { id: "finish-done", label: "Exit", command: "finish-done" };
+  if (key.startsWith("place:")) return { id: "exit-modify", label: "Exit", command: "exit-modify" };
+  return null;
+}
+
+function syncRibbonStrip() {
+  const strip = el.ribbonStrip;
+  if (!strip) return;
+  strip.querySelector(":scope > .ribbon-strip-exit")?.remove();
+  const groups = [...strip.querySelectorAll(":scope > .ribbon-group")];
+  const name = (currentContextTab()?.label || "").split(" · ")[0];
+  groups.forEach((group, index) => {
+    const label = group.querySelector(":scope > .ribbon-group-label");
+    if (!label) return;
+    const base = label.dataset.base || label.textContent;
+    label.dataset.base = base;
+    label.textContent = index === 0 && name ? `${name} · ${base}` : base;
+  });
+  const show = ribbonCollapsed && groups.length > 0;
+  strip.classList.toggle("has-settings", show);
+  if (!show) return;
+  const way = stripWayOut();
+  if (!way) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ribbon-strip-exit";
+  btn.textContent = way.label;
+  btn.title = way.id === "finish-done" ? (HINTS["finish-done"] || "Close this picture.") : "Stop and go back to selecting (Esc).";
+  btn.addEventListener("click", () => chooseRibbonTool(way));
+  strip.append(btn);
 }
 
 function drawRibbon() {
@@ -14295,6 +15098,7 @@ function drawRibbon() {
   syncContextTab();
   lastRibbonKey = ribbonStateKey();
   const contextTab = currentContextTab();
+  syncSheetPanel(contextTab?.key === "sheet");
   renderRibbon(el.ribbonTabs, el.ribbonFunctions, {
     activeTab,
     activeFunction,
@@ -14304,6 +15108,11 @@ function drawRibbon() {
     hasSelection: ribbonHasSelection,
     hasUnderlay: () => Boolean(store.doc?.underlay || store.doc?.sheetSet),
     onTab: (id) => {
+      if (ribbonCollapsed) {
+        if (ribbonMenuTab === id) closeRibbonMenu(false);
+        else openRibbonMenu(id);
+        return;
+      }
       activeTab = id;
       // Going to a permanent tab by hand is where Esc should come back to.
       if (id !== CONTEXT_TAB_ID && contextTab) previousTab = id;
@@ -14316,12 +15125,17 @@ function drawRibbon() {
     onFunction: onRibbonFunction,
   });
   decorateRibbon(el.ribbonFunctions);
+  decorateRibbonTabs();
   mountRibbonSettings(true);
   mountModeBar();
   mountFaceRibbon();
+  syncRibbonStrip();
+  paintRibbonMenu();
+  renderRibbonFind();
   // Measuring box widths needs layout, which is not settled until the
   // browser has painted this render, so the fit runs a frame later.
-  requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
+  // Folded, the tool row is hidden: measuring it would shrink every group to nothing.
+  if (!ribbonCollapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
   syncSheetToggles();
   updateRibbonHint();
 }
@@ -14774,6 +15588,9 @@ function ribbonCommandState(item) {
       title: statusChoosesPlacement() ? `Draw the next one as ${word}` : `Mark the selection as ${word}`,
     };
   }
+  if ((item.id === "calibrate" || item.id === "align-floors" || item.id === "sheet-split") && !store.doc?.underlay) {
+    return { disabled: true, title: "No sheet on this floor." };
+  }
   if (item.id === "undo") {
     return store.canUndo()
       ? { title: "Undo the last step" }
@@ -14957,7 +15774,11 @@ function ribbonCommandState(item) {
     return {
       active: tool === "align",
       disabled: !can,
-      title: can ? "Click the same point on each sheet. Lines up different floors, or two drawings of one floor. Other sheets move onto the one that stays put." : "Import a multi-page PDF and show one of its sheets first.",
+      title: can
+        ? "Click the same point on each sheet. Lines up different floors, or two drawings of one floor. Other sheets move onto the one that stays put."
+        : store.doc?.sheetSet
+          ? "No sheet on this floor. Place a page here first."
+          : "Import a multi-page PDF and show one of its sheets first.",
     };
   }
   if (item.id === "trace-view") {
@@ -14976,7 +15797,7 @@ function ribbonCommandState(item) {
             : "The modelled walls are on top. Click to show the sheet, including its openings.",
     };
   }
-  const ids = new Set(["underlay-adjust", "calibrate", "underlay-toggle", "underlay-off"]);
+  const ids = new Set(["underlay-adjust", "calibrate", "underlay-toggle"]);
   if (!ids.has(item.id)) return null;
   if (item.id === "underlay-adjust") {
     const can = Boolean(store.doc?.underlay || store.doc?.sheetSet);
@@ -14986,12 +15807,17 @@ function ribbonCommandState(item) {
       title: !can
         ? "Load a PDF, image or satellite view first."
         : store.doc?.underlay
-          ? "Edit this sheet. Its scale, alignment and removal are on Modify | Sheet."
+          ? "Edit this sheet. Its scale and alignment are on Modify | Sheet; its floor, opacity and removal are in the Sheets tab."
           : "No sheet is on this floor. Opens the list so you can show one.",
     };
   }
   const loaded = Boolean(store.doc.underlay);
-  if (!loaded) return { disabled: true, title: "Load a PDF, image or satellite view first." };
+  if (!loaded) {
+    return {
+      disabled: true,
+      title: store.doc?.sheetSet ? "No sheet on this floor. Place a page here first." : "Load a PDF, image or satellite view first.",
+    };
+  }
   const hidden = isUnderlayHidden(store.doc);
   if (item.id === "underlay-toggle") {
     return {
@@ -15009,6 +15835,7 @@ function ribbonCommandState(item) {
 }
 
 function onRibbonFunction(item) {
+  rememberRibbonTool(item);
   if (item.command) {
     runCommand(item.command);
     return;
@@ -15472,8 +16299,7 @@ function runCommand(name) {
     case "add-floor": openLevelInsert(); return;
     case "remove-floor": removeFloor(); return;
     case "insert-level": openLevelInsert(); return;
-    case "underlay-off": removeUnderlay(); return;
-    case "sheet-opacity": case "sheet-floor": case "sheet-use-as": case "sheet-zoom": case "sheet-untrace": case "sheet-split": case "sheet-move-all": case "sheet-replace": case "sheet-revision":
+    case "sheet-split":
       sheetUi.sheetAction(name);
       return;
     case "property-line": startPropertyLineDraw(); return;
@@ -19794,6 +20620,146 @@ function viewportContent(sheet, vp, cache = {}) {
   };
 }
 
+function wrapCanvasText(sctx, text, maxWidth) {
+  const words = String(text ?? "").split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const trial = line ? `${line} ${word}` : word;
+    if (line && sctx.measureText(trial).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else line = trial;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** The right-hand block, top to bottom, in the order of the reference sheet. */
+function titleBlockSpecs(fields) {
+  const notice = fields.notice;
+  const specs = [];
+  const text = (value, style) => { if (value) specs.push({ kind: "text", text: value, ...style }); };
+  text(notice.website, { size: 8, align: "center", gap: 1 });
+  text(notice.firm, { size: 11, weight: "700", gap: 4 });
+  for (const line of notice.address) text(line, { size: 8, gap: 1 });
+  for (const line of notice.contact) text(line, { size: 8, gap: 1 });
+  text(notice.copyrightTitle, { size: 8, weight: "700", gap: 8 });
+  for (const para of notice.copyright) text(para, { size: 7.5, gap: 3 });
+  text(notice.disclaimerTitle, { size: 8, weight: "700", gap: 8 });
+  for (const para of notice.disclaimer) text(para, { size: 7.5, gap: 3 });
+  specs.push({ kind: "rule", gap: 8 });
+  specs.push({ kind: "cols", cols: ["No.", "Description", "Date"], size: 8, weight: "700", gap: 3 });
+  for (const rev of fields.revisions || []) {
+    specs.push({
+      kind: "cols",
+      cols: [rev.rev, rev.description, rev.date === "—" ? "" : rev.date],
+      size: 7.5,
+      gap: 1,
+    });
+  }
+  specs.push({ kind: "rule", gap: 10 });
+  text(fields.projectName, { size: 13, weight: "700", align: "center", gap: 8 });
+  text(fields.description, { size: 11, weight: "600", align: "center", gap: 6 });
+  text(fields.drawingTitle, { size: 11, weight: "600", align: "center", gap: 6 });
+  for (const row of [
+    ["Project number", fields.jobNumber],
+    ["Date", fields.dateYear],
+    ["Date", fields.dateStamp],
+    ["Drawn by", fields.drawnBy],
+    ["Checked by", fields.checkedBy],
+  ]) specs.push({ kind: "pair", label: row[0], value: row[1], size: 8, gap: 2 });
+  text(fields.sheetNumber, { size: 18, weight: "700", align: "center", gap: 8 });
+  specs.push({ kind: "pair", label: "Scale", value: fields.scale, size: 8, gap: 4 });
+  text(fields.dateStamp, { size: 7, align: "right", gap: 2, color: "#1a1612" });
+  return specs;
+}
+
+/** Draw the title block into `box` (pixels). Scales the whole block down so
+ * the notice still fits on A4. */
+function drawSheetTitleBlock(sctx, box, fields) {
+  const pad = Math.max(3, Math.min(10, box.w * 0.06));
+  const inner = Math.max(8, box.w - pad * 2);
+  const colW = [0.16, 0.52, 0.32];
+
+  const layoutAt = (scale) => {
+    const laid = [];
+    let y = pad * 0.5;
+    for (const spec of titleBlockSpecs(fields)) {
+      y += (spec.gap || 0) * scale;
+      if (spec.kind === "rule") {
+        laid.push({ kind: "rule", y });
+        y += 1;
+        continue;
+      }
+      const size = spec.size * scale;
+      sctx.font = `${spec.weight || 400} ${size}px "Source Sans 3", sans-serif`;
+      const h = size * 1.25;
+      if (spec.kind === "text") {
+        for (const line of wrapCanvasText(sctx, spec.text, inner)) {
+          laid.push({ kind: "text", text: line, size, weight: spec.weight, align: spec.align || "left", y });
+          y += h;
+        }
+      } else if (spec.kind === "pair") {
+        laid.push({ kind: "pair", label: spec.label, value: String(spec.value ?? "—"), size, y });
+        y += h;
+      } else if (spec.kind === "cols") {
+        laid.push({ kind: "cols", cols: spec.cols, size, weight: spec.weight, y });
+        y += h;
+      }
+    }
+    return { laid, height: y + pad * 0.4 };
+  };
+
+  sctx.save();
+  sctx.beginPath();
+  sctx.rect(box.x, box.y, box.w, box.h);
+  sctx.clip();
+  sctx.fillStyle = "#1a1612";
+  sctx.textBaseline = "top";
+  let laid = layoutAt(1);
+  if (laid.height > box.h - 2) laid = layoutAt((box.h - 2) / laid.height);
+  for (const line of laid.laid) {
+    if (line.kind === "rule") {
+      sctx.strokeStyle = "#1a1612";
+      sctx.lineWidth = 0.6;
+      sctx.beginPath();
+      sctx.moveTo(box.x + pad, box.y + line.y);
+      sctx.lineTo(box.x + box.w - pad, box.y + line.y);
+      sctx.stroke();
+      continue;
+    }
+    sctx.font = `${line.weight || 400} ${line.size}px "Source Sans 3", sans-serif`;
+    sctx.fillStyle = "#1a1612";
+    const top = box.y + line.y;
+    if (line.kind === "pair") {
+      sctx.textAlign = "left";
+      sctx.fillText(line.label, box.x + pad, top, inner * 0.58);
+      sctx.textAlign = "right";
+      sctx.fillText(line.value, box.x + box.w - pad, top, inner * 0.4);
+    } else if (line.kind === "cols") {
+      sctx.textAlign = "left";
+      let x = box.x + pad;
+      line.cols.forEach((col, i) => {
+        const w = inner * colW[i];
+        sctx.fillText(String(col ?? ""), x, top, Math.max(0, w - 2));
+        x += w;
+      });
+    } else if (line.align === "center") {
+      sctx.textAlign = "center";
+      sctx.fillText(line.text, box.x + box.w / 2, top, inner);
+    } else if (line.align === "right") {
+      sctx.textAlign = "right";
+      sctx.fillText(line.text, box.x + box.w - pad, top, inner);
+    } else {
+      sctx.textAlign = "left";
+      sctx.fillText(line.text, box.x + pad, top, inner);
+    }
+  }
+  sctx.restore();
+}
+
 function drawActiveSheet() {
   const canvas = el.sheetCanvas;
   if (!canvas) return;
@@ -19838,38 +20804,7 @@ function drawActiveSheet() {
   const placed = ensureViewports(sheet).map((vp) => viewportContent(sheet, vp, cache)).filter(Boolean);
   const fields = titleBlockFields(store.doc, pack, sheet, null);
   fields.scale = sheetScaleText(placed.map((c) => c.scaleN));
-
-  const rowH = tbH / layout.rows.length;
-  sctx.textBaseline = "middle";
-  sctx.textAlign = "left";
-  layout.rows.forEach((row, i) => {
-    const y = tbY + rowH * i;
-    sctx.strokeStyle = "#8a7d6c";
-    sctx.beginPath();
-    sctx.moveTo(tbX, y);
-    sctx.lineTo(tbX + tbW, y);
-    sctx.stroke();
-    // A 70 mm strip is a few dozen pixels on an A1 preview, so a fixed
-    // minimum font piles the label onto the value. Fit both into the row
-    // and clip each to the strip.
-    const pad = Math.min(4, Math.max(1, tbW * 0.08));
-    const inner = Math.max(0, tbW - pad * 2);
-    const gap = Math.min(2, rowH * 0.06);
-    let labelSize = Math.min(11, rowH * 0.34);
-    let valueSize = Math.min(12, rowH * 0.38);
-    while (labelSize + valueSize + gap > rowH - 2 && labelSize > 5) {
-      labelSize -= 0.5;
-      valueSize = Math.max(5, valueSize - 0.5);
-    }
-    const block = labelSize + gap + valueSize;
-    const top = y + Math.max(0, (rowH - block) / 2);
-    sctx.font = `${labelSize}px "Source Sans 3", sans-serif`;
-    sctx.fillStyle = "#8a7d6c";
-    sctx.fillText(row.label, tbX + pad, top + labelSize / 2, inner);
-    sctx.font = `600 ${valueSize}px "Source Sans 3", sans-serif`;
-    sctx.fillStyle = "#1a1612";
-    sctx.fillText(String(fields[row.key] ?? "—"), tbX + pad, top + labelSize + gap + valueSize / 2, inner);
-  });
+  drawSheetTitleBlock(sctx, { x: tbX, y: tbY, w: tbW, h: tbH }, fields);
 
   const hits = { offX, offY, pxPerMm, viewports: [], notes: [] };
   for (const content of placed) {
@@ -19879,10 +20814,10 @@ function drawActiveSheet() {
     const px = { x: offX + mm(box.x), y: offY + mm(box.y), w: mm(box.w), h: mm(box.h) };
     drawViewport(sctx, sheet, content, px, pxPerMm);
     drawViewportTitle(sctx, content, px, pxPerMm);
-    // The outline is editor chrome, not ink: faint for every view, dashed red for the picked one.
+    // The outline is editor chrome, not ink: faint for every view, dashed selection-navy for the picked one.
     const picked = sheetPick?.kind === "viewport" && sheetPick.id === content.vp.id;
     sctx.save();
-    sctx.strokeStyle = picked ? "#941519" : "rgba(26,22,18,0.16)";
+    sctx.strokeStyle = picked ? COLOUR.selection : "rgba(26,22,18,0.16)";
     sctx.lineWidth = picked ? 1.5 : 1;
     sctx.setLineDash(picked ? [6, 4] : [2, 3]);
     sctx.strokeRect(px.x, px.y, px.w, px.h);
@@ -19928,7 +20863,7 @@ function drawSheetAnnotations(sctx, sheet, hits) {
   sctx.textBaseline = "alphabetic";
   for (const a of ensureAnnotations(sheet)) {
     const picked = sheetPick?.kind === "note" && sheetPick.id === a.id;
-    const ink = picked ? "#941519" : "#1a1612";
+    const ink = picked ? COLOUR.selection : "#1a1612";
     if (a.kind === "line") {
       const [x1, y1] = at(a.x1, a.y1);
       const [x2, y2] = at(a.x2, a.y2);
@@ -20608,8 +21543,9 @@ function goToLevelId(id) {
 
 function openProjectInfo() {
   if (!el.projectInfoOverlay) return;
-  const info = store.doc.projectInfo || { jobNumber: null, clientName: null };
+  const info = store.doc.projectInfo || { jobNumber: null, clientName: null, description: null };
   el.projectInfoJobNumber.value = info.jobNumber || "";
+  el.projectInfoDescription.value = info.description || "";
   el.projectInfoClientName.value = info.clientName || "";
   el.projectInfoOverlay.hidden = false;
   renderJobSettings();
@@ -20734,7 +21670,7 @@ function wireProjectInfo() {
   });
   const field = (input, key) => {
     input?.addEventListener("change", () => {
-      if (!store.doc.projectInfo) store.doc.projectInfo = { jobNumber: null, clientName: null };
+      if (!store.doc.projectInfo) store.doc.projectInfo = { jobNumber: null, clientName: null, description: null };
       const value = input.value.trim();
       store.doc.projectInfo[key] = value || null;
       store.persist();
@@ -20744,6 +21680,7 @@ function wireProjectInfo() {
     });
   };
   field(el.projectInfoJobNumber, "jobNumber");
+  field(el.projectInfoDescription, "description");
   field(el.projectInfoClientName, "clientName");
   el.jobMaterials?.addEventListener("change", (event) => {
     const target = event.target.closest?.("[data-mat]");
@@ -20891,7 +21828,12 @@ const sheetUi = createSheetUi({
     fitUnderlayView();
   },
   revealSheet: () => revealImportedSheet(),
-  onListVisible: () => drawRibbon(),
+  // The sheet list replaces the Levels panel while it is shown, until Exit.
+  onListVisible: (shown) => {
+    sheetListAsked = Boolean(shown);
+    applySheetPanel();
+    drawRibbon();
+  },
 });
 
 /** Zoom and centre the view on the placed sheet, however large - a 1:500 site plan is 400 m wide. */
@@ -21402,10 +22344,42 @@ function startAlignFloors() {
   calibration = null;
   tool = "align";
   underlaySelected = false;
+  pendingPdfClick = null;
   store.clearSelection();
   syncToolButtons();
   drawRibbon();
+  fitAlignView();
   render();
+}
+
+/** On entry, frame every sheet that can be aligned - not just the one showing - so
+ *  switching to "the other sheet" never lands you looking at empty canvas (the camera
+ *  is deliberately left alone after this: moving it per-click would break the
+ *  faint-overlay comparison the ghost sheets are there for). */
+function fitAlignView() {
+  const pages = alignPages();
+  if (pages.length < 2 || !el.canvas) return;
+  const rect = el.canvas.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const page of pages) {
+    const placements = page.regions?.length ? page.regions.map((r) => r.placement) : [page.placement];
+    for (const placement of placements) {
+      const corners = placement ? placementCorners(placement) : null;
+      if (!corners) continue;
+      for (const c of corners) {
+        if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
+        minX = Math.min(minX, c.x); minY = Math.min(minY, c.y);
+        maxX = Math.max(maxX, c.x); maxY = Math.max(maxY, c.y);
+      }
+    }
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) return;
+  const w = Math.max(maxX - minX, 1e-6);
+  const h = Math.max(maxY - minY, 1e-6);
+  cam.scale = Math.min(MAX_VIEW_SCALE, Math.max(MIN_VIEW_SCALE, Math.min((rect.width - 64) / w, (rect.height - 64) / h)));
+  cam.ox = rect.width / 2 - ((minX + maxX) / 2) * cam.scale;
+  cam.oy = rect.height / 2 - ((minY + maxY) / 2) * cam.scale;
 }
 
 /** The other sheets, drawn faintly, but only while aligning - that is when the overlay is the point. */
@@ -21480,6 +22454,20 @@ function drawAlignmentMarks() {
     ctx.lineTo(hx + 14, hy);
     ctx.moveTo(hx, hy - 14);
     ctx.lineTo(hx, hy + 14);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // A click taken while the sheet's PDF lines are still being read: shown
+  // dashed and pale, so it reads as "taken, landing shortly" rather than
+  // "nothing happened" - the thing that used to send people clicking again.
+  if (pendingPdfClick && tool === "align") {
+    const [px, py] = worldToScreen(pendingPdfClick.x, pendingPdfClick.y);
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 21, 25, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -23244,6 +24232,13 @@ function cancelDrawing() {
  * placed; what is already drawn stays.
  */
 function exitModify() {
+  // Modify | Sheet's Exit is the same control as Exit on the sheet list:
+  // leave the sheet and give the Levels panel back. Deselecting alone leaves
+  // the list open, and the list is what keeps this tab up, so it looked dead.
+  if (currentContextTab()?.key === "sheet") {
+    exitSheetPanel();
+    return;
+  }
   const armed = () => tool !== "select" || Boolean(activeFunction)
     || currentUnderlayMode() === "scale" || currentUnderlayMode() === "align";
   // A route selection stays on a click of empty plan; this is the Exit for it.
@@ -23456,7 +24451,10 @@ function onWheel(ev) {
 
 let pdfSnapClickGate = 0;
 let replayingPdfSnapClick = false;
-const PDF_LINES_READING = "Reading PDF lines...";
+const PDF_LINES_READING = "Reading this sheet's lines - your click will land once it's ready...";
+/** A click taken while clickSnapsToPdf() + pdfLineworkPending() were true: shown as a
+ *  dashed marker (see drawAlignmentMarks) so waiting does not look like nothing happened. */
+let pendingPdfClick = null;
 
 /** Snap the still pointer once the page's corners and crossings exist. */
 function refreshLiveSnap() {
@@ -23535,13 +24533,20 @@ function onPointerDown(ev) {
   if (!replayingPdfSnapClick && clickSnapsToPdf() && pdfLineworkPending()) {
     const gate = ++pdfSnapClickGate;
     const toolAtClick = tool;
+    const [pendX, pendY] = pointerWorld(ev);
+    pendingPdfClick = { x: pendX, y: pendY };
     setStatusMessage(PDF_LINES_READING, "ok");
+    render();
     ensurePageLinework(store.doc.underlay.sheetPage).then(() => {
+      // A later click already took over (gate moved on): that newer click owns
+      // pendingPdfClick and its own replay now, so this stale one steps aside
+      // quietly - but it must not wipe the marker the newer click is showing.
       if (gate !== pdfSnapClickGate || tool !== toolAtClick) {
         dismissStatus(PDF_LINES_READING);
         return;
       }
       dismissStatus(PDF_LINES_READING);
+      pendingPdfClick = null;
       replayingPdfSnapClick = true;
       try { onPointerDown(ev); }
       finally { replayingPdfSnapClick = false; }
@@ -27133,6 +28138,12 @@ function wireKeyboard() {
     }
     const tag = activeEl()?.tagName;
     const typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      focusRibbonFind();
+      return;
+    }
+    if (handleRibbonFindKey(ev)) return;
     if (!typing && undoMenuHandlesKey(ev)) return;
 
     if ((ev.key === "Alt" || ev.code === "AltLeft" || ev.code === "AltRight") && wallMoveDisjoinLive()) {
@@ -27158,6 +28169,8 @@ function wireKeyboard() {
       if (cancelPendingWindowSize()) return;
       if ((elevationOpen && selectedElevationFace()) || floorHostNow()) return;
     } else if (typing) return;
+
+    if (handleRibbonMenuKey(ev)) return;
 
     if (tool === "trim-circle" && (ev.key === "[" || ev.key === "]")) {
       ev.preventDefault();
@@ -36807,7 +37820,10 @@ function finishPlanContext() {
   syncLineBar();
   syncFillBar();
   syncDimBar();
-  if (mountRibbonSettings(false)) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
+  if (mountRibbonSettings(false)) {
+    syncRibbonStrip();
+    if (!ribbonCollapsed) requestAnimationFrame(() => fitRibbon(el.ribbonFunctions));
+  }
 }
 
 el.ctxLen?.addEventListener("input", (ev) => {
@@ -37892,14 +38908,36 @@ el.underlayPin?.addEventListener("click", () => {
   render();
 });
 el.underlayShow?.addEventListener("click", () => toggleCurrentSheetVisible());
+el.modePlace?.addEventListener("change", () => {
+  const set = store.doc?.sheetSet;
+  const index = Number(el.modePlace.value);
+  const page = set && Number.isInteger(index) ? set.pages.find((p) => p.index === index) : null;
+  el.modePlace.value = "";
+  if (page) sheetUi.placeOrMoveHere(page, activeLevel);
+});
 el.alignNext?.addEventListener("click", () => {
   const index = Number(el.alignNext.dataset.index);
   if (Number.isInteger(index)) sheetUi.goToSheet(index, { fit: false });
 });
 el.alignClear?.addEventListener("click", () => {
-  if (tool !== "align" || !barSnapshot) return;
-  restoreUnderlayState(barSnapshot);
+  if (tool !== "align") return;
+  // Not "restore to how it was at mode entry" (that is Cancel's job, and does
+  // nothing visible if the marks were already there before this Align session
+  // started - e.g. reopening Align to redo a mark from an earlier session).
+  // Clear always removes every mark, however old, so there is always a fresh
+  // start underneath this button's label.
+  const pages = alignPages();
+  const hadMarks = pages.some((p) => p.anchor || p.regions?.some((r) => r.anchor));
+  if (!hadMarks) return;
+  store.pushUndo("Cleared alignment marks");
+  for (const page of pages) {
+    page.anchor = null;
+    for (const region of page.regions || []) region.anchor = null;
+  }
+  pendingPdfClick = null;
   store.persist();
+  syncToolButtons();
+  drawRibbon();
   render();
 });
 el.calibrateSnap?.addEventListener("change", () => setSnapToPdf(el.calibrateSnap.checked));

@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Collapsed ribbon as a menu</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg-primary); color: var(--ink); font-family: var(--font-ui); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    body { padding: 28px 32px 48px; }
+    h1 { font-family: var(--font-display); font-weight: 500; font-size: 1.55rem; margin: 0 0 6px; }
+    .lede { color: var(--ink-soft); max-width: 86ch; margin: 0 0 16px; line-height: 1.45; }
+    .lede strong { color: var(--ink); font-weight: 600; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 18px; }
+    .control { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--ink-soft); }
+    .presets { display: inline-flex; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
+    .presets button { border: 0; background: transparent; padding: 6px 12px; color: var(--ink-soft); }
+    .presets button[aria-pressed="true"] { background: var(--chrome); color: #fff; }
+    .presets button:focus-visible { outline: 2px solid var(--copper); outline-offset: -2px; }
+    .control input[type="checkbox"] { accent-color: var(--chrome); }
+
+    .frame { border: 1px solid var(--hairline-strong); background: #fff; box-shadow: var(--lift-1); max-width: 1180px; }
+
+    /* Ribbon, matched to the live one: grey tab row, 104px function row. */
+    .ribbon { position: relative; font-family: "Segoe UI", system-ui, sans-serif; background: #fff; border-bottom: 1px solid var(--hairline-strong); }
+    .ribbon-tabrow { display: flex; align-items: flex-end; gap: 2px; padding: 4px 8px 0 14px; background: #E8EBEE; }
+    .tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      border: 0;
+      border-radius: 4px 4px 0 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 16px 6px;
+    }
+    .tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+    .tab:hover:not(.active) { background: #fff; }
+    .tab.active { background: var(--copper); color: #fff; }
+    .tab.tab-context { margin: 0 4px; background: #d7ebc8; color: #245c28; }
+    .tab.tab-context.active { background: #7fba5a; color: #10280f; }
+    .tab:focus-visible { outline: 2px solid var(--chrome); outline-offset: -2px; }
+    /* Collapsed, no tab is "showing", so none is filled. The green tab keeps
+       its tint: it still says something is selected or being placed. */
+    .ribbon.is-collapsed .tab.active { background: transparent; color: var(--ink); }
+    .ribbon.is-collapsed .tab.tab-context.active { background: #d7ebc8; color: #245c28; }
+    .ribbon.is-collapsed .tab:hover { background: #fff; }
+    .tab.open, .tab.open:hover, .ribbon.is-collapsed .tab.open { background: #fff; color: var(--ink); box-shadow: 0 -1px 0 var(--hairline-strong), 1px 0 0 var(--hairline-strong), -1px 0 0 var(--hairline-strong); }
+    .ribbon.is-collapsed .tab.tab-context.open { background: #fff; color: #245c28; }
+    .caret { width: 9px; height: 9px; flex-shrink: 0; opacity: 0.6; transition: transform 140ms ease; }
+    .tab.open .caret { transform: rotate(180deg); }
+    .spacer { flex: 1; min-width: 12px; }
+
+    /* Find a tool: one field, on the tab row, in both states. */
+    .find {
+      position: relative;
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 220px;
+      height: 26px;
+      margin: 0 6px 3px 0;
+      padding: 0 6px 0 8px;
+      background: #fff;
+      border: 1px solid rgba(1, 28, 64, 0.14);
+      border-radius: 5px;
+      transition: width 140ms ease;
+    }
+    .find:focus-within { width: 300px; border-color: var(--chrome); box-shadow: 0 0 0 3px rgba(1, 28, 64, 0.08); }
+    .find > svg { width: 13px; height: 13px; flex-shrink: 0; color: var(--ink-soft); }
+    .find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 0.8rem; }
+    .find input::-webkit-search-cancel-button { display: none; }
+    kbd { font: inherit; font-size: 0.66rem; color: var(--ink-soft); border: 1px solid var(--hairline-strong); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: #f4f6f8; white-space: nowrap; }
+    .find:focus-within > kbd { display: none; }
+    .find-list {
+      position: absolute;
+      right: -1px;
+      top: calc(100% + 5px);
+      z-index: 30;
+      width: 400px;
+      max-height: 420px;
+      overflow: auto;
+      padding: 4px;
+      background: #fff;
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      box-shadow: 0 10px 28px rgba(1, 28, 64, 0.18), 0 2px 6px rgba(1, 28, 64, 0.08);
+    }
+    .find-list[hidden] { display: none; }
+    .find-head { padding: 6px 8px 3px; font-size: 0.6rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+    .find-empty { padding: 12px 8px; font-size: 0.8rem; color: var(--ink-soft); }
+    .find-opt { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+    .find-opt.active { background: rgba(1, 28, 64, 0.07); }
+    .find-opt .glyph { grid-row: 1 / span 2; width: 16px; height: 16px; }
+    .fo-label { grid-column: 2; font-size: 0.8rem; color: #011C40; }
+    .fo-path { grid-column: 2; font-size: 0.66rem; color: var(--ink-soft); }
+    .fo-note { grid-column: 3; grid-row: 1 / span 2; font-size: 0.68rem; color: var(--ink-muted); padding-left: 10px; }
+    .find-opt.off { cursor: default; }
+    .find-opt.off .fo-label, .find-opt.off .glyph { color: #9aa5b1; }
+    mark { background: rgba(148, 21, 25, 0.12); color: inherit; border-radius: 2px; }
+
+    .collapse { display: grid; place-items: center; align-self: center; width: 26px; height: 22px; margin-bottom: 3px; border: 0; border-radius: 4px; background: transparent; color: var(--ink-soft); }
+    .collapse:hover { background: rgba(1, 28, 64, 0.06); color: var(--ink); }
+    .collapse svg { width: 12px; height: 12px; transition: transform 160ms ease; }
+    .ribbon.is-collapsed .collapse svg { transform: rotate(180deg); }
+
+    .ribbon-functions { display: flex; align-items: stretch; height: 104px; padding: 8px 18px 6px; background: #fff; overflow-x: auto; }
+    .ribbon-functions.is-contextual { background: #eef6e8; box-shadow: inset 0 2px 0 #6eaf4a; }
+    .ribbon.is-collapsed .ribbon-functions { display: none; }
+    .group { display: flex; flex-direction: column; flex-shrink: 0; justify-content: flex-end; gap: 4px; padding: 0 12px; border-right: 1px solid var(--hairline); }
+    .is-contextual .group { border-right-color: #cfe3c0; }
+    .group:first-child { padding-left: 0; }
+    .group:last-child { border-right: none; }
+    .group-label { font-size: 0.58rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); text-align: center; line-height: 1.2; }
+    .items { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 24px); align-content: center; gap: 1px 4px; flex: 1; min-height: 0; }
+    .item { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; font-size: 0.74rem; color: #011C40; white-space: nowrap; text-align: left; }
+    .item .glyph, .item svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .item:hover:not(:disabled) { background: rgba(1, 28, 64, 0.06); }
+    .item:disabled { color: #9aa5b1; cursor: default; }
+    .item.on { background: #fff; box-shadow: 0 1px 2px rgba(1, 28, 64, 0.12), 0 0 0 1px rgba(1, 28, 64, 0.1); }
+
+    /* Settings controls, shared by the ribbon row and the strip. */
+    .settings-items { display: flex; align-items: flex-end; gap: 10px; flex: 1; padding-bottom: 4px; }
+    .field { display: flex; flex-direction: column; gap: 3px; font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+    .field > :not(span) { letter-spacing: 0; text-transform: none; }
+    .ctl-select, .ctl-input { height: 24px; border: 1px solid rgba(1, 28, 64, 0.16); border-radius: 4px; background: #fff; font-size: 0.76rem; color: var(--ink); padding: 0 6px; }
+    .ctl-input { width: 4.8rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .ctl-input.short { width: 3.4rem; }
+    .check { display: flex; align-items: center; gap: 5px; font-size: 0.76rem; color: var(--ink); height: 24px; letter-spacing: 0; text-transform: none; }
+    .seg { display: inline-flex; height: 24px; border: 1px solid rgba(1, 28, 64, 0.16); border-radius: 4px; overflow: hidden; background: #fff; }
+    .seg button { min-width: 26px; padding: 0 7px; border: 0; border-right: 1px solid rgba(1, 28, 64, 0.12); background: transparent; font-size: 0.76rem; letter-spacing: 0; text-transform: none; color: var(--ink); }
+    .seg button:last-child { border-right: 0; }
+    .seg button svg { width: 14px; height: 14px; display: block; }
+    .seg button[aria-pressed="true"] { background: var(--chrome); color: #fff; }
+    .swatches { display: inline-flex; align-items: center; gap: 5px; height: 24px; }
+    .swatch { width: 18px; height: 18px; padding: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(1, 28, 64, 0.25); }
+    .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--chrome); }
+    .tool-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: 1px solid rgba(1, 28, 64, 0.16); border-radius: 4px; background: #fff; font-size: 0.76rem; white-space: nowrap; letter-spacing: 0; text-transform: none; color: var(--ink); }
+    .tool-btn svg { width: 14px; height: 14px; }
+    .tool-btn[aria-pressed="true"] { background: var(--chrome); color: #fff; border-color: var(--chrome); }
+
+    /* Collapsed, with settings showing: the strip under the tabs. */
+    .strip { display: none; flex-wrap: wrap; align-items: center; gap: 6px 0; min-height: 36px; padding: 5px 14px; background: #eef6e8; box-shadow: inset 0 2px 0 #6eaf4a; font-size: 0.76rem; }
+    .ribbon.is-collapsed .strip.has-settings { display: flex; }
+    .strip-group { display: flex; align-items: center; gap: 6px; padding: 0 12px; border-left: 1px solid #cfe3c0; }
+    .strip-group:first-child { padding-left: 0; border-left: 0; }
+    .strip-group > .strip-label { font-size: 0.6rem; letter-spacing: 0.07em; text-transform: uppercase; color: #245c28; font-weight: 700; }
+    .strip label.inline { display: flex; align-items: center; gap: 5px; color: var(--ink-soft); }
+    .strip .exit { margin-left: auto; }
+
+    /* The dropdown under a tab. */
+    .menu { position: absolute; z-index: 20; background: #fff; border: 1px solid var(--hairline-strong); border-radius: 0 6px 6px 6px; box-shadow: 0 10px 28px rgba(1, 28, 64, 0.18), 0 2px 6px rgba(1, 28, 64, 0.08); max-height: 470px; overflow: auto; padding: 2px 0 6px; font-family: "Segoe UI", system-ui, sans-serif; }
+    .menu.is-context { box-shadow: inset 0 2px 0 #6eaf4a, 0 10px 28px rgba(1, 28, 64, 0.18), 0 2px 6px rgba(1, 28, 64, 0.08); }
+    .cols { display: flex; align-items: stretch; }
+    .col { flex: 1 0 236px; min-width: 236px; padding: 2px 4px; }
+    .col + .col { border-left: 1px solid rgba(1, 28, 64, 0.12); }
+    .sec { padding-bottom: 2px; }
+    /* A short rule, inset from the column edges, with a little air. A gap
+       alone reads as uneven padding; the line says the next heading is a new group. */
+    .sec + .sec { position: relative; margin-top: 10px; }
+    .sec + .sec::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      left: 10px;
+      right: 10px;
+      height: 1px;
+      background: rgba(1, 28, 64, 0.16);
+    }
+    .sec-label { padding: 7px 8px 3px; font-size: 0.6rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+    .menu.is-context .sec-label { color: #245c28; }
+    .mi { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 1px; align-items: center; width: 100%; border: 0; border-radius: 4px; background: transparent; padding: 4px 8px; text-align: left; }
+    .mi .glyph { grid-row: 1 / span 2; width: 16px; height: 16px; }
+    .mi:hover, .mi:focus-visible { background: rgba(1, 28, 64, 0.06); outline: none; }
+    .mi:focus-visible { box-shadow: inset 0 0 0 1px rgba(1, 28, 64, 0.25); }
+    .mi-label { grid-column: 2; font-size: 0.8rem; color: #011C40; }
+    .mi-hint { grid-column: 2; font-size: 0.7rem; line-height: 1.3; color: var(--ink-muted); }
+    .mi-note { grid-column: 3; grid-row: 1 / span 2; padding-left: 10px; font-size: 0.68rem; color: var(--ink-muted); white-space: nowrap; }
+    .mi.on { background: rgba(148, 21, 25, 0.06); box-shadow: inset 2px 0 0 var(--copper); }
+    .mi.on .glyph { color: var(--copper); }
+    .mi[aria-disabled="true"] { cursor: default; color: #9aa5b1; }
+    .mi[aria-disabled="true"]:hover { background: transparent; }
+    .mi[aria-disabled="true"] .mi-label { color: #9aa5b1; }
+
+    .plan {
+      height: 380px;
+      position: relative;
+      background: linear-gradient(rgba(1, 28, 64, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(1, 28, 64, 0.04) 1px, transparent 1px), #f7f4ee;
+      background-size: 24px 24px;
+    }
+    .plan svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; }
+    .status { margin: 0; padding: 6px 14px; background: #fff; border-top: 1px solid var(--hairline); font-size: 0.84rem; color: var(--ink-soft); min-height: 32px; }
+    .status strong { color: var(--ink); font-weight: 600; }
+    .note { max-width: 86ch; margin: 18px 0 0; font-size: 0.84rem; color: var(--ink-soft); line-height: 1.45; }
+    .note strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <h1>Collapsed ribbon as a menu</h1>
+  <p class="lede">With the ribbon collapsed, the tab row becomes a <strong>menu bar</strong>: click a tab to open its tools. A short line separates one group from the next, such as Underlay from Levels. <strong>Find a tool</strong> sits on the tab row in both states and searches every tab. <strong>Ctrl+K</strong> jumps to it. While a command has settings, they stay on a strip under the tabs. Try <strong>Placing text</strong> and <strong>Wall face open</strong>.</p>
+
+  <div class="controls">
+    <div class="control">Ribbon
+      <div class="presets" role="group" aria-label="Ribbon" data-key="collapsed">
+        <button type="button" data-value="1" aria-pressed="true">Collapsed</button>
+        <button type="button" data-value="0" aria-pressed="false">Expanded</button>
+      </div>
+    </div>
+    <div class="control">Situation
+      <div class="presets" role="group" aria-label="Situation" data-key="situation">
+        <button type="button" data-value="none" aria-pressed="true">Nothing selected</button>
+        <button type="button" data-value="wall" aria-pressed="false">Wall selected</button>
+        <button type="button" data-value="place-wall" aria-pressed="false">Placing a wall</button>
+        <button type="button" data-value="place-text" aria-pressed="false">Placing text</button>
+        <button type="button" data-value="face" aria-pressed="false">Wall face open</button>
+      </div>
+    </div>
+    <label class="control"><input type="checkbox" id="hints" /> Hint under each tool</label>
+  </div>
+
+  <div class="frame">
+    <nav class="ribbon is-collapsed" id="ribbon" aria-label="Toolbars">
+      <div class="ribbon-tabrow">
+        <div class="tabs" id="tabs"></div>
+        <span class="spacer"></span>
+        <div class="find" role="search">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+          <input id="find" type="search" placeholder="Find a tool" autocomplete="off" spellcheck="false"
+            role="combobox" aria-label="Find a tool" aria-autocomplete="list" aria-expanded="false" aria-controls="find-list" />
+          <kbd>Ctrl K</kbd>
+          <div class="find-list" id="find-list" role="listbox" aria-label="Tools" hidden></div>
+        </div>
+        <button type="button" class="collapse" id="collapse" aria-controls="functions">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="ribbon-functions" id="functions"></div>
+      <div class="strip" id="strip"></div>
+    </nav>
+    <div class="plan" aria-hidden="true">
+      <svg viewBox="0 0 420 260" fill="none" stroke="#011C40" stroke-width="6" stroke-linejoin="miter">
+        <path d="M20 20h380v220H20z" />
+        <path d="M210 20v120M210 180v60M20 130h120M180 130h30" stroke-width="4" />
+      </svg>
+    </div>
+    <p class="status" id="status">Click a tab to open its menu, or type in Find a tool.</p>
+  </div>
+
+  <p class="note">The strip keeps the ribbon folded. Wall settings fit on one line. Text needs a second line, and an open wall face nearly fills two.</p>
+
+  <script type="module">
+    import { RIBBON, HINTS, ribbonItems, selectionTab, placingTab, wallFinishTab, isPlacingItem, CONTEXT_TAB_ID } from "./ribbon.js";
+    import { ribbonGlyph } from "./ribbon-fit.js";
+
+    const INDEX = ribbonItems();
+    const EXIT_GROUP = { label: "Select", items: [{ id: "exit-modify", label: "Exit", command: "exit-modify" }] };
+    const WALL_DRAWING = new Set(["walls", "boundary", "foundations"]);
+    /** Keys the plan already answers to (ui.js onKeyDown). */
+    const SHORTCUTS = { "exit-modify": "Esc", delete: "Del", group: "Ctrl+G", ungroup: "Ctrl+Shift+G" };
+    const FACE_SUBJECT = "Masonry wall 110, left side";
+
+    const state = {
+      collapsed: true,
+      ctx: "none",
+      placeId: "walls",
+      activeTab: "build",
+      previousTab: "build",
+      activeFunction: null,
+      open: null,
+      hints: false,
+      recent: [],
+      findHits: [],
+      findActive: 0,
+    };
+
+    const ribbon = document.getElementById("ribbon");
+    const tabsEl = document.getElementById("tabs");
+    const functions = document.getElementById("functions");
+    const strip = document.getElementById("strip");
+    const status = document.getElementById("status");
+    const collapseBtn = document.getElementById("collapse");
+    const findInput = document.getElementById("find");
+    const findList = document.getElementById("find-list");
+    let menuEl = null;
+
+    const make = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text != null) node.textContent = text;
+      return node;
+    };
+    const svg = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    const caret = () => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      node.setAttribute("viewBox", "0 0 10 10");
+      node.setAttribute("class", "caret");
+      node.setAttribute("aria-hidden", "true");
+      node.innerHTML = '<path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+      return node;
+    };
+
+    // --- what is on the row ------------------------------------------------
+
+    function contextTab() {
+      if (state.ctx === "wall") return selectionTab(new Set(["wall"]));
+      if (state.ctx === "place") return placingTab(state.placeId);
+      if (state.ctx === "face") return wallFinishTab(FACE_SUBJECT);
+      return null;
+    }
+
+    function tabList() {
+      const ctx = contextTab();
+      const out = [];
+      for (const tab of RIBBON) {
+        out.push({ id: tab.id, label: tab.label });
+        if (tab.id === "modify" && ctx) out.push({ id: CONTEXT_TAB_ID, label: `Modify | ${ctx.label}`, context: true });
+      }
+      return out;
+    }
+
+    function tabLabel(id) {
+      return tabList().find((t) => t.id === id)?.label || id;
+    }
+
+    function groupsOf(id) {
+      if (id === CONTEXT_TAB_ID) {
+        const ctx = contextTab();
+        return ctx ? [EXIT_GROUP, ...ctx.groups] : [];
+      }
+      const tab = RIBBON.find((t) => t.id === id);
+      if (!tab) return [];
+      return tab.groups
+        .map((g) => ({ ...g, items: g.items.filter((it) => !it.contextOnly && !it.needsUnderlay) }))
+        .filter((g) => g.items.length);
+    }
+
+    function itemState(item) {
+      if (item.todo) return { disabled: true, reason: `Not built yet. ${item.todo}`, tag: "Not built" };
+      if (item.needsSelection && state.ctx !== "wall") return { disabled: true, reason: "Select something first.", tag: "Select first" };
+      return { disabled: false, reason: "", tag: "" };
+    }
+
+    function hintOf(item) {
+      return HINTS[item.id] || item.hint || "";
+    }
+
+    function shortHint(text) {
+      const first = text.split(/(?<=[.!?])\s/)[0];
+      return first.length > 90 ? `${first.slice(0, 87).trimEnd()}…` : first;
+    }
+
+    /** The note on the right of a row: why it is greyed, or its key. */
+    function noteOf(item) {
+      const { tag } = itemState(item);
+      return tag || SHORTCUTS[item.id] || "";
+    }
+
+    // --- settings of the running command -----------------------------------
+
+    function select(options, label) {
+      const node = make("select", "ctl-select");
+      node.setAttribute("aria-label", label);
+      for (const name of options) node.append(new Option(name));
+      return node;
+    }
+    function input(value, label, short) {
+      const node = make("input", short ? "ctl-input short" : "ctl-input");
+      node.value = value;
+      node.setAttribute("inputmode", "decimal");
+      node.setAttribute("aria-label", label);
+      return node;
+    }
+    function check(label, checked) {
+      const wrap = make("label", "check");
+      const box = make("input");
+      box.type = "checkbox";
+      box.checked = checked;
+      wrap.append(box, make("span", "", label));
+      return wrap;
+    }
+    function seg(buttons, { single } = {}) {
+      const wrap = make("div", "seg");
+      wrap.setAttribute("role", "group");
+      for (const b of buttons) {
+        const btn = make("button");
+        btn.type = "button";
+        btn.innerHTML = b.html;
+        btn.title = b.title;
+        btn.setAttribute("aria-label", b.title);
+        btn.setAttribute("aria-pressed", String(Boolean(b.on)));
+        btn.addEventListener("click", () => {
+          if (single) for (const other of wrap.children) other.setAttribute("aria-pressed", String(other === btn));
+          else btn.setAttribute("aria-pressed", String(btn.getAttribute("aria-pressed") !== "true"));
+        });
+        wrap.append(btn);
+      }
+      return wrap;
+    }
+    function toolBtn(html, label, title, onClick, pressed) {
+      const btn = make("button", "tool-btn");
+      btn.type = "button";
+      btn.innerHTML = `${html}<span>${label}</span>`;
+      btn.title = title;
+      if (pressed != null) {
+        btn.setAttribute("aria-pressed", String(pressed));
+        btn.addEventListener("click", () => btn.setAttribute("aria-pressed", String(btn.getAttribute("aria-pressed") !== "true")));
+      }
+      if (onClick) btn.addEventListener("click", onClick);
+      return btn;
+    }
+
+    /**
+     * The running command's own controls, as groups. The ribbon row shows each
+     * as a group with a caption; the strip lays them out in one wrapping line.
+     * Each entry is [caption, control]; a null caption is a control that names itself.
+     */
+    function settingsGroups() {
+      if (state.ctx === "place" && WALL_DRAWING.has(state.placeId)) {
+        return [{
+          label: "Settings",
+          fields: () => [
+            ["Location line", select(["Centreline", "Finish face: exterior", "Finish face: interior", "Core centreline"], "Location line")],
+            ["Offset mm", input("0", "Offset in millimetres")],
+            ["Top", select(["Up to level 1", "Unconnected"], "Top")],
+            ["Height mm", input("2700", "Height in millimetres")],
+            [null, check("Chain", true)],
+          ],
+        }];
+      }
+      if (state.ctx === "place" && state.placeId === "text") {
+        const colours = make("div", "swatches");
+        ["#011C40", "#941519", "#245c28", "#8a5a00", "#6b7785"].forEach((c, i) => {
+          const sw = make("button", "swatch");
+          sw.type = "button";
+          sw.style.background = c;
+          sw.setAttribute("aria-label", `Colour ${i + 1}`);
+          sw.setAttribute("aria-pressed", String(i === 0));
+          sw.addEventListener("click", () => { for (const o of colours.children) o.setAttribute("aria-pressed", String(o === sw)); });
+          colours.append(sw);
+        });
+        return [
+          { label: "Text", fields: () => [
+            ["Style", select(["Note 2.5", "Heading 5", "Title 7", "Room name 3.5"], "Text style")],
+            ["Font", select(["Arial Narrow", "Segoe UI", "Source Sans 3"], "Font")],
+            ["Size mm", input("2.5", "Text size in millimetres", true)],
+          ] },
+          { label: "Format", fields: () => [[null, seg([
+            { html: "<b>B</b>", title: "Bold (Ctrl+B)" },
+            { html: "<i>I</i>", title: "Italic (Ctrl+I)" },
+            { html: "<u>U</u>", title: "Underline (Ctrl+U)" },
+            { html: "Border", title: "Print a frame around the text box" },
+          ])]] },
+          { label: "Align", fields: () => [[null, seg([
+            { html: svg('<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'), title: "Align left", on: true },
+            { html: svg('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'), title: "Centre" },
+            { html: svg('<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'), title: "Align right" },
+          ], { single: true })]] },
+          { label: "Colour", fields: () => [[null, colours]] },
+          { label: "Show", fields: () => [[null, check("Plan only", false)]] },
+        ];
+      }
+      if (state.ctx === "face") {
+        return [
+          { label: "Finish", fields: () => [
+            [null, toolBtn(svg('<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 9v6M9 12h6"/>'), "Add a finish", "Add a finish, then choose where it goes.")],
+            [null, toolBtn(svg('<path d="M9 3v9M15 3v9"/><path d="M5 14h14v5H5z" stroke-dasharray="2.5 2"/>'), "+ Foundation", "Choose a foundation for this wall.")],
+          ] },
+          { label: "View", fields: () => [
+            [null, toolBtn(svg('<path d="M12 4v16"/><path d="M8 8 4 12l4 4M16 8l4 4-4 4"/>'), "Flip face", "View the other face of this wall.")],
+            [null, toolBtn(svg('<path d="M4 6v12M8 4v16" stroke-dasharray="2 2"/><path d="M12 8h8M16 12l4-4M16 4l4 4"/>'), "Align to drawing", "Line this elevation up with the wall on the plan.")],
+            [null, toolBtn(svg('<path d="M9 4H5v4M15 4h4v4M9 20H5v-4M15 20h4v-4"/><rect x="8" y="8" width="8" height="8"/>'), "Fit whole wall", "Fit the whole wall in the elevation.")],
+            [null, toolBtn(svg('<rect x="4" y="5" width="16" height="14"/><path d="M4 12h16" stroke-width="2.4"/>'), "Show on plan", "Show this side of the wall on the plan.", null, true)],
+            [null, toolBtn(svg('<rect x="3" y="6" width="10" height="8" rx="1"/><rect x="14" y="10" width="7" height="8" rx="1"/><path d="M6 18h4"/>'), "Second screen", "Move this elevation to its own window.")],
+          ] },
+          { label: "Guide", fields: () => [["Down from top mm", input("", "Guideline, millimetres down from the top of the wall")]] },
+        ];
+      }
+      return [];
+    }
+
+    function commandName() {
+      return contextTab()?.label.split(" · ")[0] || "";
+    }
+
+    // --- picking ------------------------------------------------------------
+
+    function situationKey() {
+      if (state.ctx === "place") return state.placeId === "walls" ? "place-wall" : state.placeId === "text" ? "place-text" : "";
+      return state.ctx;
+    }
+
+    function setCtx(ctx, placeId) {
+      state.ctx = ctx;
+      if (placeId) state.placeId = placeId;
+      setPreset("situation", situationKey());
+    }
+
+    function pick(item) {
+      const full = INDEX.get(item.id) || item;
+      if (item.id === "exit-modify") {
+        setCtx("none");
+        state.activeFunction = null;
+        state.activeTab = state.previousTab;
+        status.innerHTML = "<strong>Exit.</strong> Back to selecting.";
+      } else if (item.id === "finish-done") {
+        setCtx("wall");
+        state.activeFunction = null;
+        state.activeTab = CONTEXT_TAB_ID;
+        status.innerHTML = "<strong>Done.</strong> The picture is closed. The wall stays selected.";
+      } else if (isPlacingItem(full)) {
+        if (state.activeTab !== CONTEXT_TAB_ID) state.previousTab = full.tabId;
+        setCtx("place", full.id);
+        state.activeFunction = full.id;
+        state.activeTab = CONTEXT_TAB_ID;
+        status.innerHTML = `<strong>${full.label}.</strong> ${shortHint(hintOf(full))}`;
+      } else {
+        state.activeFunction = full.id;
+        if (state.activeTab !== CONTEXT_TAB_ID && full.tabId) state.activeTab = full.tabId;
+        status.innerHTML = `<strong>${full.label}.</strong> ${shortHint(hintOf(full)) || "Runs now."}`;
+      }
+      if (item.id !== "exit-modify" && item.id !== "finish-done") {
+        state.recent = [item.id, ...state.recent.filter((id) => id !== item.id)].slice(0, 5);
+      }
+      state.open = null;
+      closeFind(true);
+      render();
+    }
+
+    // --- tab menus ----------------------------------------------------------
+
+    function menuItem(item) {
+      const { disabled, reason } = itemState(item);
+      const btn = make("button", "mi");
+      btn.type = "button";
+      btn.setAttribute("role", "menuitem");
+      if (item.id === state.activeFunction) btn.classList.add("on");
+      btn.insertAdjacentHTML("afterbegin", ribbonGlyph(item.id));
+      btn.append(make("span", "mi-label", item.label));
+      const note = noteOf(item);
+      if (note) {
+        const n = make("span", "mi-note");
+        if (!disabled) n.append(make("kbd", "", note));
+        else n.textContent = note;
+        btn.append(n);
+      }
+      if (disabled) {
+        btn.setAttribute("aria-disabled", "true");
+        btn.title = reason;
+      } else {
+        const hint = hintOf(item);
+        if (hint) btn.title = hint;
+        if (state.hints && hint) btn.append(make("span", "mi-hint", shortHint(hint)));
+        btn.addEventListener("click", () => pick(item));
+      }
+      return btn;
+    }
+
+    function columnCount(groups) {
+      const total = groups.reduce((n, g) => n + g.items.length, 0);
+      return Math.min(3, groups.length, total > 16 ? 3 : total > 7 ? 2 : 1);
+    }
+
+    /** Groups stay whole and in order. A column takes the next groups until it has had its share. */
+    function packColumns(groups, cols) {
+      if (cols <= 1) return [groups];
+      const weight = (group) => group.items.length + 1.4;
+      const target = groups.reduce((n, group) => n + weight(group), 0) / cols;
+      const columns = [];
+      let current = [];
+      let filled = 0;
+      groups.forEach((group, index) => {
+        if (current.length && columns.length < cols - 1 && filled >= target * 0.85 && groups.length - index >= cols - columns.length) {
+          columns.push(current);
+          current = [];
+          filled = 0;
+        }
+        current.push(group);
+        filled += weight(group);
+      });
+      if (current.length) columns.push(current);
+      return columns;
+    }
+
+    function tabMenu(id) {
+      const menu = make("div", "menu");
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", tabLabel(id));
+      if (id === CONTEXT_TAB_ID) menu.classList.add("is-context");
+      const groups = groupsOf(id);
+      const wrap = make("div", "cols");
+      for (const column of packColumns(groups, columnCount(groups))) {
+        const col = make("div", "col");
+        for (const group of column) {
+          const sec = make("div", "sec");
+          sec.setAttribute("role", "group");
+          sec.setAttribute("aria-label", group.label);
+          sec.append(make("div", "sec-label", group.label));
+          for (const item of group.items) sec.append(menuItem(item));
+          col.append(sec);
+        }
+        wrap.append(col);
+      }
+      menu.append(wrap);
+      return menu;
+    }
+
+    // --- find a tool (combobox) ----------------------------------------------
+
+    /** Every tool on the row now, with the tab and group it lives in. Exit and Done are ways out, not things to look for. */
+    function catalog() {
+      const out = [];
+      for (const tab of tabList()) {
+        for (const group of groupsOf(tab.id)) {
+          for (const item of group.items) {
+            if (item.id === "exit-modify" || item.id === "finish-done") continue;
+            out.push({ item, tab: tab.label, group: group.label });
+          }
+        }
+      }
+      return out;
+    }
+
+    function searchHits(query) {
+      const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (!words.length) return [];
+      const rank = (hit) => {
+        const label = hit.item.label.toLowerCase();
+        if (label.startsWith(words[0])) return 0;
+        if (label.includes(words[0])) return 1;
+        return 2;
+      };
+      const seen = new Set();
+      return catalog()
+        .filter((hit) => {
+          const hay = `${hit.item.label} ${hit.group} ${hit.tab} ${hintOf(hit.item)}`.toLowerCase();
+          return words.every((w) => hay.includes(w));
+        })
+        .sort((a, b) => rank(a) - rank(b))
+        .filter((hit) => (seen.has(hit.item.id) ? false : seen.add(hit.item.id)))
+        .slice(0, 12);
+    }
+
+    function recentHits() {
+      const all = catalog();
+      return state.recent.map((id) => all.find((hit) => hit.item.id === id)).filter(Boolean);
+    }
+
+    function highlight(label, query) {
+      const word = query.trim().split(/\s+/)[0];
+      const span = make("span", "fo-label");
+      const at = word ? label.toLowerCase().indexOf(word.toLowerCase()) : -1;
+      if (at < 0) {
+        span.textContent = label;
+        return span;
+      }
+      span.append(label.slice(0, at), make("mark", "", label.slice(at, at + word.length)), label.slice(at + word.length));
+      return span;
+    }
+
+    function renderFind() {
+      const query = findInput.value;
+      const typed = Boolean(query.trim());
+      const hits = typed ? searchHits(query) : recentHits();
+      state.findHits = hits;
+      if (state.findActive >= hits.length) state.findActive = 0;
+      const show = document.activeElement === findInput && (typed || hits.length);
+      findList.hidden = !show;
+      findInput.setAttribute("aria-expanded", String(Boolean(show)));
+      findList.innerHTML = "";
+      if (!show) {
+        findInput.removeAttribute("aria-activedescendant");
+        return;
+      }
+      if (!hits.length) {
+        findList.append(make("div", "find-empty", `No tool called “${query.trim()}”.`));
+        findInput.removeAttribute("aria-activedescendant");
+        return;
+      }
+      const head = make("div", "find-head", typed ? `${hits.length} found` : "Recent");
+      head.setAttribute("role", "presentation");
+      findList.append(head);
+      hits.forEach((hit, i) => {
+        const { disabled, reason } = itemState(hit.item);
+        const opt = make("div", "find-opt");
+        opt.id = `find-opt-${i}`;
+        opt.setAttribute("role", "option");
+        opt.setAttribute("aria-selected", String(i === state.findActive));
+        if (disabled) {
+          opt.classList.add("off");
+          opt.setAttribute("aria-disabled", "true");
+          opt.title = reason;
+        } else {
+          opt.title = hintOf(hit.item);
+        }
+        opt.classList.toggle("active", i === state.findActive);
+        opt.insertAdjacentHTML("afterbegin", ribbonGlyph(hit.item.id));
+        opt.append(highlight(hit.item.label, query), make("span", "fo-path", `${hit.tab} › ${hit.group}`));
+        const note = noteOf(hit.item);
+        if (note) {
+          const n = make("span", "fo-note");
+          if (disabled) n.textContent = note;
+          else n.append(make("kbd", "", note));
+          opt.append(n);
+        }
+        // Keep the caret in the field: the list is driven from there.
+        opt.addEventListener("pointerdown", (event) => event.preventDefault());
+        opt.addEventListener("click", () => choose(i));
+        opt.addEventListener("pointermove", () => {
+          if (state.findActive === i) return;
+          state.findActive = i;
+          renderFind();
+        });
+        findList.append(opt);
+      });
+      findInput.setAttribute("aria-activedescendant", `find-opt-${state.findActive}`);
+      findList.querySelector(".find-opt.active")?.scrollIntoView({ block: "nearest" });
+    }
+
+    function choose(index) {
+      const hit = state.findHits[index];
+      if (!hit) return;
+      const { disabled, reason } = itemState(hit.item);
+      if (disabled) {
+        status.innerHTML = `<strong>${hit.item.label}.</strong> ${reason}`;
+        return;
+      }
+      pick(hit.item);
+    }
+
+    function closeFind(clear) {
+      if (clear) findInput.value = "";
+      state.findActive = 0;
+      if (document.activeElement === findInput && clear) findInput.blur();
+      renderFind();
+    }
+
+    findInput.addEventListener("focus", () => {
+      if (state.open) {
+        state.open = null;
+        render();
+      }
+      renderFind();
+    });
+    findInput.addEventListener("blur", () => renderFind());
+    findInput.addEventListener("input", () => {
+      state.findActive = 0;
+      renderFind();
+    });
+    findInput.addEventListener("keydown", (event) => {
+      const n = state.findHits.length;
+      if (event.key === "ArrowDown" && n) {
+        event.preventDefault();
+        state.findActive = (state.findActive + 1) % n;
+        renderFind();
+      } else if (event.key === "ArrowUp" && n) {
+        event.preventDefault();
+        state.findActive = (state.findActive - 1 + n) % n;
+        renderFind();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        choose(state.findActive);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        if (findInput.value) {
+          findInput.value = "";
+          renderFind();
+        } else {
+          findInput.blur();
+        }
+      }
+    });
+
+    // --- drawing ------------------------------------------------------------
+
+    function renderTabs() {
+      tabsEl.innerHTML = "";
+      tabsEl.setAttribute("role", state.collapsed ? "menubar" : "tablist");
+      tabsEl.setAttribute("aria-label", "Ribbon tabs");
+      for (const tab of tabList()) {
+        const btn = make("button", tab.context ? "tab tab-context" : "tab");
+        btn.type = "button";
+        btn.dataset.tab = tab.id;
+        btn.title = tab.label;
+        btn.append(make("span", "tab-label", tab.label));
+        btn.classList.toggle("active", tab.id === state.activeTab);
+        if (state.collapsed) {
+          btn.setAttribute("role", "menuitem");
+          btn.setAttribute("aria-haspopup", "menu");
+          btn.setAttribute("aria-expanded", String(state.open === tab.id));
+          btn.classList.toggle("open", state.open === tab.id);
+          btn.append(caret());
+        } else {
+          btn.setAttribute("role", "tab");
+          btn.setAttribute("aria-selected", String(tab.id === state.activeTab));
+        }
+        tabsEl.append(btn);
+      }
+    }
+
+    function renderChrome() {
+      const title = state.collapsed ? "Expand ribbon" : "Collapse ribbon";
+      collapseBtn.title = title;
+      collapseBtn.setAttribute("aria-label", title);
+      collapseBtn.setAttribute("aria-expanded", String(!state.collapsed));
+    }
+
+    function renderFunctions() {
+      functions.innerHTML = "";
+      const isCtx = state.activeTab === CONTEXT_TAB_ID && contextTab();
+      functions.classList.toggle("is-contextual", Boolean(isCtx));
+      for (const group of groupsOf(state.activeTab)) {
+        const wrap = make("div", "group");
+        const items = make("div", "items");
+        for (const item of group.items) {
+          const btn = make("button", "item");
+          btn.type = "button";
+          btn.insertAdjacentHTML("afterbegin", ribbonGlyph(item.id));
+          btn.append(make("span", "", item.label));
+          const { disabled, reason } = itemState(item);
+          btn.disabled = disabled;
+          btn.title = disabled ? reason : hintOf(item);
+          btn.classList.toggle("on", item.id === state.activeFunction);
+          if (!disabled) btn.addEventListener("click", () => pick(item));
+          items.append(btn);
+        }
+        wrap.append(items, make("div", "group-label", group.label));
+        functions.append(wrap);
+      }
+      if (!isCtx) return;
+      for (const group of settingsGroups()) {
+        const wrap = make("div", "group");
+        const items = make("div", "settings-items");
+        for (const [label, control] of group.fields()) {
+          if (!label) {
+            items.append(control);
+            continue;
+          }
+          const field = make("label", "field");
+          field.append(make("span", "", label), control);
+          items.append(field);
+        }
+        wrap.append(items, make("div", "group-label", group.label));
+        functions.append(wrap);
+      }
+    }
+
+    function renderStrip() {
+      strip.innerHTML = "";
+      const groups = settingsGroups();
+      strip.classList.toggle("has-settings", groups.length > 0);
+      if (!groups.length) return;
+      groups.forEach((group, index) => {
+        const wrap = make("div", "strip-group");
+        wrap.append(make("span", "strip-label", index === 0 ? `${commandName()} · ${group.label}` : group.label));
+        for (const [label, control] of group.fields()) {
+          if (!label) {
+            wrap.append(control);
+            continue;
+          }
+          const field = make("label", "inline");
+          field.append(make("span", "", label), control);
+          wrap.append(field);
+        }
+        strip.append(wrap);
+      });
+      const way = state.ctx === "face" ? { id: "finish-done", label: "Exit" } : EXIT_GROUP.items[0];
+      const exit = toolBtn("", way.label, way.id === "finish-done" ? "Close this picture. The wall stays selected." : "Stop and go back to selecting (Esc).", () => pick(way));
+      exit.classList.add("exit");
+      strip.append(exit);
+    }
+
+    function renderMenu() {
+      menuEl?.remove();
+      menuEl = null;
+      if (!state.collapsed || !state.open) return;
+      const anchor = tabsEl.querySelector(`[data-tab="${CSS.escape(state.open)}"]`);
+      if (!anchor) {
+        state.open = null;
+        return;
+      }
+      menuEl = tabMenu(state.open);
+      ribbon.append(menuEl);
+      const box = ribbon.getBoundingClientRect();
+      const at = anchor.getBoundingClientRect();
+      let left = at.left - box.left;
+      const room = ribbon.clientWidth - 8;
+      if (left + menuEl.offsetWidth > room) left = Math.max(8, room - menuEl.offsetWidth);
+      menuEl.style.left = `${left}px`;
+      menuEl.style.top = `${at.bottom - box.top}px`;
+    }
+
+    function render() {
+      if (state.activeTab === CONTEXT_TAB_ID && !contextTab()) state.activeTab = state.previousTab;
+      ribbon.classList.toggle("is-collapsed", state.collapsed);
+      renderTabs();
+      renderChrome();
+      renderFunctions();
+      renderStrip();
+      renderMenu();
+    }
+
+    // --- events ---------------------------------------------------------------
+
+    /** Arrow Down lands on the first tool. A click leaves focus on the tab. */
+    function openMenu(id, focus) {
+      state.open = id;
+      render();
+      if (focus === "first") menuEl?.querySelector(".mi")?.focus();
+      else tabsEl.querySelector(`[data-tab="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    }
+
+    function closeMenu(refocus) {
+      const was = state.open;
+      state.open = null;
+      render();
+      if (refocus && was) tabsEl.querySelector(`[data-tab="${CSS.escape(was)}"]`)?.focus();
+    }
+
+    tabsEl.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-tab]");
+      if (!btn) return;
+      const id = btn.dataset.tab;
+      if (!state.collapsed) {
+        if (id !== CONTEXT_TAB_ID) state.previousTab = id;
+        state.activeTab = id;
+        render();
+        return;
+      }
+      if (state.open === id) closeMenu(false);
+      else openMenu(id);
+    });
+
+    tabsEl.addEventListener("pointerover", (event) => {
+      const btn = event.target.closest("[aria-haspopup='menu']");
+      if (!btn || !state.open || state.open === btn.dataset.tab) return;
+      openMenu(btn.dataset.tab);
+    });
+
+    tabsEl.addEventListener("keydown", (event) => {
+      const btn = event.target.closest("[aria-haspopup='menu']");
+      if (btn && event.key === "ArrowDown") {
+        event.preventDefault();
+        openMenu(btn.dataset.tab, "first");
+      }
+    });
+
+    collapseBtn.addEventListener("click", () => {
+      state.open = null;
+      state.collapsed = !state.collapsed;
+      setPreset("collapsed", state.collapsed ? "1" : "0");
+      render();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        findInput.focus();
+        findInput.select();
+        return;
+      }
+      if (document.activeElement === findInput) return;
+      if (!state.open || !menuEl) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMenu(true);
+        return;
+      }
+      if (!menuEl.contains(document.activeElement)) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const list = [...menuEl.querySelectorAll(".mi")];
+        if (!list.length) return;
+        event.preventDefault();
+        const at = list.indexOf(document.activeElement);
+        const next = at < 0 ? 0 : event.key === "ArrowDown" ? at + 1 : at - 1;
+        list[(next + list.length) % list.length].focus();
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const tabs = [...tabsEl.querySelectorAll("[aria-haspopup='menu']")];
+        const at = tabs.findIndex((t) => t.dataset.tab === state.open);
+        if (at < 0 || tabs.length < 2) return;
+        event.preventDefault();
+        const step = event.key === "ArrowRight" ? 1 : -1;
+        openMenu(tabs[(at + step + tabs.length) % tabs.length].dataset.tab, "first");
+      }
+    });
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!state.open) return;
+      if (menuEl?.contains(event.target) || tabsEl.contains(event.target)) return;
+      closeMenu(false);
+    });
+
+    function setPreset(key, value) {
+      const group = document.querySelector(`.presets[data-key="${key}"]`);
+      for (const btn of group.querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.value === value));
+    }
+
+    const SITUATION_STATUS = {
+      none: "Click a tab to open its menu, or type in Find a tool.",
+      wall: "<strong>Wall selected.</strong> Its tools are under <strong>Modify | Walls</strong>.",
+      "place-wall": "<strong>Walls.</strong> Click to start a wall, click again to end.",
+      "place-text": "<strong>Text.</strong> Click where the note goes and type.",
+      face: "<strong>Wall face open.</strong> Add a finish, or press Done to close the picture.",
+    };
+
+    for (const group of document.querySelectorAll(".presets")) {
+      group.addEventListener("click", (event) => {
+        const btn = event.target.closest("button");
+        if (!btn) return;
+        const { key } = group.dataset;
+        const value = btn.dataset.value;
+        setPreset(key, value);
+        state.open = null;
+        if (key === "collapsed") state.collapsed = value === "1";
+        if (key === "situation") {
+          if (state.activeTab !== CONTEXT_TAB_ID) state.previousTab = state.activeTab;
+          if (value === "none") setCtx("none");
+          else if (value === "wall") setCtx("wall");
+          else if (value === "place-wall") setCtx("place", "walls");
+          else if (value === "place-text") setCtx("place", "text");
+          else if (value === "face") setCtx("face");
+          state.activeFunction = value === "place-wall" ? "walls" : value === "place-text" ? "text" : null;
+          state.activeTab = value === "none" ? state.previousTab : CONTEXT_TAB_ID;
+          status.innerHTML = SITUATION_STATUS[value];
+        }
+        render();
+      });
+    }
+
+    document.getElementById("hints").addEventListener("change", (event) => {
+      state.hints = event.target.checked;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

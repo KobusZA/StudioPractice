@@ -21,6 +21,11 @@
   --btn-line-hover: #8C98A0;
   --btn-tint: rgba(1, 28, 64, 0.07);
   --btn-hover: #E8EBEE;
+  /* A selected element on the plan/elevation canvas: ink-weight navy-slate,
+     not brand red. Keeps "chosen" distinct from "primary action" and
+     "error", which both live in the copper/fail reds. Matches COLOUR.selection
+     in ui.js - keep the two in sync. */
+  --select: #243044;
   --label-size: 0.78rem;
   font-family: "Source Sans 3", "Segoe UI", sans-serif;
 }
@@ -2961,7 +2966,7 @@ body.library-home {
   flex-direction: column;
   padding: 6px 12px 10px;
   background: #fff;
-  border-top: 1px solid rgba(1, 28, 64, 0.12);
+  border-top: 0;
 }
 
 /* Show on plan: keep the title row, clip the drawing, give that height to the plan. */
@@ -2973,12 +2978,14 @@ body.library-home {
   position: absolute;
   left: 0;
   right: 0;
-  top: -5px;
-  height: 10px;
+  top: -4px;
+  height: 8px;
   z-index: 4;
   padding: 0;
   border: 0;
-  background: transparent;
+  border-top: 1px solid rgba(1, 28, 64, 0.12);
+  border-bottom: 1px solid rgba(1, 28, 64, 0.12);
+  background: #E5E9EE;
   cursor: ns-resize;
   touch-action: none;
 }
@@ -2987,22 +2994,18 @@ body.library-home {
   content: "";
   position: absolute;
   left: 50%;
-  top: 3px;
-  width: 36px;
+  top: 2px;
+  width: 34px;
   height: 3px;
-  margin-left: -18px;
-  border-radius: 2px;
+  margin-left: -17px;
+  border-radius: 99px;
   background: rgba(1, 28, 64, 0.28);
 }
 
 .svc-profile-resize:hover::after,
 .svc-profile-resize:focus-visible::after,
 .svc-profile-resize.is-dragging::after {
-  background: var(--copper, #941519);
-  left: 0;
-  width: 100%;
-  margin-left: 0;
-  border-radius: 0;
+  background: rgba(1, 28, 64, 0.45);
 }
 
 .svc-profile-resize:focus-visible { outline: none; }
@@ -3173,7 +3176,7 @@ body.library-home {
 }
 .elev-floor-name { font-size: 13px; fill: #011C40; }
 .elev-floor-area { font-size: 12px; fill: #011C40; }
-.elev-floor-name.is-selected, .elev-floor-area.is-selected { fill: var(--copper-dark, #6F1013); }
+.elev-floor-name.is-selected, .elev-floor-area.is-selected { fill: var(--select); }
 
 .plan-column.is-wall-face .svc-profile-head .svc-profile-all,
 .plan-column.is-floor-face .svc-profile-head .svc-profile-all {
@@ -4257,7 +4260,7 @@ button.fin-kind {
 .elev-host .elev-band { cursor: pointer; }
 .elev-wall-ghost { fill: none; stroke: #8a8174; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .elev-wall-top { fill: transparent; cursor: ns-resize; }
-.elev-wall-top-handle.is-wall-selected { fill: var(--copper, #941519); }
+.elev-wall-top-handle.is-wall-selected { fill: var(--select); }
 .elev-guide { stroke: #011C40; stroke-width: 1.25; }
 .elev-drop-guide { stroke: #941519; stroke-width: 1.25; stroke-dasharray: 2 3; }
 .elev-drop-label { font-family: "Source Sans 3", "Segoe UI", sans-serif; font-size: 10px; fill: #6F1013; }
@@ -4285,13 +4288,13 @@ button.fin-kind {
 .elev-level-label { font-family: "Source Sans 3", "Segoe UI", sans-serif; font-size: 11px; fill: #665d52; }
 .elev-joinery { fill: rgba(232, 196, 64, 0.4); stroke: #011C40; stroke-width: 1.2; cursor: pointer; }
 .elev-dock-body .elev-joinery { cursor: move; }
-.elev-joinery.is-selected { stroke: var(--copper, #941519); stroke-width: 2; }
+.elev-joinery.is-selected { stroke: var(--select); stroke-width: 2; }
 .elev-joinery-label { fill: #011C40; font: 600 10px "Source Sans 3", sans-serif; pointer-events: none; }
 .elev-opening { stroke: #011C40; stroke-width: 1.2; cursor: pointer; }
 .elev-dock-body .elev-opening { cursor: move; }
 .elev-window { fill: rgba(150, 195, 225, 0.55); }
 .elev-door { fill: #DCBF9B; }
-.elev-opening.is-selected { stroke: var(--copper, #941519); stroke-width: 2; }
+.elev-opening.is-selected { stroke: var(--select); stroke-width: 2; }
 .elev-opening.is-nonstandard { stroke-dasharray: 4 2; }
 .elev-handle { fill: #fff; stroke: var(--copper, #941519); stroke-width: 1.5; }
 .elev-handle-l, .elev-handle-r { cursor: ew-resize; }
@@ -4372,7 +4375,7 @@ button.fin-kind {
 .insp-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); margin: 8px 0; }
 .levels-tabs button, .insp-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink-soft); padding: 0 4px; min-height: 32px; cursor: pointer; }
 .levels-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.levels-tabs button[aria-selected="true"], .insp-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--navy); font-weight: 600; }
+.levels-tabs button[aria-selected="true"], .insp-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--copper); font-weight: 600; }
 .levels-count, .insp-count { display: inline-block; min-width: 16px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--paper-2, #EEF0F4); color: var(--ink-soft); font-size: 11px; line-height: 1.5; font-weight: 500; }
 .insp-tabs { position: sticky; top: 0; z-index: 2; margin: 0; background: #F6F7F9; }
 .insp-tabs button {
@@ -4452,7 +4455,7 @@ button.fin-kind {
 .levels-seg button:hover:not(:disabled):not([aria-pressed="true"]) { background: rgba(1, 28, 64, 0.05); color: var(--ink); }
 .levels-mini-seg { grid-template-columns: 1fr; gap: 4px; }
 .levels-mini-seg button { padding: 0; font-size: 12px; }
-.levels-seg button[aria-pressed="true"], .levels-mini-seg button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.levels-seg button[aria-pressed="true"], .levels-mini-seg button[aria-pressed="true"] { background: var(--copper); color: #fff; border-color: var(--copper); }
 .levels-seg button[aria-pressed="true"] { box-shadow: 0 1px 2px rgba(1, 28, 64, 0.16); }
 /* The stack, its count and the keys, in one white card. */
 .levels-card {
@@ -4510,7 +4513,7 @@ button.fin-kind {
 
 .levels-labels { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 .levels-labels li {
-  position: absolute; left: 118px; right: 0; height: 22px;
+  position: absolute; left: 82px; right: 0; height: 22px;
   display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center;
   pointer-events: none;
 }
@@ -4521,10 +4524,11 @@ button.fin-kind {
 .levels-rows li { display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center; }
 .levels-frame .levels-pick {
   width: 100%; min-height: 0; height: 22px;
-  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px; align-items: center;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center;
   border: 0; background: transparent; padding: 0 4px; text-align: left; border-radius: 3px;
   cursor: pointer; user-select: none;
 }
+.levels-frame .levels-pick.no-code { grid-template-columns: minmax(0, 1fr) auto; }
 .levels-rows .levels-pick { height: 28px; }
 .levels-frame .levels-pick.hot { background: var(--bg-hover); }
 .levels-frame .levels-pick[aria-current="true"] {
@@ -5120,8 +5124,8 @@ input.level-station-elev:focus {
 
 .plan-float-tools > button.active,
 .plan-float-tools > button[aria-pressed="true"] {
-  background: var(--navy);
-  border-color: var(--navy);
+  background: var(--copper);
+  border-color: var(--copper);
   color: #fff;
 }
 
@@ -5385,6 +5389,453 @@ input.level-station-elev:focus {
   padding-top: 0;
   padding-bottom: 0;
   box-shadow: none;
+}
+
+/* Collapsed, no tab is "showing", so none is filled red. The green tab
+   keeps its tint. The tab whose menu is open is white and joined to it. */
+.ribbon.is-collapsed .ribbon-tabs .tab.active,
+.ribbon.is-collapsed .ribbon-tabs .tab.active:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+.ribbon.is-collapsed .ribbon-tabs .tab.tab-context.active,
+.ribbon.is-collapsed .ribbon-tabs .tab.tab-context.active:hover {
+  background: var(--pine-sage);
+  color: var(--pine-ink);
+  box-shadow: inset 0 2px 0 var(--pine);
+}
+
+.ribbon.is-collapsed .ribbon-tabs .tab:hover {
+  background: #fff;
+  color: var(--ink);
+}
+
+.ribbon.is-collapsed .ribbon-tabs .tab.tab-context:hover {
+  color: var(--pine-ink);
+}
+
+.ribbon.is-collapsed .ribbon-tabs .tab.open,
+.ribbon.is-collapsed .ribbon-tabs .tab.open:hover,
+.ribbon.is-collapsed .ribbon-tabs .tab.tab-context.open,
+.ribbon.is-collapsed .ribbon-tabs .tab.tab-context.open:hover {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 -1px 0 var(--hairline-strong), 1px 0 0 var(--hairline-strong), -1px 0 0 var(--hairline-strong);
+}
+
+.ribbon.is-collapsed .ribbon-tabs .tab.tab-context.open,
+.ribbon.is-collapsed .ribbon-tabs .tab.tab-context.open:hover {
+  color: var(--pine-ink);
+}
+
+.ribbon-tabs .tab {
+  min-width: 0;
+}
+
+.ribbon-tabs .tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+
+.ribbon-tab-caret {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  margin-left: 4px;
+  opacity: 0.6;
+  transition: transform 140ms ease;
+}
+
+.ribbon-tabs .tab.open .ribbon-tab-caret {
+  transform: rotate(180deg);
+}
+
+/* Find a tool: one field, on the tab row, in both states. */
+.ribbon-find {
+  position: relative;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  width: 220px;
+  height: 26px;
+  margin: 0 0 3px;
+  padding: 0 6px 0 8px;
+  background: #fff;
+  border: 1px solid rgba(1, 28, 64, 0.14);
+  border-radius: 5px;
+  transition: width 140ms ease;
+}
+
+.ribbon-find:focus-within {
+  width: 300px;
+  border-color: var(--chrome);
+  box-shadow: 0 0 0 3px rgba(1, 28, 64, 0.08);
+}
+
+.ribbon-find > svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--ink-soft);
+}
+
+.ribbon-find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 0.8rem;
+  padding: 0;
+  box-shadow: none;
+}
+
+.ribbon-find input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.ribbon-find > kbd,
+.ribbon-tabmenu kbd,
+.ribbon-find-list kbd {
+  font: inherit;
+  font-size: 0.66rem;
+  color: var(--ink-soft);
+  border: 1px solid var(--hairline-strong);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0 4px;
+  background: #f4f6f8;
+  white-space: nowrap;
+}
+
+.ribbon-find:focus-within > kbd {
+  display: none;
+}
+
+.ribbon-find-list {
+  position: fixed;
+  z-index: 48;
+  width: 400px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(1, 28, 64, 0.18), 0 2px 6px rgba(1, 28, 64, 0.08);
+}
+
+.ribbon-find-list[hidden] {
+  display: none;
+}
+
+.ribbon-find-head {
+  padding: 6px 8px 3px;
+  font-size: 0.6rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.ribbon-find-empty {
+  padding: 12px 8px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.ribbon-find-opt {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ribbon-find-opt.is-active {
+  background: rgba(1, 28, 64, 0.07);
+}
+
+.ribbon-find-opt .glyph {
+  grid-row: 1 / span 2;
+  width: 16px;
+  height: 16px;
+}
+
+.ribbon-find-name {
+  grid-column: 2;
+  font-size: 0.8rem;
+  color: #011C40;
+}
+
+.ribbon-find-path {
+  grid-column: 2;
+  font-size: 0.66rem;
+  color: var(--ink-soft);
+}
+
+.ribbon-find-note {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  padding-left: 10px;
+}
+
+.ribbon-find-opt.is-off {
+  cursor: default;
+}
+
+.ribbon-find-opt.is-off .ribbon-find-name,
+.ribbon-find-opt.is-off .glyph {
+  color: #9aa5b1;
+}
+
+.ribbon-find-list mark {
+  background: rgba(148, 21, 25, 0.12);
+  color: inherit;
+  border-radius: 2px;
+}
+
+/* The running command's own controls, under the tabs while the ribbon is folded. */
+.ribbon-strip {
+  display: none;
+}
+
+.ribbon.is-collapsed .ribbon-strip.has-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 0;
+  min-height: 36px;
+  padding: 5px 14px;
+  background: var(--pine-wash);
+  box-shadow: inset 0 2px 0 var(--pine);
+  font-size: 0.76rem;
+}
+
+.ribbon-strip > .ribbon-group {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  max-width: 100%;
+  gap: 6px;
+  padding: 2px 12px;
+  border-right: 0;
+  border-left: 1px solid rgba(47, 107, 79, 0.28);
+}
+
+.ribbon-strip > .ribbon-group:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.ribbon-strip .ribbon-group-label {
+  order: -1;
+  color: var(--pine-ink);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.ribbon-strip .ribbon-group-items,
+.ribbon-strip .ribbon-settings-items,
+.ribbon-strip .wall-opts,
+.ribbon-strip .annot-opts,
+.ribbon-strip .ribbon-face-items {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  height: auto;
+}
+
+.ribbon-strip .ribbon-settings .plan-loc,
+.ribbon-strip .ribbon-settings .plan-loc.wall-place-top,
+.ribbon-strip .ribbon-settings .field-stack,
+.ribbon-strip .ribbon-settings .roof-overhang.field-stack,
+.ribbon-strip .elev-drop-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  padding: 0;
+  border-left: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.76rem;
+}
+
+.ribbon-strip .settings-more {
+  display: none;
+}
+
+.ribbon-strip .ribbon-face-items #v2-face-add {
+  flex-direction: row;
+  align-self: center;
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.ribbon-strip .ribbon-face-items #v2-face-add::before {
+  width: 16px;
+  height: 16px;
+}
+
+.ribbon-strip .mode-bar {
+  width: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow: visible;
+  align-self: center;
+}
+
+.ribbon-strip-exit {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(1, 28, 64, 0.16);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.ribbon-strip-exit:hover {
+  background: rgba(1, 28, 64, 0.06);
+}
+
+/* A tab's tools, while the ribbon is collapsed. */
+.ribbon-tabmenu {
+  position: fixed;
+  z-index: 48;
+  background: #fff;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 0 6px 6px 6px;
+  box-shadow: 0 10px 28px rgba(1, 28, 64, 0.18), 0 2px 6px rgba(1, 28, 64, 0.08);
+  max-height: 470px;
+  overflow: auto;
+  padding: 2px 0 6px;
+}
+
+.ribbon-tabmenu.is-context {
+  box-shadow: inset 0 2px 0 var(--pine), 0 10px 28px rgba(1, 28, 64, 0.18), 0 2px 6px rgba(1, 28, 64, 0.08);
+}
+
+.ribbon-tabmenu-cols {
+  display: flex;
+  align-items: stretch;
+}
+
+.ribbon-tabmenu-col {
+  flex: 1 0 236px;
+  min-width: 236px;
+  padding: 2px 4px;
+}
+
+.ribbon-tabmenu-col + .ribbon-tabmenu-col {
+  border-left: 1px solid rgba(1, 28, 64, 0.12);
+}
+
+.ribbon-tabmenu-sec + .ribbon-tabmenu-sec {
+  position: relative;
+  margin-top: 10px;
+}
+
+.ribbon-tabmenu-sec + .ribbon-tabmenu-sec::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 10px;
+  right: 10px;
+  height: 1px;
+  background: rgba(1, 28, 64, 0.16);
+}
+
+.ribbon-tabmenu-label {
+  padding: 7px 8px 3px;
+  font-size: 0.6rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.ribbon-tabmenu.is-context .ribbon-tabmenu-label {
+  color: var(--pine-ink);
+}
+
+.ribbon-tabmenu-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  padding: 4px 8px;
+  text-align: left;
+  color: #011C40;
+}
+
+.ribbon-tabmenu-item .glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.ribbon-tabmenu-item:hover,
+.ribbon-tabmenu-item:focus-visible {
+  background: rgba(1, 28, 64, 0.06);
+  outline: none;
+}
+
+.ribbon-tabmenu-item:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(1, 28, 64, 0.25);
+}
+
+.ribbon-tabmenu-name {
+  font-size: 0.8rem;
+  color: #011C40;
+}
+
+.ribbon-tabmenu-note {
+  padding-left: 10px;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.ribbon-tabmenu-item.is-on {
+  background: rgba(148, 21, 25, 0.06);
+  box-shadow: inset 2px 0 0 var(--copper);
+}
+
+.ribbon-tabmenu-item.is-on .glyph {
+  color: var(--copper);
+}
+
+.ribbon-tabmenu-item[aria-disabled="true"] {
+  cursor: default;
+  color: #9aa5b1;
+}
+
+.ribbon-tabmenu-item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.ribbon-tabmenu-item[aria-disabled="true"] .ribbon-tabmenu-name,
+.ribbon-tabmenu-item[aria-disabled="true"] .glyph {
+  color: #9aa5b1;
 }
 
 .ribbon.is-animating .ribbon-functions,
@@ -7229,7 +7680,7 @@ input.level-station-elev:focus {
 .panel-resize:hover::after,
 .panel-resize:focus-visible::after,
 .panel-resize.is-dragging::after {
-  background: var(--copper);
+  background: rgba(1, 28, 64, 0.45);
 }
 
 .panel-resize:focus-visible { outline: none; }
@@ -9356,7 +9807,7 @@ input.level-station-elev:focus {
 }
 
 .sheet-tool-group button[aria-pressed="true"] {
-  background: var(--ink);
+  background: var(--copper);
   color: #fff;
 }
 
@@ -10113,16 +10564,18 @@ body.library-home .library-foot {
 .sheet-set-stack { display: grid; max-height: 16rem; overflow-x: hidden; overflow-y: auto; background: #fff; }
 .sheet-set-stack > .sheet-set-list { grid-area: 1 / 1; min-width: 0; width: 100%; min-height: 0; max-height: none; overflow: visible; border-top: 0; }
 .sheet-set-stack > .sheet-set-list.is-off { visibility: hidden; pointer-events: none; }
-.sheet-set-list { display: flex; flex-direction: column; }
+.sheet-set-list { display: flex; flex-direction: column; font-size: 13px; }
 .sheet-set-list-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; font: inherit; text-align: left; padding: 4px 10px; border: 0; background: transparent; cursor: pointer; }
 .sheet-set-list-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sheet-set-list-row:hover:not(:disabled) { background: var(--bg-hover); }
 .sheet-set-list-row:disabled { opacity: 0.45; cursor: default; }
-.sheet-set-list-row.is-showing { background: var(--copper-tint-8); box-shadow: inset 2px 0 0 var(--copper); font-weight: 700; }
+.sheet-set-list-row.is-showing { background: rgba(1, 28, 64, 0.065); box-shadow: inset 2.5px 0 0 var(--copper); }
+.sheet-set-list-row.is-showing:hover { background: rgba(1, 28, 64, 0.065); }
 .sheet-set-list-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
 .sheet-set-list-where { color: var(--ink-soft); font-size: 0.78rem; white-space: nowrap; }
 .sheet-set-list-row:focus-visible { outline: 2px solid var(--copper); outline-offset: -2px; }
-.sheet-set-list-row.is-showing .sheet-set-list-name,
+.sheet-set-list-row.is-showing .sheet-set-list-name { color: var(--ink); font-weight: 600; }
+.sheet-set-list-row.is-hidden .sheet-set-list-name { color: var(--ink-muted); font-weight: 400; }
 .sheet-set-list-row.is-showing .sheet-set-list-dot { color: var(--copper); }
 .sheet-set-list-row.is-other { opacity: 0.85; }
 .sheet-set-list-row.is-other .sheet-set-list-line { flex-wrap: nowrap; }
@@ -10136,8 +10589,10 @@ input.sheet-set-list-name:hover, input.sheet-set-list-name:focus { border-color:
 .sheet-set-list-select { font: inherit; font-size: 0.75rem; max-width: 6.4rem; height: 1.35rem; padding: 0 2px; background: transparent; border: 1px solid rgba(0, 0, 0, 0.28); border-radius: 3px; }
 .sheet-set-list-move { max-width: 5.8rem; margin-left: auto; }
 .sheet-set-list-fit, .sheet-set-list-off { font: inherit; font-size: 0.72rem; font-weight: 400; height: 1.35rem; padding: 0 5px; border: 1px solid rgba(0, 0, 0, 0.28); background: transparent; border-radius: 3px; cursor: pointer; white-space: nowrap; }
-.sheet-set-list-eye { position: relative; font: inherit; font-size: 0.98rem; width: 1.35em; height: 1.35em; padding: 0; border: 0; background: transparent; border-radius: 3px; cursor: pointer; color: var(--ink-soft); }
-.sheet-set-list-eye.is-on { color: var(--copper); }
+.sheet-set-list-eye { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; border-radius: 4px; cursor: pointer; color: var(--ink-soft); }
+.sheet-set-list-eye.is-on { color: var(--ink-soft); }
+.sheet-set-list-eye:hover, .sheet-set-list-eye:focus-visible { color: var(--copper); background: var(--bg-hover); }
+.sheet-set-list-eye svg, .sheet-set-list-more svg { display: block; }
 .sheet-set-list-eye.is-busy { color: transparent; cursor: progress; }
 .sheet-set-list-eye.is-busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 0.72em; height: 0.72em; border: 2px solid rgba(0, 0, 0, 0.15); border-top-color: var(--copper); border-radius: 50%; animation: sheet-set-spin 0.7s linear infinite; }
 .sheet-set-list-opacity { width: auto; flex: 1; min-width: 3rem; height: 1.15rem; margin: 0; accent-color: #941519; }
@@ -10145,22 +10600,83 @@ input.sheet-set-list-name:hover, input.sheet-set-list-name:focus { border-color:
 .sheet-set-list-actions { display: flex; align-items: center; gap: 6px; padding: 1px 0 2px; font-weight: 400; min-width: 0; }
 .sheet-snap-slot { display: inline-flex; align-items: center; }
 .sheet-snap-slot .sheet-set-snap { white-space: nowrap; font-size: 0.8rem; }
-.sheet-menu { position: fixed; z-index: 60; min-width: 10rem; padding: 4px; display: flex; flex-direction: column; gap: 1px; background: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.3); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); font-size: 0.8rem; }
-.sheet-menu-title { padding: 3px 8px; color: #3E5168; font-size: 0.72rem; }
-.sheet-menu-item { font: inherit; text-align: left; padding: 4px 8px; border: 0; background: transparent; border-radius: 4px; cursor: pointer; }
-.sheet-menu-item:hover, .sheet-menu-item:focus-visible { background: rgba(148, 21, 25, 0.14); outline: none; }
-.sheet-menu-item.is-current { font-weight: 600; color: #941519; }
+.sheet-menu { position: fixed; z-index: 60; min-width: 11rem; padding: 4px; display: flex; flex-direction: column; gap: 1px; background: #FFFFFF; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); color: var(--ink); font-size: 13px; }
+.sheet-menu-title { padding: 3px 8px; color: var(--ink-soft); font-size: 11px; }
+.sheet-menu button.sheet-menu-item { display: block; width: 100%; min-height: 0; height: auto; margin: 0; padding: 5px 10px; border: 0; border-radius: 4px; background: transparent; box-shadow: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; }
+.sheet-menu button.sheet-menu-item:hover, .sheet-menu button.sheet-menu-item:focus-visible { background: var(--bg-hover); border-color: transparent; box-shadow: none; color: var(--ink); outline: none; }
+.sheet-menu button.sheet-menu-item.is-current { font-weight: 600; color: var(--copper); }
 .sheet-menu-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
 .sheet-menu-slider { width: 9rem; margin: 0; accent-color: #941519; }
 .sheet-menu-value { min-width: 2.4rem; text-align: right; color: #3E5168; font-variant-numeric: tabular-nums; }
 .sheet-set-list-row.is-drop-target { outline: 2px dashed var(--copper); outline-offset: -2px; }
-.sheet-set-list-group { display: flex; align-items: center; gap: 8px; padding: 8px 10px 2px; background: transparent; }
-.sheet-set-list-group strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.sheet-menu-rule { height: 1px; margin: 3px 4px; background: var(--line); }
+/* The selected sheet's own settings, under its row. */
+.sheet-set-props { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 6px 10px 10px 24px; background: rgba(1, 28, 64, 0.035); box-shadow: inset 2.5px 0 0 var(--copper); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 400; color: var(--ink); cursor: default; }
+.sheet-set-prop { display: contents; }
+.sheet-set-prop-label { color: var(--ink-soft); }
+.sheet-set-props .sheet-set-list-select { max-width: none; width: 100%; height: 26px; background: #fff; font-size: 12px; }
+.sheet-set-prop-check { display: inline-flex; align-items: center; gap: 6px; }
+.sheet-set-prop-check input { accent-color: var(--copper); margin: 0; }
+.sheet-set-prop-slider { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sheet-set-prop-value { min-width: 2.4rem; text-align: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.sheet-set-list-more { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; border-radius: 4px; cursor: pointer; color: var(--ink-soft); }
+.sheet-set-list-more:hover, .sheet-set-list-more:focus-visible { color: var(--copper); background: var(--bg-hover); }
+/* Docked in the Levels panel: the pane is the card, not a floating box on the plan. */
+.sheet-set-card.is-docked { width: 100%; min-width: 0; max-width: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.sheet-set-card.is-docked .sheet-set-list-bar { display: none; }
+.sheet-set-card.is-docked .sheet-set-stack { max-height: none; overflow: visible; }
+.sheet-set-card.is-docked .sheet-set-tabs { height: 28px; min-height: 28px; }
+/* Rows follow the Levels list: 28px, the same quiet hover, and the same ink-tint selection with a red edge. */
+.sheet-set-card.is-docked .sheet-set-list-row { padding: 0 4px 0 22px; border-radius: 3px; gap: 0; }
+.sheet-set-card.is-docked .sheet-set-list-line { min-height: 28px; gap: 4px; }
+.sheet-set-card.is-docked .sheet-set-list-row.is-other .sheet-set-list-line { min-height: 28px; }
+.sheet-set-card.is-docked .sheet-set-list-group { padding: 6px 8px; }
+.sheet-set-card.is-docked .sheet-set-list-group.is-floor { min-height: 36px; margin-top: 4px; }
+.sheet-set-card.is-docked .sheet-set-list-source { padding: 8px 8px 6px; }
+/* The sheet panel stands in for the whole Levels panel while a sheet is being worked on.
+   Same navy bar as Levels, and the list scrolls inside the widget instead of being clipped. */
+.levels-sheets { display: none; }
+.level-widget.is-sheets { padding: 0; }
+.level-widget.is-sheets > :not(.levels-sheets):not(.panel-resize) { display: none !important; }
+.level-widget.is-sheets .levels-sheets { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
+.levels-sheets-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 0 4px 0 12px; min-height: 38px; background: var(--chrome); color: #fff; }
+.levels-sheets-file { flex: 1; min-width: 0; }
+.levels-sheets-file-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.levels-sheets-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: #fff; }
+.levels-sheets-head .sheet-set-list-count { color: rgba(255, 255, 255, 0.7); }
+.levels-sheets-head .sheet-set-list-more { color: #fff; }
+.levels-sheets-head .sheet-set-list-more:hover, .levels-sheets-head .sheet-set-list-more:focus-visible { color: #fff; background: var(--chrome-raised); }
+.levels-sheets-head .levels-sheets-exit { min-height: 0; padding: 6px 10px; border: 0; border-radius: 4px; background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 600; box-shadow: none; cursor: pointer; }
+.levels-sheets-head .levels-sheets-exit:hover { background: var(--chrome-raised); border-color: transparent; color: #fff; box-shadow: none; }
+.levels-sheets-floors { flex: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); }
+.levels-sheets-floors button { min-height: 0; min-width: 2rem; height: 24px; padding: 0 8px; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; border: 1px solid var(--btn-line); background: #fff; color: var(--ink-soft); border-radius: 6px; box-shadow: none; cursor: pointer; }
+.levels-sheets-floors button:hover { border-color: var(--btn-line-hover); background: var(--bg-hover); box-shadow: none; color: var(--ink); }
+.levels-sheets-floors button[aria-pressed="true"], .levels-sheets-floors button[aria-pressed="true"]:hover { background: rgba(1, 28, 64, 0.065); color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--copper); }
+#v2-levels-sheets-host { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 12px; }
+.levels-sheets-floors:empty { display: none; }
+.sheet-set-list-group.is-floor { cursor: pointer; border-radius: 3px; }
+.sheet-set-list-group.is-floor:hover { background: var(--bg-hover); }
+.sheet-set-list-group.is-floor.is-here { background: rgba(1, 28, 64, 0.065); box-shadow: inset 2.5px 0 0 var(--copper); }
+.sheet-set-list-group.is-floor.is-here:hover { background: rgba(1, 28, 64, 0.065); }
+.sheet-set-list-group.is-here strong { color: var(--ink); font-weight: 700; }
+.sheet-set-list-group.is-here .sheet-set-list-count { color: var(--ink-soft); }
+.sheet-set-list-group.is-empty strong, .sheet-set-list-group.is-empty .sheet-set-list-count { color: var(--ink-muted); font-weight: 400; }
+.sheet-set-list-group.is-empty.is-here strong { color: var(--ink); font-weight: 700; }
+.sheet-set-list-group { display: flex; align-items: center; gap: 6px; padding: 8px 10px 2px; background: transparent; }
+.sheet-set-list-group strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: none; color: var(--ink-soft); }
+.sheet-set-list-group.is-off { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); min-height: 34px; cursor: pointer; }
+.sheet-set-list-group.is-off:hover { background: var(--bg-hover); }
+.sheet-set-list-group.is-off strong { color: var(--ink); }
+.sheet-set-list-off-chev { display: inline-flex; flex: none; transition: transform .12s; }
+.sheet-set-list-off-chev .sheet-set-list-chevron { color: var(--ink-soft); }
+.sheet-set-list-group.is-off.is-closed .sheet-set-list-off-chev { transform: rotate(-90deg); }
+.sheet-set-list-group.is-role { min-height: 24px; padding-top: 2px; padding-bottom: 0; }
+.sheet-set-list-group.is-role strong { font-weight: 400; color: var(--ink-muted); letter-spacing: 0; }
 .sheet-set-list-group.is-drop-target { background: var(--copper-tint-16); outline: 2px dashed var(--copper); outline-offset: -2px; }
 .sheet-set-list-source { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 10px 6px; background: transparent; border-bottom: 1px solid var(--line); }
 .sheet-set-list > .sheet-set-list-source:not(:first-child) { border-top: 1px solid var(--line); margin-top: 4px; }
-.sheet-set-list-source-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.sheet-set-list-source-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.sheet-set-list-source-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sheet-set-list-source-name { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .sheet-set-list-source-actions { display: flex; gap: 12px; }
 .sheet-set-list-source-btn { flex: none; font: inherit; font-size: 0.75rem; padding: 0; border: 0; background: none; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap; }
 .sheet-set-list-source-btn:hover { color: var(--copper); }
@@ -10208,22 +10724,48 @@ input.sheet-set-list-name:hover, input.sheet-set-list-name:focus { border-color:
    The group's caption names the mode. The outline on the plan says the same
    thing: a mode is on. The same bar also mounts second on the row, straight
    after Modify, for as long as a room, roof, floor, cut, region or property
-   outline tool is armed. It used to sit at the end, past the window. */
-.mode-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px 10px; min-height: 0; padding: 4px 8px; background: rgba(255, 255, 255, 0.96); border: 1px solid rgba(148, 21, 25, 0.4); border-radius: 4px; font-size: 0.78rem; }
+   outline tool is armed. It used to sit at the end, past the window.
+   Controls are the ribbon's 28px fields, not a card of their own. */
+.mode-bar { display: flex; flex-wrap: nowrap; align-items: center; align-self: center; gap: 6px 8px; min-height: 0; height: auto; padding: 0; background: transparent; border: 0; border-radius: 0; font-size: 0.76rem; }
 .ribbon-mode { flex: 1 1 auto; min-width: 0; border-right: none; }
 .ribbon-mode-items { align-items: center; min-width: 0; }
 .ribbon-functions .mode-bar { flex: 1 1 auto; width: 100%; min-width: 0; overflow: hidden; }
-.ribbon-functions .mode-bar .mode-prompt { flex: 1 1 8ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Step, prompt and this step's controls read as one wizard line - they sit
+   together on the left instead of the prompt stretching the full row width
+   and stranding its own input/buttons out past a wide empty gap. Only the
+   exit actions (Cancel/Done/Esc/close) get pushed to the far right. */
+.ribbon-functions .mode-bar .mode-prompt { flex: 0 1 auto; min-width: 0; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ribbon-functions .mode-bar .mode-controls { flex-wrap: nowrap; padding-left: 8px; }
+.ribbon-functions .mode-bar .mode-exit { margin-left: auto; }
 .mode-bar[hidden], .mode-bar [hidden] { display: none !important; }
-.mode-pill { padding: 4px 10px; background: var(--copper, #941519); color: #fff; font-weight: 600; border-radius: 4px; white-space: nowrap; }
-.mode-step { color: var(--ink-muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mode-prompt { flex: 1 1 22ch; min-width: 22ch; font-weight: 600; line-height: 1.25; }
-.mode-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-left: 12px; border-left: 1px solid rgba(0, 0, 0, 0.15); }
-.mode-controls label, .mode-bar .sheet-set-snap { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mode-controls input[type="text"] { width: 4.6rem; font: inherit; padding: 4px 6px; border: 1px solid var(--ink, #011C40); border-radius: 3px; text-align: right; }
-.mode-controls input[type="range"] { width: 6rem; }
-.mode-bar button { font: inherit; padding: 5px 10px; border: 1px solid var(--ink, #011C40); background: #fff; border-radius: 3px; cursor: pointer; }
+.mode-pill { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; background: var(--copper, #941519); color: #fff; font-weight: 600; border-radius: 4px; white-space: nowrap; }
+.mode-step { height: 28px; line-height: 28px; color: var(--ink-muted); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mode-prompt { height: 28px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; line-height: 28px; color: var(--ink-soft); }
+.mode-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-left: 10px; border-left: 1px solid rgba(1, 28, 64, 0.1); }
+.mode-controls label, .mode-bar .sheet-set-snap { display: inline-flex; align-items: center; gap: 6px; height: 28px; white-space: nowrap; }
+.mode-controls input[type="text"] { width: 5.6rem; height: 28px; margin: 0; padding: 0 8px; font: inherit; font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--ink); background: #fff; border: 1px solid rgba(1, 28, 64, 0.16); border-radius: 4px; text-align: right; }
+.mode-controls input[type="range"] { width: 6rem; height: 28px; margin: 0; }
+/* Adjust on an empty floor: the sheet controls hide, this takes their place at the same height. */
+.mode-empty { display: inline-flex; align-items: center; gap: 8px; height: 28px; }
+.mode-empty-text { color: var(--ink-soft); white-space: nowrap; }
+.mode-place-wrap { position: relative; display: inline-flex; align-items: center; }
+.mode-place-wrap::before {
+  content: "";
+  position: absolute;
+  right: 8px;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  background-color: var(--copper, #941519);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.mode-place-wrap:has(select#v2-mode-place:disabled)::before { background-color: var(--ink-soft); }
+.mode-empty select#v2-mode-place { height: 28px; padding: 0 26px 0 8px; font: inherit; font-size: 0.76rem; color: var(--ink); background: #fff; border: 1px solid var(--copper, #941519); border-radius: 4px; max-width: 16rem; appearance: none; }
+.mode-empty select#v2-mode-place:disabled { opacity: 0.55; border-color: rgba(1, 28, 64, 0.16); }
+#v2-mode-adjust-controls { display: contents; }
+#v2-mode-adjust-controls[hidden] { display: none; }
+.mode-bar button { font: inherit; font-size: 0.76rem; height: 28px; padding: 0 10px; line-height: 1; white-space: nowrap; border: 1px solid rgba(1, 28, 64, 0.16); background: #fff; border-radius: 4px; cursor: pointer; }
 /* Show and Hide are the same width, bold or not, so the buttons beside it stay put. */
 .mode-bar button.mode-show { flex: 0 0 4.6rem; width: 4.6rem; padding-left: 0; padding-right: 0; text-align: center; font-weight: 600; border-color: var(--copper, #941519); color: var(--copper, #941519); }
 .mode-bar button:disabled { opacity: 0.45; cursor: default; }
@@ -10242,8 +10784,8 @@ input.sheet-set-list-name:hover, input.sheet-set-list-name:focus { border-color:
 .mode-seg button { border-radius: 0; margin-left: -1px; }
 .mode-seg button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
 .mode-seg button:last-child { border-radius: 0 3px 3px 0; }
-.mode-exit { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 12px; border-left: 1px solid rgba(0, 0, 0, 0.15); }
-.mode-exit kbd { font-size: 0.72rem; padding: 2px 5px; border: 1px solid rgba(0, 0, 0, 0.25); border-bottom-width: 2px; border-radius: 3px; background: #FFFFFF; color: var(--ink-muted); white-space: nowrap; }
+.mode-exit { display: inline-flex; align-items: center; gap: 6px; margin-left: 2px; padding-left: 10px; border-left: 1px solid rgba(1, 28, 64, 0.1); }
+.mode-exit kbd { display: inline-flex; align-items: center; height: 22px; font-size: 0.72rem; padding: 0 5px; border: 1px solid rgba(0, 0, 0, 0.25); border-bottom-width: 2px; border-radius: 3px; background: #FFFFFF; color: var(--ink-muted); white-space: nowrap; }
 .mode-bar button.mode-close { border: 0; background: none; font-size: 1.05rem; line-height: 1; padding: 3px 7px; color: var(--ink-muted); }
 /* Drawing an outline: Revit's green tick and red cross. ✗ Cancel is the close, so the bare ✕ goes. */
 .mode-bar.is-sketch #v2-mode-done { background: #2f7a3a; border-color: #2f7a3a; }
@@ -10634,8 +11176,8 @@ button.fin-bare[aria-pressed="true"] { color: #8a4b12; font-weight: 650; }
 }
 .fin-open .fin-line:hover, .fin-open .fin-line.fin-hot { border-color: rgba(1, 28, 64, 0.18); }
 .fin-open .fin-line.is-selected {
-  border-color: var(--copper, #941519);
-  background: rgba(148, 21, 25, 0.08);
+  border-color: var(--select);
+  background: rgba(36, 48, 68, 0.08);
   box-shadow: inset 3px 0 0 var(--copper, #941519);
 }
 .fin-line-sw {
@@ -11023,7 +11565,7 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 .section-level-pop .slp-actions { display: flex; gap: 6px; }
 .section-level-pop button { font: inherit; padding: 2px 8px; }
 #screen-insert-level.active,
-#v2-mass-insert-level.active { background: var(--ink); color: #fff; }
+#v2-mass-insert-level.active { background: var(--copper); color: #fff; }
 
 /* The editor beside a section's head on the plan: name and depth.
    A white cushion and a dark edge keep it readable over the cut line. */
@@ -11226,7 +11768,7 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 
 /* The whole-face picture. Clicking an item only gives it a bolder outline. */
 .dock-context.is-wall-insp .elev-preview-wrap { flex-shrink: 0; }
-.elev-preview .elev-band.is-selected { stroke: var(--copper); stroke-width: 2; fill-opacity: 0.6 !important; }
+.elev-preview .elev-band.is-selected { stroke: var(--select); stroke-width: 2; fill-opacity: 0.6 !important; }
 .face-tabs { display: inline-flex; gap: 2px; flex: 0 0 auto; }
 .face-tabs button, .planner-fields .face-tabs button {
   min-height: 22px;
@@ -11361,3 +11903,52 @@ body.section-screen[data-link] .section-screen-panes { display: none !important;
 .insp-more summary { padding: 8px 0; font-size: 11.5px; color: var(--ink-soft); cursor: pointer; }
 .insp-more-inner { display: flex; flex-direction: column; gap: 8px; padding: 0 0 8px; }
 .insp-more-inner:not(:has(> :not([hidden]))) { display: none; }
+
+/* After the ribbon-row rules, so a folded strip lays the same controls in a wrapping line. */
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .plan-loc,
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .plan-loc.wall-place-top,
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .field-stack,
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .roof-overhang.field-stack,
+.ribbon.is-collapsed .ribbon-strip .elev-drop-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  padding: 0;
+  border-left: 0;
+}
+
+/* Offset shares a row with Chain. A wider gap keeps the label with its box. */
+.ribbon.is-collapsed .ribbon-strip #v2-wall-chain-offset {
+  gap: 22px;
+}
+
+/* Location, Draw, Lengths and the rest are one row. A rule before each
+   cluster after the first keeps the next label off the buttons before it.
+   The open ribbon sets this gap back to 0, so the spacing is restated here. */
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .wall-opts,
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .annot-opts,
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .ribbon-settings-items {
+  gap: 6px 0;
+}
+
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .wall-opts > :not([hidden]) ~ :not([hidden]),
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .annot-opts > :not([hidden]) ~ :not([hidden]),
+.ribbon.is-collapsed .ribbon-strip .ribbon-settings .ribbon-settings-items > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 12px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(1, 28, 64, 0.22);
+}
+
+.ribbon.is-collapsed .ribbon-strip .ribbon-face-items #v2-face-add {
+  flex-direction: row;
+  align-self: center;
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.ribbon.is-collapsed .ribbon-strip .ribbon-face-items #v2-face-add::before {
+  width: 16px;
+  height: 16px;
+}

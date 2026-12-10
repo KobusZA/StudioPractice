@@ -138,6 +138,11 @@ function glyphSvg(id) {
   return `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
+/** The ribbon icon for a command id, as SVG markup. Unknown ids get the plain square. */
+export function ribbonGlyph(id) {
+  return glyphSvg(id);
+}
+
 function fillItemFace(btn, id, caption) {
   btn.replaceChildren();
   btn.insertAdjacentHTML("afterbegin", glyphSvg(id));

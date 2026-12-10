@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/tokens.css?v=20261209-pine" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261209-ribbon-motion" />
+  <link rel="stylesheet" href="./v2.css?v=20261210-ribbon-menu-layer" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -126,11 +126,21 @@
     <nav class="ribbon" aria-label="Toolbars">
       <div class="ribbon-tabrow">
         <div class="tabs ribbon-tabs" id="v2-ribbon-tabs" role="tablist" aria-label="Ribbon tabs"></div>
+        <div class="ribbon-find" role="search">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+          <input id="v2-ribbon-find" type="search" placeholder="Find a tool" autocomplete="off" spellcheck="false"
+            role="combobox" aria-label="Find a tool" aria-autocomplete="list" aria-expanded="false" aria-controls="v2-ribbon-find-list" />
+          <kbd>Ctrl K</kbd>
+          <div class="ribbon-find-list" id="v2-ribbon-find-list" role="listbox" aria-label="Tools" hidden></div>
+        </div>
         <button type="button" class="ribbon-collapse" id="v2-ribbon-collapse" title="Collapse ribbon" aria-label="Collapse ribbon" aria-expanded="true" aria-controls="v2-ribbon-functions">
           <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>
         </button>
       </div>
       <div class="ribbon-functions" id="v2-ribbon-functions"></div>
+      <!-- Collapsed, the running command's controls move here instead of
+           sitting in the hidden tool row. Expanded, this strip is empty. -->
+      <div class="ribbon-strip" id="v2-ribbon-strip"></div>
       <!-- Parked until the ribbon is drawn. These are the running command's
            settings; mountRibbonSettings moves them into a Settings group.
            They stay out of the ribbon's innerHTML so a redraw cannot destroy them. -->
@@ -367,17 +377,28 @@
         </span>
         <span class="mode-controls" data-mode="adjust" hidden>
           <span id="v2-mode-sheet"></span>
-          <label>Opacity
-            <input id="v2-underlay-opacity" type="range" min="0" max="100" step="1" />
-          </label>
-          <button type="button" id="v2-underlay-show" class="mode-show" aria-pressed="false" title="Hide this sheet. Its opacity can still be changed.">Hide</button>
-          <label>Rotation
-            <input id="v2-underlay-rotation" type="text" inputmode="decimal" autocomplete="off" aria-label="Rotation in degrees" />
-            °
-          </label>
-          <button type="button" id="v2-underlay-rotate-ccw" title="Rotate 90° left">⟲ 90°</button>
-          <button type="button" id="v2-underlay-rotate-cw" title="Rotate 90° right">⟳ 90°</button>
-          <button type="button" id="v2-underlay-pin" aria-pressed="false" title="Lock the sheet so it cannot be moved, resized or rotated by accident">Pin</button>
+          <!-- No sheet on this floor: the sheet controls below are hidden and this stands in, so the bar keeps its height. -->
+          <span class="mode-empty" id="v2-mode-empty" hidden>
+            <span class="mode-empty-text">No sheet on this floor.</span>
+            <span class="mode-place-wrap">
+              <select id="v2-mode-place" aria-label="Place a page on this floor">
+                <option value="">Place a page here…</option>
+              </select>
+            </span>
+          </span>
+          <span id="v2-mode-adjust-controls">
+            <label>Opacity
+              <input id="v2-underlay-opacity" type="range" min="0" max="100" step="1" />
+            </label>
+            <button type="button" id="v2-underlay-show" class="mode-show" aria-pressed="false" title="Hide this sheet. Its opacity can still be changed.">Hide</button>
+            <label>Rotation
+              <input id="v2-underlay-rotation" type="text" inputmode="decimal" autocomplete="off" aria-label="Rotation in degrees" />
+              °
+            </label>
+            <button type="button" id="v2-underlay-rotate-ccw" title="Rotate 90° left">⟲ 90°</button>
+            <button type="button" id="v2-underlay-rotate-cw" title="Rotate 90° right">⟳ 90°</button>
+            <button type="button" id="v2-underlay-pin" aria-pressed="false" title="Lock the sheet so it cannot be moved, resized or rotated by accident">Pin</button>
+          </span>
         </span>
         <span class="mode-controls" data-mode="align" hidden>
           <span class="mode-seg" id="v2-align-sheets" role="group" aria-label="Sheet to mark"></span>
@@ -454,6 +475,16 @@
             <div id="v2-levels-pane"></div>
           </div>
           <div id="v2-levels-mini" hidden></div>
+          <!-- While a sheet is being worked on this stands in for everything
+               above: the sheet list and Exit. Floors are the list headings.
+               See syncSheetPanel in ui.js. -->
+          <div class="levels-sheets" id="v2-levels-sheets">
+            <div class="levels-sheets-head">
+              <div class="levels-sheets-file" id="v2-sheets-file"></div>
+              <button type="button" class="levels-sheets-exit" id="v2-sheets-exit" title="Back to Levels">Exit</button>
+            </div>
+            <div id="v2-levels-sheets-host"></div>
+          </div>
           <!-- Add level is a local popover, anchored under the button that
                opens it so the selected level's own settings do not reflow. -->
           <div class="levels-details" id="v2-level-panel" role="dialog" aria-label="Add level" hidden>
@@ -1481,10 +1512,13 @@
       </header>
       <section class="job-settings-sec" aria-labelledby="v2-job-sec-job">
         <h3 id="v2-job-sec-job">Project</h3>
-        <p class="hint">Every sheet's title block reads these from here.</p>
+        <p class="hint">The project number and description print on every sheet. The client name prints on the bill of quantities.</p>
         <div class="sheet-fields">
           <label>Project number
             <input id="v2-project-info-job-number" type="text" autocomplete="off" />
+          </label>
+          <label>Project description
+            <input id="v2-project-info-description" type="text" autocomplete="off" />
           </label>
           <label>Client name
             <input id="v2-project-info-client-name" type="text" autocomplete="off" />
@@ -1641,7 +1675,7 @@
             </div>
             <div class="about-info-content">
               <span class="about-info-label">Release</span>
-              <span class="about-info-value">9 December 2026, 06:24</span>
+              <span class="about-info-value">10 December 2026, 07:00</span>
             </div>
           </div>
           <div class="about-info-item">
@@ -1770,6 +1804,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261209-ribbon-motion"></script>
+  <script type="module" src="./ui.js?v=20261210-place-icon"></script>
 </body>
 </html>

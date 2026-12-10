@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { LADDERS, maxStep, planSteps, shrinkKey } from "../ribbon-fit.js";
 import { readFileSync } from "node:fs";
-import { CONTEXT_TABS, GROUP_PRIORITY, RIBBON, floorFinishTab, isAnnotatingTab, placingTab, ribbonItems, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "../ribbon.js";
+import { CONTEXT_TAB_ID, CONTEXT_TABS, GROUP_PRIORITY, RIBBON, floorFinishTab, isAnnotatingTab, placingTab, ribbonGroupsFor, ribbonItemAvailability, ribbonItems, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "../ribbon.js";
 
 // A toy width model: each group's width depends on its kind and step, so the
 // planner can be exercised without a browser. Wider = nicer.
@@ -72,7 +72,7 @@ test("Modify | Sheet holds the sheet's commands, defined once in RIBBON", () => 
   assert.equal(tab.key, "sheet");
   assert.equal(tab.label, "Sheet");
   const ids = tab.groups.flatMap((g) => g.items.map((item) => item.id));
-  assert.deepEqual(ids, ["calibrate", "sheet-opacity", "sheet-floor", "sheet-use-as", "sheet-zoom", "sheet-untrace", "underlay-off", "sheet-list", "align-floors", "reference", "sheet-move-all", "sheet-replace", "sheet-revision"]);
+  assert.deepEqual(ids, ["calibrate", "align-floors", "sheet-split", "reference"]);
   // Hide and Model / Sheet are view toggles on the plan strip, not here.
   assert.equal(ids.includes("underlay-toggle"), false);
   assert.equal(ids.includes("trace-view"), false);
@@ -227,7 +227,7 @@ test("an open finish picture has its own short tab, and can name what it shows",
   assert.equal(wall.label, "Wall finish");
   // Add a finish, Flip face and Second screen are the real face-header
   // buttons, mounted onto this row by ui.js (FACE_RIBBON_GROUPS), not
-  // declared as items here — only Done has no header twin.
+  // declared as items here — only Exit has no header twin.
   assert.deepEqual(wall.groups[0].items.map((i) => i.id), ["finish-done"]);
   assert.equal(wallFinishTab("230 Brick, Kitchen side").label, "Wall finish · 230 Brick, Kitchen side");
   const floor = floorFinishTab();
@@ -235,7 +235,7 @@ test("an open finish picture has its own short tab, and can name what it shows",
   assert.equal(floor.label, "Floor finish");
   assert.deepEqual(floor.groups[0].items.map((i) => i.id), ["finish-done"]);
   assert.equal(floorFinishTab("Kitchen").label, "Floor finish · Kitchen");
-  assert.equal(ribbonItems().get("finish-done").label, "Done");
+  assert.equal(ribbonItems().get("finish-done").label, "Exit");
 });
 
 test("the permanent Modify tab keeps only the commands with no other home", () => {
@@ -408,4 +408,42 @@ test("names stay as long as they can: tile first, then the lead folds in, then i
   assert.ok(inline > 1 && inline < LADDERS.mixed.findIndex((s) => s.icons));
   // A wide group keeps its lead large, captioned, until it folds away.
   assert.ok(LADDERS.wide.every((s) => s.collapsed || (!s.anchors && s.icons !== "all")));
+});
+
+test("a tool is greyed the same way on the row and in a menu", () => {
+  const state = {
+    activeFunction: null,
+    hasSelection: () => false,
+    skuCount: () => 0,
+    commandState: (item) => (item.id === "move" ? { disabled: true, title: "Select one wall first." } : null),
+  };
+  const todo = ribbonItemAvailability({ id: "grids", label: "Grids", todo: "Week 3." }, state);
+  assert.equal(todo.disabled, true);
+  assert.equal(todo.tag, "Not built");
+  assert.match(todo.title, /^Not built yet/);
+  const empty = ribbonItemAvailability({ id: "doors", label: "Doors", categories: ["door"] }, state);
+  assert.equal(empty.disabled, true);
+  assert.equal(empty.tag, "Not built");
+  const needs = ribbonItemAvailability({ id: "delete", label: "Delete", needsSelection: true }, state);
+  assert.equal(needs.tag, "Select first");
+  const cmd = ribbonItemAvailability({ id: "move", label: "Move" }, state);
+  assert.equal(cmd.disabled, true);
+  assert.equal(cmd.tag, "Select first");
+  const ready = ribbonItemAvailability({ id: "made-up", label: "Made up", categories: ["wall"], hint: "Places one." }, { ...state, skuCount: () => 4 });
+  assert.equal(ready.disabled, false);
+  assert.equal(ready.tag, "");
+  assert.equal(ready.title, "Places one. (4 types)");
+});
+
+test("the green tab's menu starts with Exit and keeps the same groups", () => {
+  const wall = selectionTab(new Set(["wall"]));
+  const state = { contextTab: wall, hasUnderlay: () => false };
+  const groups = ribbonGroupsFor(CONTEXT_TAB_ID, state);
+  assert.equal(groups[0].label, "Select");
+  assert.equal(groups[0].items[0].id, "exit-modify");
+  assert.deepEqual(groups.slice(1).map((g) => g.label), wall.groups.map((g) => g.label));
+  const build = ribbonGroupsFor("build", state);
+  assert.deepEqual(build.map((g) => g.label), RIBBON.find((t) => t.id === "build").groups.map((g) => g.label));
+  assert.equal(build[0].items.some((item) => item.id === "underlay-adjust"), false);
+  assert.equal(build.flatMap((g) => g.items).some((item) => item.contextOnly), false);
 });

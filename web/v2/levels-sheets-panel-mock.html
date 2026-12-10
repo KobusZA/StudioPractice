@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Levels and sheets: one panel, a shorter Modify | Sheet ribbon</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #f3eee4; --paper-2: #e8e0d2; --panel: #f8f4ec;
+      --ink: #1a1612; --ink-soft: #564d42; --line: #cfc4b3;
+      --copper: #b2451e; --copper-wash: rgba(178, 69, 30, 0.08); --ok: #4b6b3a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Source Sans 3", "Segoe UI", sans-serif; }
+    body { padding: 28px 32px 56px; }
+    h1 { font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 1.55rem; margin: 0 0 6px; }
+    h2 { font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 1.1rem; margin: 26px 0 8px; }
+    .lede { color: var(--ink-soft); max-width: 82ch; margin: 0 0 18px; line-height: 1.45; }
+    .lede strong { color: var(--ink); font-weight: 600; }
+    .eyebrow { margin: 0 0 6px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+
+    /* ribbons */
+    .ribbon { background: var(--panel); border: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 14px; }
+    .rgroup { padding: 8px 12px 4px; border-right: 1px solid var(--line); }
+    .rgroup:last-child { border-right: 0; }
+    .rbtns { display: flex; flex-wrap: wrap; gap: 4px; max-width: 520px; }
+    .rb { font: inherit; font-size: 0.78rem; border: 1px solid var(--line); background: #fff; padding: 4px 8px; cursor: pointer; }
+    .rb:hover { border-color: var(--copper); color: var(--copper); }
+    .rb.dup { background: #fbe9e1; border-color: var(--copper); }
+    .rlabel { margin: 6px 0 2px; font-size: 0.68rem; color: var(--ink-soft); text-align: center; }
+    .tag { display: inline-block; font-size: 0.7rem; padding: 1px 6px; background: var(--copper); color: #fff; margin-left: 6px; vertical-align: middle; }
+    .tag.ok { background: var(--ok); }
+
+    .stage { display: grid; grid-template-columns: 300px minmax(300px, 460px) minmax(240px, 1fr); gap: 28px; align-items: start; }
+    .widget { background: var(--panel); border: 1px solid var(--line); padding: 10px 10px 12px; }
+
+    .plan { background: #fff; border: 1px solid var(--line); min-height: 280px; position: relative; }
+    .plan-grid { position: absolute; inset: 0; opacity: .7;
+      background: linear-gradient(var(--paper-2) 1px, transparent 1px) 0 0 / 100% 28px, linear-gradient(90deg, var(--paper-2) 1px, transparent 1px) 0 0 / 28px 100%; }
+    .identity { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; align-items: center; padding: 4px 8px; background: rgba(248,244,236,.94); border: 1px solid var(--line); font-size: .84rem; }
+    .identity .name { font-weight: 600; }
+    .identity .scale { color: var(--ink-soft); }
+
+    /* panel head */
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .panel-head .acts { display: flex; gap: 4px; }
+    .mini { font: inherit; font-size: .75rem; border: 1px solid var(--line); background: #fff; padding: 2px 7px; cursor: pointer; color: var(--ink); }
+    .mini:hover { border-color: var(--copper); color: var(--copper); }
+
+    /* tree */
+    .lvl { margin: 0; }
+    .lvl-head { display: grid; grid-template-columns: 1.7rem minmax(0,1fr) auto; align-items: center; gap: 4px; padding: 5px 4px 5px 6px; margin-top: 6px; background: var(--paper-2); border: 1px solid transparent; cursor: pointer; font-size: .86rem; font-weight: 600; }
+    .lvl-head .code { font-weight: 400; color: var(--ink-soft); font-size: .76rem; font-variant-numeric: tabular-nums; }
+    .lvl-head.active { background: var(--copper-wash); box-shadow: inset 2px 0 0 var(--copper); }
+    .lvl-head .count { font-weight: 400; font-size: .74rem; color: var(--ink-soft); }
+    .lvl.dragover .lvl-head { border-color: var(--copper); background: #f6dccf; }
+    .sheet { border-bottom: 1px solid var(--paper-2); }
+    .srow { display: grid; grid-template-columns: 14px minmax(0,1fr) 24px 24px; align-items: center; gap: 2px; padding: 3px 2px 3px 14px; font-size: .85rem; cursor: grab; }
+    .srow.cur { background: var(--copper-wash); font-weight: 600; }
+    .srow .dot { color: var(--ink-soft); font-size: .65rem; }
+    .srow.cur .dot { color: var(--copper); }
+    .srow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+    .ib { border: 0; background: transparent; font: inherit; font-size: .85rem; cursor: pointer; color: var(--ink-soft); padding: 2px; }
+    .ib[aria-pressed="false"] { opacity: .35; }
+    .ib:hover { color: var(--copper); }
+    .menu { position: absolute; z-index: 5; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.15); min-width: 190px; padding: 4px 0; }
+    .menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; font: inherit; font-size: .82rem; padding: 5px 12px; cursor: pointer; }
+    .menu button:hover { background: var(--copper-wash); color: var(--copper); }
+    .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+
+    /* inline properties of the current sheet */
+    .props { padding: 6px 8px 8px 28px; background: #fffdf8; display: grid; grid-template-columns: 62px minmax(0,1fr); gap: 5px 8px; font-size: .8rem; align-items: center; }
+    .props label { color: var(--ink-soft); }
+    .props select, .props input[type=range] { width: 100%; font: inherit; font-size: .8rem; }
+    .props .chk { display: flex; gap: 6px; align-items: center; }
+    .props .note { grid-column: 1 / -1; font-size: .72rem; color: var(--ink-soft); line-height: 1.35; }
+
+    .dialog { margin-top: 10px; padding: 8px; border: 1px solid var(--copper); background: #fff; font-size: .8rem; line-height: 1.4; }
+    .dialog[hidden] { display: none; }
+    .dialog .row { display: flex; gap: 6px; margin-top: 6px; }
+
+    .notes ul { margin: 0; padding-left: 18px; line-height: 1.5; max-width: 60ch; }
+    .notes li { margin-bottom: 9px; }
+    .map { border-collapse: collapse; font-size: .82rem; margin-top: 6px; }
+    .map th, .map td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; background: var(--panel); }
+    .map th { background: var(--paper-2); }
+  </style>
+</head>
+<body>
+  <h1>Levels and sheets in one panel</h1>
+  <p class="lede">
+    The Levels panel and the Sheet list become <strong>one tree</strong>: levels are the headings, sheets sit under them.
+    What describes a sheet (floor, use, trace, opacity, visibility) is edited <strong>on the sheet's row</strong>.
+    The ribbon keeps only the things you <em>do</em> to a sheet.
+  </p>
+
+  <p class="eyebrow">Today · Modify | Sheet <span class="tag">14 buttons</span></p>
+  <div class="ribbon">
+    <div class="rgroup"><div class="rbtns">
+      <button class="rb">Edit sheet</button><button class="rb">Model</button><button class="rb">Set scale</button>
+      <button class="rb">Elevations &amp; sections</button><button class="rb">Align sheets</button><button class="rb">Sheet list</button>
+      <button class="rb">Hide</button><button class="rb">Remove…</button><button class="rb">Opacity</button>
+      <button class="rb dup">Floor…</button><button class="rb">Use as…</button><button class="rb">Zoom to</button>
+      <button class="rb">Don't trace</button><button class="rb">Split page</button><button class="rb dup">Move floor…</button>
+      <button class="rb">Replace file…</button><button class="rb">New revision…</button>
+    </div><div class="rlabel">Underlay</div></div>
+    <div class="rgroup"><div class="rbtns"><button class="rb">Add level</button><button class="rb">Remove level</button><button class="rb">Colour walls by top</button></div><div class="rlabel">Levels</div></div>
+  </div>
+
+  <p class="eyebrow">Proposed · Modify | Sheet <span class="tag ok">5 buttons + 1 menu</span></p>
+  <div class="ribbon">
+    <div class="rgroup"><div class="rbtns"><button class="rb">Set scale</button><button class="rb">Align sheets</button><button class="rb">Split page</button></div><div class="rlabel">Fit</div></div>
+    <div class="rgroup"><div class="rbtns"><button class="rb">Update ▾</button><button class="rb">Elevations &amp; sections</button></div><div class="rlabel">Sheet</div></div>
+    <div class="rgroup"><div class="rbtns"><button class="rb">Edit sheet</button><button class="rb">Model</button></div><div class="rlabel">Mode</div></div>
+  </div>
+  <p class="lede" style="margin-top:-6px">Update ▾ = Replace file… and New revision…. Remove… moves to the row menu. Add / Remove level and Colour walls by top move to the panel header.</p>
+
+  <div class="stage">
+    <aside class="widget" aria-label="Levels and sheets">
+      <div class="panel-head">
+        <p class="eyebrow" style="margin:0">Levels &amp; sheets</p>
+        <div class="acts">
+          <button class="mini" id="add-level" title="Add level">+ Level</button>
+          <button class="mini" id="rm-level" title="Remove top level">− Level</button>
+          <button class="mini" id="tops" title="Colour walls by top">Colour</button>
+        </div>
+      </div>
+      <div id="tree"></div>
+      <div class="dialog" id="dlg" hidden></div>
+    </aside>
+
+    <section class="widget">
+      <p class="eyebrow">Plan</p>
+      <div class="plan"><div class="plan-grid"></div><div class="identity" id="identity"></div></div>
+    </section>
+
+    <section class="notes">
+      <h2 style="margin-top:0">What changes</h2>
+      <ul>
+        <li><strong>One floor control.</strong> Click a level to switch to it. Drag a sheet onto another level heading, or use the Floor field on the sheet, to reassign it. Floor… is gone from the ribbon.</li>
+        <li><strong>Move floor… becomes a question, not a button.</strong> Change a sheet's floor and, if other sheets share its old floor, the panel asks: move only this sheet, or all sheets on that floor? Try changing Furniture's floor.</li>
+        <li><strong>Properties live with the sheet.</strong> Select a row and its Floor, Use as, Trace and Opacity open under it. The eye hides it. Zoom to is a double-click on the name.</li>
+        <li><strong>⋯ menu for the rare things:</strong> Zoom to, Replace file, New revision, Remove.</li>
+        <li><strong>Words.</strong> "Level" everywhere. "Floors" stays for slabs.</li>
+      </ul>
+      <h2>Where each button went</h2>
+      <table class="map">
+        <tr><th>Was</th><th>Now</th></tr>
+        <tr><td>Floor… / Move floor…</td><td>Floor field + drag, one prompt</td></tr>
+        <tr><td>Use as… / Don't trace / Opacity</td><td>Fields on the selected row</td></tr>
+        <tr><td>Hide / Zoom to</td><td>Eye / double-click name</td></tr>
+        <tr><td>Sheet list</td><td>The panel itself (always there)</td></tr>
+        <tr><td>Replace / New revision</td><td>Update ▾ (also in ⋯)</td></tr>
+        <tr><td>Remove…</td><td>⋯ menu</td></tr>
+        <tr><td>Add / Remove level, Colour walls</td><td>Panel header</td></tr>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    let LEVELS = [
+      { id: "site", code: "—", name: "Site" },
+      { id: "L0", code: "00", name: "Ground" },
+      { id: "L1", code: "01", name: "First" },
+    ];
+    const SHEETS = [
+      { id: "site", level: "site", name: "Site plan", scale: "1:500", use: "Trace", trace: true, op: 60, shown: true },
+      { id: "ground", level: "L0", name: "Ground floor plan", scale: "1:100", use: "Trace", trace: true, op: 60, shown: true },
+      { id: "furn", level: "L0", name: "Furniture", scale: "1:100", use: "Reference", trace: false, op: 40, shown: false },
+      { id: "first", level: "L1", name: "First floor plan", scale: "1:100", use: "Trace", trace: true, op: 60, shown: true },
+    ];
+    let level = "L0", current = "ground", open = null;
+    const tree = document.getElementById("tree");
+    const dlg = document.getElementById("dlg");
+    const sheet = (id) => SHEETS.find((s) => s.id === id);
+    const lvl = (id) => LEVELS.find((l) => l.id === id);
+
+    function render() {
+      tree.innerHTML = LEVELS.map((l) => {
+        const here = SHEETS.filter((s) => s.level === l.id);
+        return `<div class="lvl" data-drop="${l.id}">
+          <div class="lvl-head ${l.id === level ? "active" : ""}" data-level="${l.id}">
+            <span class="code">${l.code}</span><span>${l.name}</span><span class="count">${here.length} sheet${here.length === 1 ? "" : "s"}</span>
+          </div>
+          ${here.map(sheetHtml).join("")}
+        </div>`;
+      }).join("");
+      const s = sheet(current);
+      document.getElementById("identity").innerHTML = s
+        ? `<span class="name">${s.name}</span><span class="scale">${s.scale}</span>` : "";
+    }
+
+    function sheetHtml(s) {
+      const cur = s.id === current;
+      const props = cur ? `
+        <div class="props">
+          <label>Floor</label>
+          <select data-floor="${s.id}">${LEVELS.map((l) => `<option value="${l.id}" ${l.id === s.level ? "selected" : ""}>${l.name}</option>`).join("")}</select>
+          <label>Use as</label>
+          <select data-use="${s.id}">${["Trace", "Reference", "Background"].map((u) => `<option ${u === s.use ? "selected" : ""}>${u}</option>`).join("")}</select>
+          <label>Trace</label>
+          <span class="chk"><input type="checkbox" data-trace="${s.id}" ${s.trace ? "checked" : ""} /> use for tracing</span>
+          <label>Opacity</label>
+          <input type="range" min="10" max="100" value="${s.op}" data-op="${s.id}" />
+          <span class="note">Drag the row onto another level to move it. Double-click the name to zoom to it.</span>
+        </div>` : "";
+      return `<div class="sheet">
+        <div class="srow ${cur ? "cur" : ""}" draggable="true" data-drag="${s.id}">
+          <span class="dot">${cur ? "●" : "○"}</span>
+          <span class="nm" data-sheet="${s.id}" title="Double-click to zoom to">${s.name}</span>
+          <button class="ib" data-eye="${s.id}" aria-pressed="${s.shown}" title="${s.shown ? "Hide" : "Show"}">${s.shown ? "👁" : "◌"}</button>
+          <button class="ib" data-more="${s.id}" title="More">⋯</button>
+        </div>${props}</div>`;
+    }
+
+    function closeMenu() { document.querySelector(".menu")?.remove(); }
+    function showMenu(btn, id) {
+      closeMenu();
+      const r = btn.getBoundingClientRect();
+      const m = document.createElement("div");
+      m.className = "menu";
+      m.style.left = r.left + scrollX - 150 + "px";
+      m.style.top = r.bottom + scrollY + "px";
+      m.innerHTML = `<button>Zoom to</button><button>Replace file…</button><button>New revision…</button><hr/><button>Remove…</button>`;
+      document.body.appendChild(m);
+    }
+
+    function askMove(s, to) {
+      const from = s.level;
+      const mates = SHEETS.filter((x) => x.level === from && x.id !== s.id);
+      if (!mates.length) { s.level = to; level = to; render(); return; }
+      dlg.hidden = false;
+      dlg.innerHTML = `Move <b>${s.name}</b> to <b>${lvl(to).name}</b>.<br>
+        ${lvl(from).name} has ${mates.length} other sheet${mates.length > 1 ? "s" : ""}: ${mates.map((m) => m.name).join(", ")}.
+        <div class="row"><button class="mini" data-m="one">Only this sheet</button><button class="mini" data-m="all">All ${mates.length + 1} sheets</button><button class="mini" data-m="no">Cancel</button></div>`;
+      dlg.onclick = (e) => {
+        const m = e.target.dataset.m; if (!m) return;
+        if (m === "one") s.level = to;
+        if (m === "all") SHEETS.filter((x) => x.level === from).forEach((x) => (x.level = to));
+        if (m !== "no") level = to;
+        dlg.hidden = true; render();
+      };
+    }
+
+    tree.addEventListener("click", (e) => {
+      closeMenu();
+      const more = e.target.closest("[data-more]"); if (more) { e.stopPropagation(); showMenu(more); return; }
+      const eye = e.target.closest("[data-eye]"); if (eye) { const s = sheet(eye.dataset.eye); s.shown = !s.shown; render(); return; }
+      const nm = e.target.closest("[data-sheet]"); if (nm) { const s = sheet(nm.dataset.sheet); current = s.id; level = s.level; open = s.id; render(); return; }
+      const head = e.target.closest("[data-level]");
+      if (head) { level = head.dataset.level; const s = SHEETS.find((x) => x.level === level); if (s) current = s.id; render(); }
+    });
+    tree.addEventListener("dblclick", (e) => { const nm = e.target.closest("[data-sheet]"); if (nm) alert("Zoom to " + sheet(nm.dataset.sheet).name); });
+    tree.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.dataset.floor) { const s = sheet(t.dataset.floor); if (t.value !== s.level) askMove(s, t.value); render(); }
+      if (t.dataset.use) sheet(t.dataset.use).use = t.value;
+      if (t.dataset.trace) sheet(t.dataset.trace).trace = t.checked;
+    });
+    tree.addEventListener("input", (e) => { if (e.target.dataset.op) sheet(e.target.dataset.op).op = +e.target.value; });
+
+    let dragId = null;
+    tree.addEventListener("dragstart", (e) => { dragId = e.target.closest("[data-drag]")?.dataset.drag; });
+    tree.addEventListener("dragover", (e) => { const d = e.target.closest("[data-drop]"); if (d && dragId) { e.preventDefault(); document.querySelectorAll(".dragover").forEach((x) => x.classList.remove("dragover")); d.classList.add("dragover"); } });
+    tree.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const d = e.target.closest("[data-drop]"); if (!d || !dragId) return;
+      const s = sheet(dragId); dragId = null;
+      if (d.dataset.drop !== s.level) askMove(s, d.dataset.drop); else render();
+    });
+    tree.addEventListener("dragend", () => render());
+    document.addEventListener("click", (e) => { if (!e.target.closest("[data-more]")) closeMenu(); });
+
+    document.getElementById("add-level").onclick = () => {
+      const n = LEVELS.length - 1;
+      LEVELS.push({ id: "L" + n, code: String(n).padStart(2, "0"), name: n === 2 ? "Second" : "Level " + n });
+      render();
+    };
+    document.getElementById("rm-level").onclick = () => {
+      const last = LEVELS[LEVELS.length - 1];
+      if (LEVELS.length <= 2 || SHEETS.some((s) => s.level === last.id)) { alert("Only an empty top level can be removed."); return; }
+      LEVELS.pop(); render();
+    };
+    document.getElementById("tops").onclick = () => alert("Walls coloured by top level");
+    render();
+  </script>
+</body>
+</html>

@@ -114,7 +114,7 @@ test("viewportScale: own scale, then the view's preferred one, then fit", () => 
   const sheet = { size: "A3" };
   assert.equal(viewportScale(sheet, { scale: 50 }, { w: 30, h: 18 }, 20), 50);
   assert.equal(viewportScale(sheet, { scale: null }, { w: 30, h: 18 }, 20), 20);
-  assert.equal(viewportScale(sheet, { scale: null }, { w: 30, h: 18 }), 100);
+  assert.equal(viewportScale(sheet, { scale: null }, { w: 30, h: 18 }), 125);
 });
 
 test("freeSpotMm finds room beside a placed viewport instead of on top of it", () => {
@@ -126,9 +126,9 @@ test("freeSpotMm finds room beside a placed viewport instead of on top of it", (
   assert.equal(overlaps, false);
 });
 
-test("sheetScaleText prints one shared scale, or As shown when they differ", () => {
+test("sheetScaleText prints one shared scale, or As indicated when they differ", () => {
   assert.equal(sheetScaleText([100, 100]), "1:100");
-  assert.equal(sheetScaleText([100, 50]), "As shown");
+  assert.equal(sheetScaleText([100, 50]), "As indicated");
   assert.equal(sheetScaleText([]), "—");
 });
 
@@ -242,10 +242,11 @@ test("drawableAreaMm removes the border and title block strip from the paper", (
 
 test("recommendedScale picks the smallest N that fits the plan on the sheet", () => {
   const sheet = { size: "A3" };
-  // A3 drawable area is roughly 340 x 277 mm; a 30 x 18 m plan at 1:100
-  // draws at 300 x 180 mm, which fits, and 1:75 (400 x 240) does not.
+  // A3 drawable area is 294 x 277 mm once the 106 mm title block and the
+  // border are out. A 30 x 18 m plan at 1:125 draws at 240 x 144 mm, which
+  // fits; at 1:100 (300 x 180) it does not.
   const n = recommendedScale(sheet, { w: 30, h: 18 });
-  assert.equal(n, 100);
+  assert.equal(n, 125);
 });
 
 test("recommendedScale falls back to the most zoomed-out scale for an oversized plan", () => {
@@ -304,13 +305,35 @@ test("titleBlockFields reads the project name, locale and erf once they exist", 
   assert.equal(fields.erf, "Erf 1234, City of Cape Town");
   assert.equal(fields.drawingTitle, "Ground Floor Plan");
   assert.equal(fields.revision, "A");
-  assert.equal(fields.scale, "1:100");
+  assert.equal(fields.scale, "1:125");
 });
 
 test("titleBlockLayout exposes the same paper size and rows the field table uses", () => {
   const layout = titleBlockLayout("A3");
   assert.deepEqual(layout.paper, paperSizeMm("A3"));
-  assert.equal(layout.rows[0].key, "projectName");
+  assert.equal(layout.rows[0].key, "jobNumber");
+  assert.equal(layout.rows[0].label, "Project number");
+});
+
+test("titleBlockFields carries the firm notice and the reference sheet's date rows", () => {
+  const doc = emptyDoc();
+  doc.name = "JONGENSFONTEIN";
+  doc.projectInfo.description = "PROPOSED RESIDENCE";
+  const { sheet } = createSheet(doc, { name: "BEDROOM LEVEL", number: "A103" });
+  sheet.date = "2026-12-04";
+  const fields = titleBlockFields(doc, null, sheet, { w: 10, h: 10 });
+  assert.equal(fields.notice.website, "www.thestudiopractice.com");
+  assert.equal(fields.notice.firm, "THE STUDIO PRACTICE");
+  assert.equal(fields.notice.contact[2], "Registration No: ST 2413");
+  assert.match(fields.notice.copyright[0], /This drawing is copyright protected/);
+  assert.match(fields.notice.disclaimer[0], /In no event shall TSP/);
+  assert.equal(fields.projectName, "JONGENSFONTEIN");
+  assert.equal(fields.description, "PROPOSED RESIDENCE");
+  assert.equal(fields.drawingTitle, "BEDROOM LEVEL");
+  assert.equal(fields.dateYear, "2026");
+  assert.equal(fields.dateStamp, "2026/12/04");
+  assert.equal(fields.sheetNumber, "A103");
+  assert.equal(fields.revisions.length, 0);
 });
 
 // --- ribbon wiring ----------------------------------------------------

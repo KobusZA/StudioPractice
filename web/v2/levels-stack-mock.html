@@ -65,15 +65,16 @@
     .stack { position: relative; }
     .stack svg { display: block; }
     .labels { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
-    .labels li { position: absolute; left: 118px; right: 0; height: 22px; pointer-events: none; }
+    .labels li { position: absolute; left: 82px; right: 0; height: 22px; pointer-events: none; }
     .labels button, .rows button {
       pointer-events: auto; width: 100%; height: 22px;
-      display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px; align-items: center;
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center;
       border: 0; background: transparent; padding: 0 4px; text-align: left; font-size: 13px; border-radius: 3px;
     }
     .code { color: var(--ink-muted); font-variant-numeric: tabular-nums; font-size: 12px; }
     .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .elev { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-size: 12px; }
+    button.no-code { grid-template-columns: minmax(0, 1fr) auto; }
     button.hot { background: var(--bg-hover); }
     button[aria-current="true"] { background: var(--copper-tint-8); box-shadow: inset 2px 0 0 var(--copper); font-weight: 700; }
     button[aria-current="true"] .name,
@@ -279,9 +280,9 @@
       const r0 = Math.min(...runs);
       const r1 = Math.max(...runs);
       const stepped = r1 - r0 > 0.04;
-      const barW = stepped ? 26 : 44;
-      const xLeft = 6;
-      const xRight = 104;
+      const barW = stepped ? 26 : 46;
+      const xLeft = 4;
+      const xRight = 68;
       const xOf = (run) => stepped
         ? xLeft + ((run - r0) / (r1 - r0)) * (xRight - xLeft - barW)
         : (xLeft + xRight - barW) / 2;
@@ -306,7 +307,7 @@
         }
         const from = it.floor ? end + extra + 2 : end + 8;
         const jog = Math.abs(it.labelY - it.y) > 3;
-        const lead = 112;
+        const lead = 76;
         if (jog) parts.push(`<path class="leader" d="M ${n(from)} ${n(it.y)} H ${n(from + 6)} L ${lead} ${n(it.labelY)}" />`);
         else parts.push(`<line class="leader" x1="${n(from)}" y1="${n(it.y)}" x2="${lead}" y2="${n(it.y)}" />`);
         parts.push(`<rect class="hit" data-id="${it.id}" data-hot="${it.id}" x="${n(it.x - 4)}" y="${n(it.y - 7)}" width="${n(barW + 14)}" height="14" />`);
@@ -404,8 +405,10 @@
 
     function rowHtml(l, cls) {
       const current = l.id === selectedId ? 'aria-current="true"' : "";
-      return `<button type="button" data-id="${l.id}" data-hot="${l.id}" ${cls ? `class="${cls}"` : ""} ${current} title="${esc(l.name)}, ${fmtMm(l.elevation)} mm from L0">
-        <span class="code">${esc(l.code || "")}</span>
+      const klass = [cls, l.code ? "" : "no-code"].filter(Boolean).join(" ");
+      const code = l.code ? `<span class="code">${esc(l.code)}</span>` : "";
+      return `<button type="button" data-id="${l.id}" data-hot="${l.id}" ${klass ? `class="${klass}"` : ""} ${current} title="${esc(l.name)}, ${fmtMm(l.elevation)} mm from L0">
+        ${code}
         <span class="name">${esc(l.name)}</span>
         <span class="elev">${fmtMm(l.elevation)}</span>
       </button>`;

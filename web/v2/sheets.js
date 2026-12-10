@@ -8,12 +8,13 @@
 //    callout (fed by callout.js's `doc.callouts`) - the Sheets button's job,
 //    "placing a section view on a sheet, once sheets exist," extended to
 //    the elevation and callout view kinds that landed alongside it.
-//  - `project-info` (ui.js's Project information panel, `doc.projectInfo`)
-//    now feeds the job number and client name rows below. Drawn-by/checked-by
-//    /date stay per-sheet fields rather than folding into that same record:
-//    they vary sheet to sheet (who drew *this* one, when), where a job number
-//    and client name do not, so the two kinds of fact never fight over the
-//    same box on the title block.
+//  - The right-hand block follows branding/Bos sheet reference example.pdf:
+//    firm letterhead, copyright, disclaimer, revision table (No. /
+//    Description / Date), then the project name, description, drawing title,
+//    project number, two date rows, drawn by, checked by, the sheet number
+//    and the scale. `project-info` feeds the project number and the
+//    description. Drawn-by/checked-by/date stay per-sheet: they vary sheet
+//    to sheet, where a job number and a description do not.
 //  - No vector PDF export - that is `print-boq`/`print-bom`'s job, and a
 //    sheet system is the prerequisite for it, not the thing itself.
 //  - A sheet holds any number of viewports (`sheet.viewports`), each one a
@@ -44,28 +45,50 @@ export const SHEET_SIZES = Object.keys(PAPER_SIZES);
 export const STANDARD_SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000];
 
 const BORDER_MM = 10;
-const TITLE_BLOCK_WIDTH_MM = 70; // right-hand strip, shared proportion across every size.
+// Right-hand strip on the reference sheet (branding/Bos sheet reference
+// example.pdf): the firm letterhead starts about 116 mm in from the right
+// edge, and 10 mm of that is this file's paper border.
+const TITLE_BLOCK_WIDTH_MM = 106;
 
-/** Field rows the title block prints, top to bottom. `key` matches
- * `titleBlockFields()`'s output so ui.js can render this list without a
- * second copy of the labels. */
+/** Firm letterhead, copyright and disclaimer, copied from the reference
+ * sheet's right-hand block. The same text on every sheet. Project lines
+ * (name, description, number, who drew it) are not in here. */
+export const TITLE_BLOCK_NOTICE = {
+  website: "www.thestudiopractice.com",
+  firm: "THE STUDIO PRACTICE",
+  address: [
+    "108 Boardwalk Boulevard",
+    "Boardwalk Office Park, Block 13",
+    "Faerie Glen, Pretoria",
+  ],
+  contact: [
+    "Cell: 079 529 88 33",
+    "Email: admin@thestudiopractice.com",
+    "Registration No: ST 2413",
+  ],
+  copyrightTitle: "COPYRIGHT NOTICE",
+  copyright: [
+    "This drawing is copyright protected. You may use, display, print and reproduce this drawing only for use on the project as described in the title block of this drawing. This drawing stays the property of TSP and no parts of this drawing may be reproduced for any other reason as described above without the prior written permission of the copyright owner. Such permission, if granted, is subject to a fee depending on the nature of the use.",
+    "All rights in terms of Section 12 (7) of the South African Copyright Act.",
+    "Requests and inquiries regarding reproduction should be addressed to the Copyright Owner.",
+  ],
+  disclaimerTitle: "DISCLAIMER NOTE",
+  disclaimer: [
+    "In no event shall TSP be liable to any one for special, collateral, incidental, or consequencial damages in connection with or arising out of the use of this drawing. This drawing is intended as a general referance source, accuracy, currency, completeness and relevance for your purpose, and you should obtain any appropriate profesional advice relevant to the particular circumstances to this project.",
+    "You are encourage to contact the author of this drawing if you have any questions regarding information here on.",
+    "TSP reserves the right to revise this drawing as it deems fit. You are encouraged to contact the author of this drawing to check if this represents the latest revision.",
+  ],
+};
+
+/** Labelled rows under the drawing title, in the order the reference sheet
+ * prints them. `key` matches `titleBlockFields()`. */
 export const FIELD_ROWS = [
-  { key: "projectName", label: "Project" },
-  // Job number and client name come from `project-info` (model.js's
-  // `doc.projectInfo`), the ribbon item this file's own header comment named
-  // as still unbuilt. They sit right after the project name because that is
-  // where a title block reads them; an unset one prints the same em-dash
-  // every other unknown fact on this list does.
-  { key: "jobNumber", label: "Project no." },
-  { key: "clientName", label: "Client" },
-  { key: "drawingTitle", label: "Drawing" },
-  { key: "erf", label: "Erf / municipality" },
+  { key: "jobNumber", label: "Project number" },
+  { key: "dateYear", label: "Date" },
+  { key: "dateStamp", label: "Date" },
+  { key: "drawnBy", label: "Drawn by" },
+  { key: "checkedBy", label: "Checked by" },
   { key: "scale", label: "Scale" },
-  { key: "date", label: "Date" },
-  { key: "revision", label: "Rev" },
-  { key: "sheetNumber", label: "Sheet no." },
-  { key: "drawnBy", label: "Drawn" },
-  { key: "checkedBy", label: "Checked" },
 ];
 
 export function ensureSheets(doc) {
@@ -208,11 +231,12 @@ export function freeSpotMm(sheet, size, taken = []) {
 }
 
 /** What the title block's Scale row prints for a sheet's viewports: their
- * one scale when they share it, "As shown" when they differ. */
+ * one scale when they share it, "As indicated" when they differ — the
+ * wording on the reference sheet, which carries a plan and two sections. */
 export function sheetScaleText(scales) {
   const distinct = [...new Set((scales || []).filter((n) => Number.isFinite(n) && n > 0))];
   if (!distinct.length) return "—";
-  return distinct.length === 1 ? formatScale(distinct[0]) : "As shown";
+  return distinct.length === 1 ? formatScale(distinct[0]) : "As indicated";
 }
 
 // --- sheet annotations (paper mm) ----------------------------------------
@@ -349,7 +373,7 @@ export function drawableAreaMm(sheet) {
 /**
  * The largest standard scale (smallest N in 1:N) whose drawn plan extent
  * fits inside the sheet's drawable area, so a 30 x 18 m plan lands on an A3
- * sheet at 1:100 rather than the drawer having to guess and re-guess. Falls
+ * sheet at 1:125 rather than the drawer having to guess and re-guess. Falls
  * back to the most zoomed-out standard scale if even that does not fit,
  * rather than refusing to produce a sheet - an oversized plan still prints,
  * just at a scale that needs saying out loud in review.
@@ -410,6 +434,13 @@ export function formatScale(n) {
   return Number.isFinite(n) ? `1:${n}` : "—";
 }
 
+/** `2026-12-04` → year `2026` and stamp `2026/12/04`. Anything else is unknown. */
+export function sheetDateParts(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  if (!match) return { year: "—", stamp: "—" };
+  return { year: match[1], stamp: `${match[1]}/${match[2]}/${match[3]}` };
+}
+
 /**
  * Compile everything the title block prints, from what the document and pack
  * already know. An unavailable fact (job number, drawn by) prints as an
@@ -419,22 +450,36 @@ export function formatScale(n) {
 export function titleBlockFields(doc, pack, sheet, planExtentMeters, preferredScale) {
   const site = doc?.site || {};
   const scale = sheetScale(sheet, planExtentMeters, preferredScale);
+  const dates = sheetDateParts(sheet?.date);
+  const info = doc?.projectInfo || {};
   return {
     // The job's own name, never the pack's: the pack is the firm's template,
-    // and printing "TSP standard pack" where the client's name belongs is a
+    // and printing "TSP standard pack" where the project name belongs is a
     // plausible default rather than a fact.
     projectName: doc?.name || "—",
-    jobNumber: doc?.projectInfo?.jobNumber || "—",
-    clientName: doc?.projectInfo?.clientName || "—",
+    // The line under the project name on the reference sheet ("PROPOSED
+    // RESIDENCE"). Blank stays blank: an em-dash between the name and the
+    // drawing title would read as a title.
+    description: info.description || "",
+    jobNumber: info.jobNumber || "—",
+    clientName: info.clientName || "—",
     drawingTitle: sheet.drawingTitle || sheet.name || "—",
     erf: [site.erfNumber ? `Erf ${site.erfNumber}` : null, pack?.locale?.municipality]
       .filter(Boolean).join(", ") || "—",
     scale: formatScale(scale),
-    date: sheet.date || "—",
+    date: sheet?.date || "—",
+    dateYear: dates.year,
+    dateStamp: dates.stamp,
     revision: latestRevision(sheet),
+    revisions: (sheet?.revisions || []).map((rev) => ({
+      rev: rev.rev,
+      description: rev.description || "",
+      date: sheetDateParts(rev.date).stamp,
+    })),
     sheetNumber: sheet.number || "—",
     drawnBy: sheet.drawnBy || "—",
     checkedBy: sheet.checkedBy || "—",
+    notice: TITLE_BLOCK_NOTICE,
   };
 }
 

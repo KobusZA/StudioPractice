@@ -1201,7 +1201,9 @@ export function ghostSheetIndexes() {
 
 const KIND_RANK = { ground: 0, first: 1, site: 2 };
 
-function datumPage(set, levelOrder) {
+/** The sheet that stays put while the rest move onto it (see alignSheets). Exported so the
+ *  mode bar can name it up front, instead of only revealing it after the first move happens. */
+export function datumPage(set, levelOrder) {
   const order = (id) => {
     const i = levelOrder.indexOf(id);
     return i === -1 ? levelOrder.length : i;

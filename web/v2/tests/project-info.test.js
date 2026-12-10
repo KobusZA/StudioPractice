@@ -9,7 +9,7 @@ import { addRevision, createSheet, titleBlockFields } from "../sheets.js";
 
 test("emptyDoc starts with an unset, not absent, projectInfo record", () => {
   const doc = emptyDoc();
-  assert.deepEqual(doc.projectInfo, { jobNumber: null, clientName: null });
+  assert.deepEqual(doc.projectInfo, { jobNumber: null, clientName: null, description: null });
 });
 
 test("normalizeDoc reads a stored job number and client name", () => {
@@ -22,11 +22,17 @@ test("normalizeDoc trims blank strings to null, the same rule doc.name follows",
   const doc = normalizeDoc({ projectInfo: { jobNumber: "   ", clientName: "" } });
   assert.equal(doc.projectInfo.jobNumber, null);
   assert.equal(doc.projectInfo.clientName, null);
+  assert.equal(doc.projectInfo.description, null);
+});
+
+test("normalizeDoc reads the project description that prints under the name", () => {
+  const doc = normalizeDoc({ projectInfo: { description: "  Proposed residence  " } });
+  assert.equal(doc.projectInfo.description, "Proposed residence");
 });
 
 test("normalizeDoc tolerates a document written before projectInfo existed", () => {
   const doc = normalizeDoc({ name: "Old Job" });
-  assert.deepEqual(doc.projectInfo, { jobNumber: null, clientName: null });
+  assert.deepEqual(doc.projectInfo, { jobNumber: null, clientName: null, description: null });
 });
 
 // --- title block --------------------------------------------------------

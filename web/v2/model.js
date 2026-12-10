@@ -208,13 +208,13 @@ export function emptyDoc() {
     // cloud is an annotation drawn on top of whichever viewport a sheet
     // already shows.
     revisionClouds: [],
-    // Job number and client name: the two facts `sheets.js`'s title block
-    // still printed an em-dash for until this landed. Doc-level, not
-    // per-sheet - one job has one job number - and never merged into the
-    // pack, because the pack is the firm's template and these are the
-    // client's own facts (PHILOSOPHY.md's "unknown is never a plausible
-    // default", applied to the project, not a SKU).
-    projectInfo: { jobNumber: null, clientName: null },
+    // Job number, client name, and the description that prints under the
+    // project name on every sheet. Doc-level, not per-sheet - one job has
+    // one job number - and never merged into the pack, because the pack is
+    // the firm's template and these are the client's own facts
+    // (PHILOSOPHY.md's "unknown is never a plausible default", applied to
+    // the project, not a SKU).
+    projectInfo: { jobNumber: null, clientName: null, description: null },
     // How many of the template's storeys above the ground floor the job
     // shows - see add-level.js. Never every storey the template happens to
     // define, even on a four-level pack.
@@ -1533,6 +1533,7 @@ export function normalizeDoc(raw) {
   doc.projectInfo = {
     jobNumber: infoStr(raw.projectInfo?.jobNumber),
     clientName: infoStr(raw.projectInfo?.clientName),
+    description: infoStr(raw.projectInfo?.description),
   };
   doc.floorsRevealed = Number.isInteger(raw.floorsRevealed) && raw.floorsRevealed >= 0 ? raw.floorsRevealed : 0;
   // Millimetres of finish above the slab top on the ground storey. Null is not stated.
