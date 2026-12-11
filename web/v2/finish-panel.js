@@ -815,7 +815,6 @@ export function openingCalloutHtml(opening) {
   const place = [];
   if (opening.category !== "door" && opening.sill > 0.005) place.push(openingPlaceLabel(opening));
   if (Number.isFinite(opening.offset)) place.push(`${mm(Math.max(0, opening.offset))} mm from the left`);
-  const note = opening.nonStandard ? `<p class="fin-badge">Non-standard size</p>` : "";
   return `<div class="elev-callout" data-elev-callout="opening" data-opening-id="${esc(opening.id)}">
     <div class="elev-callout-top">
       <div class="fin-kind-head">
@@ -825,7 +824,6 @@ export function openingCalloutHtml(opening) {
       <button type="button" class="elev-callout-x" data-fin="callout-close" aria-label="Close">×</button>
     </div>
     ${place.length ? `<p class="fin-where">${esc(place.join(" · "))}</p>` : ""}
-    ${note}
     <div class="fin-btns">
       <button type="button" data-fin="opening-edit" title="Open the elevation under the plan. The opening can be moved there.">Edit</button>
     </div>

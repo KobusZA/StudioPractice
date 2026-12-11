@@ -11,8 +11,8 @@ const pack = normalizePackUnits(
 );
 
 const WALL = "TSP_WAL_MASONARY_WALL_220MM";
-const DOOR = "TSP_DOR_1800_X_2100MM";
-const WINDOW = "TSP_WIN_2150_X_1500MM";
+const DOOR = "TSP_DOR_INTERIOR_SINGLE_4_PANEL_WOOD";
+const WINDOW = "TSP_WIN_CASEMENT_TRIPLE_SIDE_TRANSOM";
 const LEVEL = "01 GFL";
 
 function roomDoc(extra = {}) {

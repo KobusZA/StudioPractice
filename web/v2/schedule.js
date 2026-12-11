@@ -80,16 +80,30 @@ export function familyHeadingAt(rows, index) {
   return family;
 }
 
+const mmKey = (metres) => Math.round((Number(metres) || 0) * 1000);
+
+/** Drawn width and height, in millimetres. Empty when the row has no opening size. */
+function drawnSizeKey(row) {
+  const size = row.openingSize;
+  if (!size || !Number.isFinite(size.width) || !Number.isFinite(size.height)) return "";
+  return `${mmKey(size.width)}|${mmKey(size.height)}`;
+}
+
 /**
- * Which line a row rolls up into. A window is one line per type mark (W1, W2),
- * whatever its catalogue product. A door, numbered on its own, rolls up with
- * the doors of the same product and actual size. The type name carries that
- * size, so a resized door is never counted under its catalogue size.
+ * Which line a row rolls up into. A window is one line per type and drawn
+ * size. The mark and the wall do not enter, so two windows of that type and
+ * size stay one line. A door, numbered on its own, rolls up with the doors of
+ * the same type, drawn size, hand and swing.
  */
 export function scheduleLineKey(row) {
   const base = row.model || row.category || "unmodelled";
   if (row.kind !== "opening") return base;
-  if (row.markKind === "window" && row.mark) return `${base}|${row.mark}`;
+  if (row.markKind === "window") return `${base}|${drawnSizeKey(row)}`;
+  if (row.markKind === "door") {
+    const hand = row.hand === -1 ? -1 : 1;
+    const swing = row.swing === -1 ? -1 : 1;
+    return `${base}|${drawnSizeKey(row)}|${hand}|${swing}`;
+  }
   return `${base}|${row.type || ""}`;
 }
 
@@ -104,14 +118,16 @@ function familyAndType(group) {
 /**
  * A line's description. The mark is the model column, not repeated here. An
  * opening states the size it is drawn at, also when the text comes from a rate
- * book written against the catalogue size. A size off the catalogue names the
- * product it was priced from.
+ * book written against the catalogue size. A door also states its hand and swing.
  */
 function describe(group, text) {
-  const sized = group.openingSize ? sizedTypeName({ name: text }, group.openingSize) : text;
-  if (!group.nonStandardSize) return sized;
-  const basis = group.model ? `; based on ${group.model}` : "";
-  return `${sized} (non-standard size, firm to confirm${basis})`.trim();
+  let sized = group.openingSize ? sizedTypeName({ name: text }, group.openingSize) : text;
+  if (group.markKind === "door") {
+    const hand = group.hand === -1 ? -1 : 1;
+    const swing = group.swing === -1 ? -1 : 1;
+    sized = `${sized}, hand ${hand}, swing ${swing}`;
+  }
+  return sized;
 }
 
 function codeField(group) {
@@ -145,6 +161,9 @@ function groupByModel(instances) {
         // A line compile.js derived (a bend counted from the route, with no
         // fitting type in the template) rather than one the drawing placed.
         derived: Boolean(row.derived),
+        markKind: row.markKind || "",
+        hand: row.hand === -1 || row.hand === 1 ? row.hand : null,
+        swing: row.swing === -1 || row.swing === 1 ? row.swing : null,
         marks: [],
         count: 0,
         length: 0,
@@ -165,7 +184,6 @@ function groupByModel(instances) {
     // waste is carried beside the measured quantity, never inside it.
     if (row.pcAllowance) group.pcAllowance = true;
     if (row.mark && !group.marks.includes(row.mark)) group.marks.push(row.mark);
-    if (row.nonStandardSize) group.nonStandardSize = true;
     if (row.openingSize && !group.openingSize) group.openingSize = row.openingSize;
     if (Number.isFinite(row.orderQuantity)) group.orderQuantity = (group.orderQuantity || 0) + row.orderQuantity;
     if (Number.isFinite(row.boxes)) group.boxesExact = (group.boxesExact || 0) + row.boxes;

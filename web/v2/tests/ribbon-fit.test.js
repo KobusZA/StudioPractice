@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { LADDERS, maxStep, planSteps, shrinkKey } from "../ribbon-fit.js";
 import { readFileSync } from "node:fs";
-import { CONTEXT_TAB_ID, CONTEXT_TABS, GROUP_PRIORITY, RIBBON, floorFinishTab, isAnnotatingTab, placingTab, ribbonGroupsFor, ribbonItemAvailability, ribbonItems, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "../ribbon.js";
+import { CONTEXT_TAB_ID, CONTEXT_TABS, GROUP_PRIORITY, HINTS, RIBBON, floorFinishTab, isAnnotatingTab, placingTab, ribbonGroupsFor, ribbonItemAvailability, ribbonItems, selectionTab, sheetTab, tabWithStatus, wallFinishTab } from "../ribbon.js";
 
 // A toy width model: each group's width depends on its kind and step, so the
 // planner can be exercised without a browser. Wider = nicer.
@@ -50,13 +50,25 @@ test("Build is regrouped in drawing order, each modelling group led by one tool"
   assert.equal(ribbonItems().has("railings"), false);
 });
 
-test("Underlay on Build is the two ways in, plus Edit sheet only once a sheet is loaded", () => {
+test("Underlay on Build is the two ways in, plus Adjust underlay only once a sheet is loaded", () => {
   const add = RIBBON.find((t) => t.id === "build").groups.find((g) => g.label === "Underlay");
   assert.equal(add.menu, undefined);
   const onRow = add.items.filter((item) => !item.contextOnly);
   assert.deepEqual(onRow.map((item) => item.id), ["underlay", "satellite", "underlay-adjust"]);
   assert.deepEqual(onRow.filter((item) => item.needsUnderlay).map((item) => item.id), ["underlay-adjust"]);
-  assert.equal(onRow.find((item) => item.id === "underlay-adjust").label, "Edit sheet");
+  assert.equal(onRow.find((item) => item.id === "underlay-adjust").label, "Adjust underlay");
+  assert.deepEqual(onRow.filter((item) => item.anchor).map((item) => item.id), ["underlay"]);
+
+  const empty = ribbonGroupsFor("build", { hasUnderlay: () => false })
+    .find((g) => g.label === "Underlay");
+  assert.deepEqual(empty.items.map((item) => item.id), ["underlay", "satellite"]);
+  assert.deepEqual(empty.items.filter((item) => item.anchor).map((item) => item.id), ["underlay"]);
+
+  const loaded = ribbonGroupsFor("build", { hasUnderlay: () => true })
+    .find((g) => g.label === "Underlay");
+  assert.deepEqual(loaded.items.map((item) => item.id), ["underlay-adjust", "underlay", "satellite"]);
+  assert.deepEqual(loaded.items.filter((item) => item.anchor).map((item) => item.id), ["underlay-adjust"]);
+  assert.equal(onRow.find((item) => item.id === "underlay").anchor, true);
 });
 
 test("the Walls, Room and Furniture icons are the chosen ones", () => {
@@ -72,10 +84,15 @@ test("Modify | Sheet holds the sheet's commands, defined once in RIBBON", () => 
   assert.equal(tab.key, "sheet");
   assert.equal(tab.label, "Sheet");
   const ids = tab.groups.flatMap((g) => g.items.map((item) => item.id));
-  assert.deepEqual(ids, ["calibrate", "align-floors", "sheet-split", "reference"]);
-  // Hide and Model / Sheet are view toggles on the plan strip, not here.
+  assert.deepEqual(ids, ["calibrate", "align-floors", "trace-view", "pdf-snap", "reference"]);
+  // Cut stays on each sheet in the Sheets panel, not on this tab.
+  assert.equal(ids.includes("sheet-split"), false);
+  assert.equal(ribbonItems().get("sheet-split").label, "Cut");
+  assert.equal(HINTS["sheet-split"], "Click two corners around a drawing. Mark as many as you need, then Enter. Esc cancels.");
+  assert.equal(ribbonItems().get("trace-view").label, "Show sheet on top");
+  assert.equal(ribbonItems().get("pdf-snap").label, "Snap to PDF lines");
+  // Hide stays off this tab. It is the sheet's own Visible control.
   assert.equal(ids.includes("underlay-toggle"), false);
-  assert.equal(ids.includes("trace-view"), false);
   // And no sheet command is left on Build.
   const build = RIBBON.find((t) => t.id === "build").groups.flatMap((g) => g.items).filter((item) => !item.contextOnly);
   for (const id of ids) assert.equal(build.some((item) => item.id === id), false, id);

@@ -695,7 +695,6 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
   }
 
   // --- openings ------------------------------------------------------------
-  const nonStandardOpenings = [];
   for (const opening of doc.openings || []) {
     const wall = wallForOpening(doc, pack, walls, opening);
     if (!wall || !hostOk(pack, opening.sku, wall)) continue;
@@ -714,12 +713,12 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
       row.markKind = kind;
       if (opening.mark) row.mark = opening.mark;
     }
+    if (kind === "door") {
+      row.hand = opening.hand === -1 ? -1 : 1;
+      row.swing = opening.swing === -1 ? -1 : 1;
+    }
     const hostRow = wallRows.get(wall.id);
     if (hostRow) hostRow.faceArea = Math.max(0, hostRow.faceArea - voidArea);
-    if (size.nonStandard) {
-      row.nonStandardSize = true;
-      nonStandardOpenings.push(`${opening.mark ? `${opening.mark} ` : ""}${row.type} on ${levelName(pack, wall.level)}`);
-    }
     row.hostWallId = wall.id;
     row.external = isExternalWall(wall);
     row.level = wall.level;
@@ -763,10 +762,6 @@ export function compile(doc, pack, { phase = "Day 1" } = {}) {
       });
     }
     sketchForms.push(tick);
-  }
-
-  if (nonStandardOpenings.length) {
-    warnings.push(`Non-standard window size, firm to confirm: ${nonStandardOpenings.join("; ")}.`);
   }
 
   // --- finishes ------------------------------------------------------------

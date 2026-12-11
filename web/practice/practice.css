@@ -379,8 +379,8 @@ table.grid tr.current-phase td:first-child { font-weight: 700; }
 .step.behind button { border-top-color: var(--ok); background: var(--bg-secondary); }
 .step.behind .step-seq { background: var(--ok-tint); color: var(--ok); }
 .step.current button {
-  border-top-color: var(--copper); border-color: var(--copper);
-  background: var(--copper-tint-8);
+  border-top-color: var(--copper); border-color: var(--hairline-strong);
+  background: var(--select-bg);
 }
 .step.current .step-seq { background: var(--copper); color: #fff; }
 .step.current .step-name { color: var(--copper-dark); font-weight: 700; }
@@ -411,7 +411,7 @@ table.grid tr.current-phase td:first-child { font-weight: 700; }
 }
 .chip:hover { background: var(--bg-hover); }
 .chip[aria-pressed="true"] {
-  background: var(--copper-tint-16); border-color: var(--copper); color: var(--copper-dark);
+  background: var(--navy-tint-8); border-color: var(--navy); color: var(--navy); font-weight: 600;
 }
 .chip b { font-weight: 700; }
 
@@ -570,7 +570,7 @@ table.grid th[aria-sort="ascending"]::after { content: " \25B4"; }
 .switcher-row b { font-weight: 600; font-size: 13px; }
 .switcher-row em { grid-column: 1; font-style: normal; font-size: 11px; color: var(--ink-muted); }
 .switcher-row .real { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
-.switcher-row[aria-selected="true"] { background: var(--copper-tint-8); box-shadow: inset 3px 0 0 var(--copper); }
+.switcher-row[aria-selected="true"] { background: var(--select-bg); box-shadow: inset 3px 0 0 var(--select-bar); }
 .switcher-empty { padding: 18px 14px; text-align: center; font-size: 12.5px; color: var(--ink-muted); }
 
 /* --- tasks -------------------------------------------------------------- */
@@ -701,7 +701,7 @@ table.task-table tr.phase-row td { padding: 0; }
 }
 .combo-menu[hidden] { display: none; }
 .combo-menu li { padding: 6px 10px; font-size: 13px; cursor: pointer; }
-.combo-menu li.active, .combo-menu li:hover { background: var(--copper-tint-8); }
+.combo-menu li.active, .combo-menu li:hover { background: var(--select-bg); }
 
 /* Repeated rows of the same two fields. Only the first row is labelled on
    screen; the rest keep their labels for a screen reader, because every input
@@ -794,7 +794,7 @@ button.fseg:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; 
 }
 button.fleg { cursor: pointer; }
 button.fleg:hover { color: var(--ink); }
-button.fleg:hover .fsw { box-shadow: 0 0 0 2px var(--copper-tint-16); }
+button.fleg:hover .fsw { box-shadow: 0 0 0 2px var(--navy-tint-16); }
 .fleg b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .fleg.over { color: var(--copper-dark); }
 .fsw {
@@ -1040,10 +1040,10 @@ h4.form-group:first-child { margin-top: 0; }
 }
 .choice:hover { border-color: var(--hairline-strong); }
 .choice:has(input:checked) {
-  border-color: var(--copper); background: var(--copper-tint-8);
+  border-color: var(--navy); background: var(--navy-tint-8);
   box-shadow: var(--lift-1), inset 3px 0 0 var(--copper);
 }
-.choice input { margin-top: 3px; accent-color: var(--copper-dark); }
+.choice input { margin-top: 3px; accent-color: var(--navy); }
 .choice b { display: block; font-size: 14px; font-weight: 700; }
 .choice p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-soft); }
 
@@ -1061,9 +1061,9 @@ h4.form-group:first-child { margin-top: 0; }
   background: var(--bg-elevated); border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-sm);
 }
-.choice-row:hover { border-color: var(--copper); }
+.choice-row:hover { border-color: var(--hairline-strong); }
 .choice-row:has(input:checked) {
-  border-color: var(--copper); background: var(--copper-tint-8);
+  border-color: var(--navy); background: var(--navy-tint-8);
   box-shadow: inset 0 -3px 0 var(--copper);
 }
 .choice-row:has(input:focus-visible) { outline: 2px solid var(--copper); outline-offset: 1px; }

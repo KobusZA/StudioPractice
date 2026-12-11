@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StudioPractice — align sheets</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg-primary); color: var(--ink); font-family: var(--font-ui); font-size: 14px; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    .app { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh; }
+
+    .note {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 8px 14px; background: var(--chrome); color: #f3eee4; font-size: 12px; line-height: 1.45;
+    }
+    .note strong { font-family: var(--font-display); font-weight: 560; font-size: 14px; white-space: nowrap; }
+    .note span { opacity: 0.88; }
+
+    .ribbon {
+      display: flex; align-items: stretch; gap: 0; min-height: 72px;
+      background: #fff; border-bottom: 1px solid var(--hairline-strong);
+    }
+    .tab {
+      display: flex; align-items: center; padding: 0 16px; background: var(--pine); color: #fff;
+      font-weight: 700; font-size: 13px;
+    }
+    .group { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0; padding: 6px 12px 4px; border-right: 1px solid var(--hairline); }
+    .group .row { display: flex; gap: 6px; }
+    .group button {
+      height: 28px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm);
+      background: #fff; font-size: 13px;
+    }
+    .group button[aria-pressed="true"] { background: var(--copper-tint-8); border-color: var(--copper); color: var(--copper); font-weight: 700; }
+    .glabel { margin-top: 4px; font-size: 11px; color: var(--ink-muted); }
+
+    .mode {
+      flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 12px;
+    }
+    .step { color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; }
+    .prompt { min-width: 0; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mode-exit { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .mode-exit button, .panel-head button {
+      height: 28px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: #fff; font-size: 13px;
+    }
+    .mode-exit button.primary { background: var(--copper); border-color: var(--copper); color: #fff; font-weight: 700; }
+    .mode-exit button.primary:disabled { opacity: 0.4; cursor: default; }
+
+    .workspace { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+    .panel { display: flex; flex-direction: column; min-height: 0; background: #fff; border-right: 1px solid var(--hairline-strong); }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; background: var(--chrome); color: #fff;
+    }
+    .panel-head .kicker { margin: 0 0 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.62); }
+    .panel-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .panel-head button { background: transparent; color: #fff; border-color: rgba(255,255,255,0.35); }
+    .panel-head button:hover { background: rgba(255,255,255,0.08); }
+    .hint { margin: 0; padding: 8px 12px; font-size: 12px; line-height: 1.4; color: var(--ink-soft); background: var(--bg-primary); border-bottom: 1px solid var(--hairline); }
+
+    .pile-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; overflow: auto; }
+    .stack-head { padding: 12px 12px 0; }
+    .stack-head h3 { margin: 0; font-family: var(--font-display); font-weight: 560; font-size: 16px; }
+    .stack-head p { margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+    .pile-wrap svg { margin: auto 0; }
+    .pile-wrap svg { width: 100%; height: auto; max-height: 100%; display: block; }
+    .plate { cursor: pointer; }
+    .plate:focus { outline: none; }
+    .pill-hit { cursor: pointer; }
+
+    .levels { padding: 8px 0; }
+    .lvl {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center;
+      width: 100%; text-align: left; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--hairline); background: #fff;
+    }
+    .lvl strong { font-weight: 650; }
+    .lvl em { font-style: normal; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+    .badge { font-size: 11px; font-weight: 700; color: var(--ok); background: var(--ok-tint); padding: 2px 6px; border-radius: 99px; }
+    .lock-note { margin: 0; padding: 10px 12px; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+
+    .stage { position: relative; min-width: 0; min-height: 0; background: #fff; }
+    .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .stage.aligning { cursor: crosshair; }
+    .stage.panning, .stage.locked { cursor: grab; }
+    .stage.dragging { cursor: grabbing; }
+    .empty-pile { margin: 0; padding: 16px 12px; color: var(--ink-soft); font-size: 13px; line-height: 1.4; }
+    .caption {
+      position: absolute; left: 12px; bottom: 12px; margin: 0;
+      padding: 4px 8px; background: rgba(255,255,255,0.92); border: 1px solid var(--hairline);
+      font-size: 12px; color: var(--ink-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="note">
+      <strong>Align sheets</strong>
+      <span>Open a PDF. Each page is a sheet. Click the same place on each page to line them up. The first page you mark stays put.</span>
+    </div>
+    <div class="ribbon">
+      <div class="tab">Sheet</div>
+      <div class="group">
+        <span class="row">
+          <button type="button" id="open-btn">Open PDF</button>
+          <button type="button" id="align-btn" aria-pressed="true">Align sheets</button>
+        </span>
+        <input id="file" type="file" accept="application/pdf,.pdf" hidden />
+        <span class="glabel">Scale &amp; fit</span>
+      </div>
+      <div class="mode" id="mode">
+        <span class="step" id="step"></span>
+        <span class="prompt" id="prompt"></span>
+        <span class="mode-exit">
+          <button type="button" id="cancel">Cancel</button>
+          <button type="button" class="primary" id="done">Done</button>
+        </span>
+      </div>
+    </div>
+    <div class="workspace">
+      <aside class="panel" aria-label="Levels">
+        <div class="panel-head">
+          <div>
+            <p class="kicker" id="kicker">Align sheets</p>
+            <h2 id="panel-title">No PDF yet</h2>
+          </div>
+          <button type="button" id="exit">← Back</button>
+        </div>
+        <p class="hint" id="hint"></p>
+        <p class="empty-pile" id="pile-empty">Open a PDF. Its pages appear here, spread apart so you can pick one.</p>
+        <div class="pile-wrap" id="pile-wrap" hidden>
+          <div class="stack-head"><h3>Page stack</h3><p id="stack-sub"></p></div>
+          <svg id="pile" viewBox="0 0 340 460" role="list" aria-label="Sheets to align"></svg>
+        </div>
+        <div class="levels" id="levels" hidden></div>
+      </aside>
+      <section class="stage aligning" id="stage">
+        <canvas id="plan" aria-label="Plan"></canvas>
+        <p class="caption" id="caption"></p>
+      </section>
+    </div>
+  </div>
+  <script type="module">
+    import * as pdfjs from "./vendor/pdf.min.mjs";
+
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
+
+    const sheets = [];
+    let fileName = "";
+    let activeId = null;
+    let aligning = true;
+    let locked = false;
+    let drag = null;
+    let anim = 0;
+    let session = [];
+    const cam = { x: 0, y: 0, scale: 1 };
+
+    const el = {
+      openBtn: document.getElementById("open-btn"),
+      file: document.getElementById("file"),
+      alignBtn: document.getElementById("align-btn"),
+      mode: document.getElementById("mode"),
+      step: document.getElementById("step"),
+      prompt: document.getElementById("prompt"),
+      cancel: document.getElementById("cancel"),
+      done: document.getElementById("done"),
+      exit: document.getElementById("exit"),
+      kicker: document.getElementById("kicker"),
+      title: document.getElementById("panel-title"),
+      hint: document.getElementById("hint"),
+      pileEmpty: document.getElementById("pile-empty"),
+      pileWrap: document.getElementById("pile-wrap"),
+      pile: document.getElementById("pile"),
+      levels: document.getElementById("levels"),
+      stage: document.getElementById("stage"),
+      plan: document.getElementById("plan"),
+      caption: document.getElementById("caption"),
+      stackSub: document.getElementById("stack-sub"),
+    };
+
+    const ctx = el.plan.getContext("2d");
+
+    const sheetById = (id) => sheets.find((s) => s.id === id);
+    const markedCount = () => sheets.filter((s) => s.anchor).length;
+    const datum = () => sheets.find((s) => s.stays && s.anchor) || null;
+
+    function esc(text) {
+      return String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    function shortName(name) {
+      const text = String(name);
+      return text.length > 22 ? `${text.slice(0, 21)}…` : text;
+    }
+
+    // Low three-quarter view, as in the stack sketch: a broad top, a hairline
+    // edge. kx/ky are how far the far edge sits up and to the right.
+    function iso(x, y, w, d, kx, ky) {
+      return [[x, y], [x + w, y], [x + w + d * kx, y - d * ky], [x + d * kx, y - d * ky]];
+    }
+    function path(pts) {
+      return pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ") + " Z";
+    }
+    function down(pts, t) {
+      return pts.map(([x, y]) => [x, y + t]);
+    }
+
+    const cropOf = (s) => s.crop || { x: 0, y: 0, w: s.w, h: s.h };
+
+    function makeThumb(sheet) {
+      const c = cropOf(sheet);
+      const k = Math.min(1, 260 / c.w);
+      const t = document.createElement("canvas");
+      t.width = Math.max(1, Math.round(c.w * k));
+      t.height = Math.max(1, Math.round(c.h * k));
+      const g = t.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, t.width, t.height);
+      g.drawImage(sheet.canvas, c.x, c.y, c.w, c.h, 0, 0, t.width, t.height);
+      sheet.thumb = t.toDataURL("image/png");
+      sheet.thumbW = t.width;
+      sheet.thumbH = t.height;
+    }
+
+    // The stack mirrors the drawing: each plate is the page (or its cutout),
+    // placed where it sits in the plan, so sliding a page slides its plate.
+    function renderPile() {
+      if (!sheets.length) {
+        el.pile.innerHTML = "";
+        return;
+      }
+      const kx = 0.22, ky = 0.46, thick = 2.5, f = 0.5;
+      const maxW = Math.max(...sheets.map((s) => s.w));
+      const rects = sheets.map((s) => { const c = cropOf(s); return { s, x: s.x + c.x, y: s.y + c.y, w: c.w, h: c.h }; });
+      const minX = Math.min(...rects.map((r) => r.x)), maxX = Math.max(...rects.map((r) => r.x + r.w));
+      const minY = Math.min(...rects.map((r) => r.y)), maxY = Math.max(...rects.map((r) => r.y + r.h));
+      const sc = Math.min(110 / maxW, 168 / Math.max(1, maxX - minX));
+      const cxW = (minX + maxX) / 2, cyW = (minY + maxY) / 2;
+      const n = sheets.length;
+      const maxD = Math.min(60, Math.max(...rects.map((r) => r.h * sc * f)));
+      const rise = maxD * ky;
+      const gap = n > 8 ? 4 : n > 4 ? 8 : 16;
+      const step = rise + thick + gap;
+      const top = 20;
+      const height = top + rise + n * step + 28;
+      el.pile.setAttribute("viewBox", `0 0 340 ${Math.max(220, height)}`);
+      const navy = "#011C40";
+      const parts = [`<ellipse cx="235" cy="${top + rise + (n - 1) * step + thick + 10}" rx="100" ry="7" fill="rgba(1,28,64,0.08)"/>`];
+      const placed = [];
+      rects.forEach((r, i) => {
+        const sheet = r.s;
+        const rowY = top + rise + i * step;
+        const on = sheet.id === activeId;
+        const w = r.w * sc;
+        const d = Math.min(maxD, r.h * sc * f);
+        const ddep = ((r.y + r.h / 2) - cyW) * sc * f;
+        const x = 235 + (r.x + r.w / 2 - cxW) * sc - w / 2 - ddep * kx - d * kx / 2;
+        const y = rowY + ddep * ky + d * ky / 2;
+        const pts = iso(x, y, w, d, kx, ky);
+        const bot = down(pts, thick);
+        const stroke = on ? navy : "#243044";
+        const sw = on ? 1.8 : 1.1;
+        const o = pts[0], rt = pts[1], lf = pts[3];
+        const ax = rt[0] - o[0], ay = rt[1] - o[1], bx = lf[0] - o[0], by = lf[1] - o[1];
+        const tw = sheet.thumbW || 1, th = sheet.thumbH || 1;
+        const m = `matrix(${ax / tw} ${ay / tw} ${bx / th} ${by / th} ${o[0]} ${o[1]})`;
+        parts.push(`<g class="plate" data-id="${sheet.id}" role="listitem" tabindex="0" aria-label="${esc(sheet.name)}${sheet.anchor ? ", aligned" : ""}${sheet.crop ? ", cutout" : ""}">
+          <clipPath id="cp-${sheet.id}"><path d="${path(pts)}"/></clipPath>
+          <path d="${path([pts[1], pts[2], bot[2], bot[1]])}" fill="#c5ced8" stroke="${stroke}" stroke-width="0.8"/>
+          <path d="${path([pts[0], pts[1], bot[1], bot[0]])}" fill="#d5dde6" stroke="${stroke}" stroke-width="0.8"/>
+          <path d="${path(pts)}" fill="#fbfcfe"/>
+          ${sheet.thumb ? `<image href="${sheet.thumb}" width="${tw}" height="${th}" preserveAspectRatio="none" transform="${m}" clip-path="url(#cp-${sheet.id})" opacity="${on ? 1 : 0.8}"/>` : ""}
+          <path d="${path(pts)}" fill="${on ? "rgba(1,28,64,0.07)" : "none"}" stroke="${stroke}" stroke-width="${sw}" ${sheet.crop ? 'stroke-dasharray="4 2.5"' : ""}/>
+        </g>`);
+        placed.push({ sheet, on, midY: rowY - rise / 2 + 2 });
+      });
+      for (const { sheet, on, midY } of placed) {
+        const label = `${sheet.anchor ? "✓" : "○"}  ${shortName(sheet.name)}${sheet.crop ? " ✂" : ""}`;
+        const pillW = Math.min(112, label.length * 6.15 + 16);
+        const pillX = 8, pillY = midY - 11;
+        const pillStroke = on ? navy : "rgba(1,28,64,0.22)";
+        const pillFill = on ? "rgba(1,28,64,0.08)" : "#fff";
+        parts.push(`<g class="pill-hit" data-id="${sheet.id}" tabindex="0" role="button" aria-pressed="${on}">
+          <rect x="${pillX}" y="${pillY}" width="${pillW}" height="22" rx="11" fill="${pillFill}" stroke="${pillStroke}"/>
+          <text x="${pillX + pillW / 2}" y="${pillY + 15}" text-anchor="middle" fill="${navy}" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="12" font-weight="${on ? 700 : 600}">${esc(label)}</text>
+          ${sheet.stays && sheet.anchor ? `<title>Stays put</title>` : ""}
+        </g>`);
+      }
+      el.pile.innerHTML = parts.join("");
+    }
+
+    function resizePlan() {
+      const rect = el.plan.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (el.plan.width !== w || el.plan.height !== h) {
+        el.plan.width = w;
+        el.plan.height = h;
+      }
+    }
+
+    function worldToScreen(wx, wy) {
+      return [
+        (wx - cam.x) * cam.scale + el.plan.width / 2,
+        (wy - cam.y) * cam.scale + el.plan.height / 2,
+      ];
+    }
+
+    function eventWorld(event) {
+      const rect = el.plan.getBoundingClientRect();
+      const sx = (event.clientX - rect.left) * (el.plan.width / rect.width);
+      const sy = (event.clientY - rect.top) * (el.plan.height / rect.height);
+      return {
+        wx: (sx - el.plan.width / 2) / cam.scale + cam.x,
+        wy: (sy - el.plan.height / 2) / cam.scale + cam.y,
+      };
+    }
+
+    function sheetAt(wx, wy) {
+      const active = sheetById(activeId);
+      const order = active ? [active, ...sheets.filter((s) => s !== active)] : sheets;
+      for (const sheet of order) {
+        const c = cropOf(sheet);
+        if (wx >= sheet.x + c.x && wy >= sheet.y + c.y && wx <= sheet.x + c.x + c.w && wy <= sheet.y + c.y + c.h) return sheet;
+      }
+      return null;
+    }
+
+    function drawCross(wx, wy, alpha) {
+      const [sx, sy] = worldToScreen(wx, wy);
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = `rgba(148, 21, 25, ${alpha})`;
+      ctx.lineWidth = 1.5 * (window.devicePixelRatio || 1);
+      ctx.beginPath();
+      ctx.moveTo(sx - 10, sy);
+      ctx.lineTo(sx + 10, sy);
+      ctx.moveTo(sx, sy - 10);
+      ctx.lineTo(sx, sy + 10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPlan() {
+      resizePlan();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, el.plan.width, el.plan.height);
+      const active = sheetById(activeId);
+      const ghosts = sheets.filter((s) => s !== active);
+      for (const sheet of ghosts) paintSheet(sheet, aligning ? 0.72 : 0.85);
+      if (active) paintSheet(active, 1);
+      if (aligning) {
+        for (const sheet of sheets) {
+          if (!sheet.anchor) continue;
+          drawCross(sheet.x + sheet.anchor.u * sheet.w, sheet.y + sheet.anchor.v * sheet.h, sheet === active ? 1 : 0.55);
+        }
+      }
+      if (drag && drag.kind === "crop") {
+        const [x0, y0] = worldToScreen(Math.min(drag.a.wx, drag.b.wx), Math.min(drag.a.wy, drag.b.wy));
+        const [x1, y1] = worldToScreen(Math.max(drag.a.wx, drag.b.wx), Math.max(drag.a.wy, drag.b.wy));
+        ctx.save();
+        ctx.fillStyle = "rgba(1,28,64,0.08)";
+        ctx.strokeStyle = "#011C40";
+        ctx.setLineDash([6, 4]);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.restore();
+      }
+      el.stage.classList.toggle("aligning", aligning && !drag);
+      el.stage.classList.toggle("locked", locked && !aligning);
+    }
+
+    function paintSheet(sheet, alpha) {
+      const c = cropOf(sheet);
+      const [sx, sy] = worldToScreen(sheet.x + c.x, sheet.y + c.y);
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sheet.canvas, c.x, c.y, c.w, c.h, sx, sy, c.w * cam.scale, c.h * cam.scale);
+      ctx.restore();
+      if (sheet.crop && aligning) {
+        ctx.save();
+        ctx.strokeStyle = sheet.id === activeId ? "#011C40" : "rgba(1,28,64,0.4)";
+        ctx.lineWidth = (window.devicePixelRatio || 1) * 1.25;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(sx, sy, c.w * cam.scale, c.h * cam.scale);
+        ctx.restore();
+      }
+    }
+
+    function fitSheets() {
+      if (!sheets.length) return;
+      resizePlan();
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const sheet of sheets) {
+        const c = cropOf(sheet);
+        minX = Math.min(minX, sheet.x + c.x);
+        minY = Math.min(minY, sheet.y + c.y);
+        maxX = Math.max(maxX, sheet.x + c.x + c.w);
+        maxY = Math.max(maxY, sheet.y + c.y + c.h);
+      }
+      const pad = 64 * (window.devicePixelRatio || 1);
+      const w = Math.max(1, maxX - minX);
+      const h = Math.max(1, maxY - minY);
+      cam.scale = Math.min((el.plan.width - pad) / w, (el.plan.height - pad) / h);
+      cam.x = (minX + maxX) / 2;
+      cam.y = (minY + maxY) / 2;
+    }
+
+    function targets() {
+      const d = datum();
+      const next = new Map();
+      if (!d) return next;
+      const tx = d.x + d.anchor.u * d.w;
+      const ty = d.y + d.anchor.v * d.h;
+      for (const sheet of sheets) {
+        if (!sheet.anchor || sheet === d) next.set(sheet, { x: sheet.x, y: sheet.y });
+        else next.set(sheet, { x: tx - sheet.anchor.u * sheet.w, y: ty - sheet.anchor.v * sheet.h });
+      }
+      return next;
+    }
+
+    function slideTo(moves) {
+      cancelAnimationFrame(anim);
+      const from = moves.map(({ sheet }) => ({ sheet, x: sheet.x, y: sheet.y }));
+      const t0 = performance.now();
+      const step = (now) => {
+        const u = Math.min(1, (now - t0) / 420);
+        const e = 1 - (1 - u) ** 3;
+        for (let i = 0; i < from.length; i += 1) {
+          from[i].sheet.x = from[i].x + (moves[i].x - from[i].x) * e;
+          from[i].sheet.y = from[i].y + (moves[i].y - from[i].y) * e;
+        }
+        drawPlan();
+        renderPile();
+        if (u < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+    }
+
+    function nextUnmarked(after) {
+      const start = sheets.findIndex((s) => s.id === after);
+      for (let n = 1; n <= sheets.length; n += 1) {
+        const sheet = sheets[(start + n) % sheets.length];
+        if (!sheet.anchor) return sheet;
+      }
+      return null;
+    }
+
+    function selectSheet(id) {
+      activeId = id;
+      render();
+    }
+
+    function markAt(wx, wy) {
+      const hit = sheetAt(wx, wy);
+      const sheet = hit || sheetById(activeId);
+      if (!sheet) return;
+      if (hit) {
+        sheet.anchor = { u: (wx - sheet.x) / sheet.w, v: (wy - sheet.y) / sheet.h };
+      } else return;
+      if (!sheets.some((s) => s.stays)) sheet.stays = true;
+      activeId = sheet.id;
+      const next = nextUnmarked(sheet.id);
+      if (next) activeId = next.id;
+      const want = targets();
+      const moves = [];
+      for (const [page, at] of want) {
+        if (Math.hypot(page.x - at.x, page.y - at.y) > 0.5) moves.push({ sheet: page, x: at.x, y: at.y });
+      }
+      renderPile();
+      renderChrome();
+      if (moves.length) slideTo(moves);
+      else drawPlan();
+    }
+
+    function promptText() {
+      const n = markedCount();
+      const active = sheetById(activeId);
+      if (!sheets.length) return "Open a PDF.";
+      if (sheets.length < 2) return "This PDF has one page, so there is nothing to line up.";
+      if (!active) return "Open a PDF.";
+      if (n === sheets.length) return "Aligned. Check the overlay, then Done.";
+      if (!active.anchor && n === 0) return `Click a shared point on ${active.name}. That sheet stays put.`;
+      if (!active.anchor) return `Click the same point on ${active.name}.`;
+      const next = sheets.find((s) => !s.anchor);
+      return `Marked. Select ${next.name} and click the same point.`;
+    }
+
+    function renderChrome() {
+      const n = markedCount();
+      const has = sheets.length > 0;
+      el.alignBtn.disabled = !has;
+      el.alignBtn.setAttribute("aria-pressed", aligning ? "true" : "false");
+      el.mode.hidden = !aligning;
+      el.exit.hidden = !aligning;
+      el.step.textContent = !has ? "" : (n === sheets.length ? "Aligned" : `Step ${Math.min(n + 1, sheets.length)} of ${sheets.length}`);
+      el.prompt.textContent = promptText();
+      el.done.disabled = n < 2;
+      el.kicker.textContent = aligning ? "Align sheets" : "Sheets";
+      el.title.textContent = fileName || "No PDF yet";
+      el.hint.textContent = !has
+        ? "Open a PDF. Its pages appear here, spread apart so you can pick one."
+        : aligning
+          ? "Pick a sheet, then click the same place on the drawing. The first mark stays put. The others slide onto it."
+          : (locked
+            ? "These marked sheets stay together. Drag one and the others follow."
+            : "Open Align sheets to line the pages up.");
+      const showPile = has;
+      el.pileWrap.hidden = !showPile;
+      el.pileEmpty.hidden = has;
+      el.stackSub.textContent = !has ? "" : `${sheets.length} page${sheets.length === 1 ? "" : "s"}${sheets.some((s) => s.crop) ? ", with cutouts" : ""}. ${markedCount() >= 2 ? "Each plate sits where its page sits on the drawing." : "Marked pages slide into place here."}`;
+      el.levels.hidden = true;
+      if (false) {
+        el.levels.innerHTML = sheets.map((s) => `
+          <div class="lvl">
+            <strong>${esc(s.name)}</strong>
+            <em>Page ${s.page}</em>
+            ${s.anchor ? `<span class="badge">Aligned</span>` : "<span></span>"}
+          </div>`).join("") + (locked ? `<p class="lock-note">Marked pages move as one set.</p>` : "");
+      }
+      el.caption.textContent = !has
+        ? "Open a PDF. Scroll zooms, right-drag pans."
+        : aligning
+          ? "Click the point on this page. Shift-drag cuts out part of the selected page, shift-click clears it. Right-drag pans, scroll zooms."
+          : (locked ? "Drag a sheet. The other marked sheets follow." : "Align sheets to mark a shared point on each page.");
+    }
+
+    function render() {
+      renderPile();
+      drawPlan();
+      renderChrome();
+    }
+
+    function snapshot() {
+      session = sheets.map((s) => ({ id: s.id, x: s.x, y: s.y, anchor: s.anchor ? { ...s.anchor } : null, stays: s.stays, crop: s.crop ? { ...s.crop } : null }));
+    }
+
+    function enterAlign() {
+      if (!sheets.length) return;
+      snapshot();
+      aligning = true;
+      locked = false;
+      render();
+    }
+
+    function leaveAlign(keep) {
+      aligning = false;
+      if (!keep && session.length) {
+        for (const snap of session) {
+          const sheet = sheetById(snap.id);
+          if (!sheet) continue;
+          sheet.x = snap.x;
+          sheet.y = snap.y;
+          sheet.anchor = snap.anchor ? { ...snap.anchor } : null;
+          sheet.stays = snap.stays;
+          sheet.crop = snap.crop ? { ...snap.crop } : null;
+          makeThumb(sheet);
+        }
+        locked = false;
+      } else {
+        locked = markedCount() >= 2;
+        snapshot();
+      }
+      render();
+    }
+
+    async function renderPage(pdf, index) {
+      const page = await pdf.getPage(index);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(1.6, 1400 / Math.max(base.width, base.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext("2d");
+      await page.render({ canvasContext: context, viewport }).promise;
+      return canvas;
+    }
+
+    async function openFile(file) {
+      el.openBtn.disabled = true;
+      el.caption.textContent = "Opening the PDF…";
+      try {
+        const data = await file.arrayBuffer();
+        const pdf = await pdfjs.getDocument({ data }).promise;
+        let labels = [];
+        try { labels = (await pdf.getPageLabels()) || []; } catch { labels = []; }
+        const next = [];
+        for (let i = 1; i <= pdf.numPages; i += 1) {
+          el.caption.textContent = `Reading page ${i} of ${pdf.numPages}…`;
+          const canvas = await renderPage(pdf, i);
+          const name = labels[i - 1] || `Page ${i}`;
+          next.push({
+            id: `p${i}`,
+            page: i,
+            name,
+            canvas,
+            w: canvas.width,
+            h: canvas.height,
+            x: 0,
+            y: 0,
+            anchor: null,
+            stays: false,
+            crop: null,
+          });
+          makeThumb(next[next.length - 1]);
+        }
+        sheets.splice(0, sheets.length, ...next);
+        fileName = file.name;
+        activeId = sheets[0]?.id || null;
+        aligning = true;
+        locked = false;
+        snapshot();
+        fitSheets();
+        render();
+      } catch (error) {
+        el.caption.textContent = error?.message || "That PDF could not be opened.";
+      } finally {
+        el.openBtn.disabled = false;
+        el.file.value = "";
+      }
+    }
+
+    el.pile.addEventListener("click", (event) => {
+      const node = event.target.closest("[data-id]");
+      if (!node) return;
+      selectSheet(node.dataset.id);
+    });
+    el.pile.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const node = event.target.closest("[data-id]");
+      if (!node) return;
+      event.preventDefault();
+      selectSheet(node.dataset.id);
+    });
+
+    el.plan.addEventListener("pointerdown", (event) => {
+      if (event.button === 1 || event.button === 2 || event.altKey) {
+        drag = { kind: "pan", x: event.clientX, y: event.clientY, camX: cam.x, camY: cam.y };
+        el.stage.classList.add("dragging");
+        el.plan.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (event.button !== 0 || !sheets.length) return;
+      if (event.shiftKey && aligning && sheetById(activeId)) {
+        const sheet = sheetById(activeId);
+        const p = eventWorld(event);
+        drag = { kind: "crop", sheet, a: p, b: p };
+        el.stage.classList.add("dragging");
+        el.plan.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (locked && !aligning) {
+        const movers = sheets.filter((s) => s.anchor);
+        const group = (movers.length ? movers : sheets);
+        drag = {
+          kind: "group",
+          x: event.clientX,
+          y: event.clientY,
+          movers: group.map((sheet) => ({ sheet, x: sheet.x, y: sheet.y })),
+        };
+        el.stage.classList.add("dragging");
+        el.plan.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (!aligning) return;
+      const { wx, wy } = eventWorld(event);
+      markAt(wx, wy);
+    });
+    el.plan.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      if (drag.kind === "crop") { drag.b = eventWorld(event); drawPlan(); return; }
+      const rect = el.plan.getBoundingClientRect();
+      const sx = (event.clientX - drag.x) * (el.plan.width / rect.width);
+      const sy = (event.clientY - drag.y) * (el.plan.height / rect.height);
+      if (drag.kind === "pan") {
+        cam.x = drag.camX - sx / cam.scale;
+        cam.y = drag.camY - sy / cam.scale;
+      } else {
+        const dx = sx / cam.scale;
+        const dy = sy / cam.scale;
+        for (const item of drag.movers) {
+          item.sheet.x = item.x + dx;
+          item.sheet.y = item.y + dy;
+        }
+      }
+      drawPlan();
+      if (drag.kind === "group") renderPile();
+    });
+    function endDrag() {
+      if (drag && drag.kind === "crop") {
+        const { sheet, a, b } = drag;
+        const x0 = Math.max(0, Math.min(a.wx, b.wx) - sheet.x), y0 = Math.max(0, Math.min(a.wy, b.wy) - sheet.y);
+        const x1 = Math.min(sheet.w, Math.max(a.wx, b.wx) - sheet.x), y1 = Math.min(sheet.h, Math.max(a.wy, b.wy) - sheet.y);
+        const tiny = (x1 - x0) * cam.scale < 12 || (y1 - y0) * cam.scale < 12;
+        sheet.crop = tiny ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        makeThumb(sheet);
+        drag = null;
+        el.stage.classList.remove("dragging");
+        render();
+        return;
+      }
+      drag = null;
+      el.stage.classList.remove("dragging");
+      drawPlan();
+    }
+    el.plan.addEventListener("pointerup", endDrag);
+    el.plan.addEventListener("pointercancel", endDrag);
+    el.plan.addEventListener("contextmenu", (event) => event.preventDefault());
+    el.plan.addEventListener("wheel", (event) => {
+      if (!sheets.length) return;
+      event.preventDefault();
+      const { wx, wy } = eventWorld(event);
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      const next = Math.min(8, Math.max(0.05, cam.scale * factor));
+      cam.x = wx - (wx - cam.x) * (cam.scale / next);
+      cam.y = wy - (wy - cam.y) * (cam.scale / next);
+      cam.scale = next;
+      drawPlan();
+    }, { passive: false });
+
+    el.openBtn.addEventListener("click", () => el.file.click());
+    el.file.addEventListener("change", () => {
+      const file = el.file.files?.[0];
+      if (file) openFile(file);
+    });
+    el.alignBtn.addEventListener("click", () => { if (!aligning) enterAlign(); });
+    el.cancel.addEventListener("click", () => leaveAlign(false));
+    el.exit.addEventListener("click", () => leaveAlign(false));
+    el.done.addEventListener("click", () => { if (markedCount() >= 2) leaveAlign(true); });
+    window.addEventListener("resize", () => drawPlan());
+
+    render();
+  </script>
+</body>
+</html>

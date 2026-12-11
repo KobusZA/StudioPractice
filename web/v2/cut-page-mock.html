@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StudioPractice — cut page (mock)</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg-primary); color: var(--ink); font-family: var(--font-ui); font-size: 14px; }
+    button, select, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    .app { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh; }
+    .note {
+      display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+      padding: 8px 14px; background: var(--chrome); color: #f3eee4; font-size: 12px; line-height: 1.45;
+    }
+    .note strong { font-family: var(--font-display); font-weight: 560; font-size: 14px; white-space: nowrap; }
+    .note span { opacity: 0.9; max-width: 980px; }
+
+    .ribbon {
+      display: flex; align-items: stretch; min-height: 72px;
+      background: #fff; border-bottom: 1px solid var(--hairline-strong);
+    }
+    .tab { display: flex; align-items: center; padding: 0 16px; background: var(--pine); color: #fff; font-weight: 700; font-size: 13px; }
+    .group { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 6px 12px 4px; border-right: 1px solid var(--hairline); }
+    .group .row { display: flex; gap: 6px; }
+    .group button, .mode-exit button {
+      height: 28px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: #fff; font-size: 13px;
+    }
+    .group button[aria-pressed="true"] { background: var(--copper-tint-8); border-color: var(--copper); color: var(--copper); font-weight: 700; }
+    .glabel { margin-top: 4px; font-size: 11px; color: var(--ink-muted); }
+    .mode { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 12px; }
+    .prompt { min-width: 0; color: var(--ink-soft); }
+    .mode-exit { margin-left: auto; display: flex; gap: 6px; flex-shrink: 0; }
+    .mode-exit button.primary { background: var(--copper); border-color: var(--copper); color: #fff; font-weight: 700; }
+
+    .workspace { display: grid; grid-template-columns: 360px minmax(0, 1fr); min-height: 0; }
+    .panel { display: flex; flex-direction: column; min-height: 0; background: #fff; border-right: 1px solid var(--hairline-strong); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--chrome); color: #fff; }
+    .panel-head .kicker { margin: 0 0 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.62); }
+    .panel-head h2 { margin: 0; font-size: 13px; font-weight: 700; word-break: break-all; }
+    .panel-head .sub { margin: 2px 0 0; font-size: 12px; color: rgba(255,255,255,0.75); }
+    .scroll { flex: 1; min-height: 0; overflow: auto; }
+    .lvl { padding: 12px 12px 2px; font-family: var(--font-display); font-weight: 560; font-size: 16px; }
+    .lvl em { font-style: normal; font-family: var(--font-ui); font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-left: 6px; }
+    .row { border-bottom: 1px solid var(--hairline); }
+    .row-main {
+      display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; align-items: center;
+      width: 100%; padding: 8px 12px; border: 0; background: #fff; text-align: left;
+    }
+    .row.open .row-main { background: var(--navy-tint-8); }
+    .row-main:hover { background: var(--bg-primary); }
+    .row.open .row-main:hover { background: var(--navy-tint-8); }
+    .row img { width: 72px; height: 48px; object-fit: contain; background: #e7e2d6; border: 1px solid var(--hairline-strong); display: block; }
+    .row .name { display: block; font-weight: 650; font-size: 13px; }
+    .row .meta { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+    .editor {
+      display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: center;
+      padding: 4px 12px 12px; background: var(--navy-tint-8);
+    }
+    .editor .ed-title { grid-column: 1 / -1; margin: 0; font-weight: 700; font-size: 13px; }
+    .editor label { font-size: 12px; color: var(--ink-soft); }
+    .editor select, .editor input[type="number"] {
+      height: 28px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: #fff; padding: 0 6px;
+    }
+    .editor input[type="number"] { width: 72px; }
+    .editor .op { display: flex; align-items: center; gap: 8px; }
+    .editor input[type="range"] { flex: 1; accent-color: var(--navy); }
+    .editor .act { height: 28px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: #fff; font-size: 13px; font-weight: 650; }
+    .editor .act[aria-pressed="true"] { background: var(--copper-tint-8); border-color: var(--copper); color: var(--copper); }
+    .editor .act.danger { color: var(--copper); }
+    .ed-note { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+    .legend { margin: 0; padding: 8px 12px 12px; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+
+    .stage { position: relative; min-width: 0; min-height: 0; background: #e7e2d6; }
+    .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    .stage[data-tool="cut"], .stage[data-tool="align"] { cursor: crosshair; }
+    .stage[data-tool="drag"] { cursor: grabbing; }
+    .caption {
+      position: absolute; left: 12px; bottom: 12px; margin: 0; max-width: calc(100% - 24px);
+      padding: 4px 8px; background: rgba(255,255,255,0.92); border: 1px solid var(--hairline);
+      font-size: 12px; color: var(--ink-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="note">
+      <strong>Cut page — mock</strong>
+      <span>Cut replaces Split page. These are fake PDF pages, not a file. On Ground floor plan the house is straight and the garage sits at 18°. Click two corners around each, then Enter. The page stays, with those boxes empty, and each box is its own sheet. Scale and rotation belong to the sheet on screen. Align clicks the same point on each. Delete puts one box back. There is no Join.</span>
+    </div>
+    <div class="ribbon">
+      <div class="tab">Sheet</div>
+      <div class="group">
+        <span class="row">
+          <button type="button" id="cut-btn">Cut</button>
+          <button type="button" id="align-btn">Align sheets</button>
+          <button type="button" id="fit-btn">Fit</button>
+        </span>
+        <span class="glabel">Page</span>
+      </div>
+      <div class="mode">
+        <span class="prompt" id="prompt"></span>
+        <span class="mode-exit" id="mode-exit" hidden>
+          <button type="button" id="cancel">Cancel</button>
+          <button type="button" class="primary" id="done">Done</button>
+        </span>
+      </div>
+    </div>
+    <div class="workspace">
+      <aside class="panel" aria-label="Sheets">
+        <div class="panel-head">
+          <div>
+            <p class="kicker">Underlay</p>
+            <h2>26_48_ERF 23-214 RIVERGLEN.pdf</h2>
+            <p class="sub" id="head-sub"></p>
+          </div>
+        </div>
+        <div class="scroll" id="scroll"></div>
+      </aside>
+      <section class="stage" id="stage" data-tool="select">
+        <canvas id="plan" aria-label="Plan"></canvas>
+        <p class="caption" id="caption"></p>
+      </section>
+    </div>
+  </div>
+  <script>
+    const PW = 840, PH = 560;
+    const LEVELS = ["00 BSMT", "01 GFL", "02 FFL", "03 ROOF"];
+    const SCALES = [50, 100, 200, 500];
+    const HINT = "Click two corners around a drawing. Mark as many as you need, then Enter. Esc cancels.";
+
+    const pages = [];
+    let cuts = [];
+    let selected = "p2";
+    let viewedLevel = "01 GFL";
+    let tool = "select";
+    let draft = null;
+    let align = null;
+    let drag = null;
+    let pan = null;
+    let status = "Select Ground floor plan, then Cut. The page stays up after Enter.";
+    const cam = { x: PW / 2, y: PH / 2, k: 1 };
+
+    const plan = document.getElementById("plan");
+    const ctx = plan.getContext("2d");
+    const stage = document.getElementById("stage");
+
+    function sheetById(id) {
+      return pages.find((p) => p.id === id) || cuts.find((c) => c.id === id) || null;
+    }
+    function stageSheets() {
+      return [...pages, ...cuts]
+        .filter((s) => s.level === viewedLevel)
+        .sort((a, b) => a.order - b.order);
+    }
+    function mppOf(sheet) {
+      return (sheet.printed / 100) * 0.02;
+    }
+    function worldOf(sheet, u, v) {
+      const s = sheet.printed / 100;
+      const th = (sheet.rotation * Math.PI) / 180;
+      const dx = u - sheet.au;
+      const dy = v - sheet.av;
+      const c = Math.cos(th);
+      const sn = Math.sin(th);
+      return {
+        x: sheet.wx + (dx * c - dy * sn) * s,
+        y: sheet.wy + (dy * c + dx * sn) * s,
+      };
+    }
+    function localOf(sheet, wx, wy) {
+      const s = sheet.printed / 100;
+      const th = (sheet.rotation * Math.PI) / 180;
+      const dx = (wx - sheet.wx) / s;
+      const dy = (wy - sheet.wy) / s;
+      const c = Math.cos(th);
+      const sn = Math.sin(th);
+      return { u: dx * c + dy * sn + sheet.au, v: -dx * sn + dy * c + sheet.av };
+    }
+    function hit(sheet, wx, wy) {
+      const p = localOf(sheet, wx, wy);
+      return p.u >= 0 && p.v >= 0 && p.u <= sheet.pw && p.v <= sheet.ph;
+    }
+    function topSheet(wx, wy) {
+      const list = stageSheets();
+      for (let i = list.length - 1; i >= 0; i--) if (hit(list[i], wx, wy)) return list[i];
+      return null;
+    }
+    function worldFromEvent(e) {
+      const r = plan.getBoundingClientRect();
+      return {
+        x: (e.clientX - r.left - r.width / 2) / cam.k + cam.x,
+        y: (e.clientY - r.top - r.height / 2) / cam.k + cam.y,
+      };
+    }
+    function worldToScreen(wx, wy) {
+      const r = plan.getBoundingClientRect();
+      return {
+        x: (wx - cam.x) * cam.k + r.width / 2,
+        y: (wy - cam.y) * cam.k + r.height / 2,
+      };
+    }
+    function esc(text) {
+      return String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    function columnMark(g, x, y) {
+      g.save();
+      g.strokeStyle = "#111";
+      g.lineWidth = 1.5;
+      g.strokeRect(x, y, 14, 14);
+      g.beginPath();
+      g.moveTo(x, y); g.lineTo(x + 14, y + 14);
+      g.moveTo(x + 14, y); g.lineTo(x, y + 14);
+      g.stroke();
+      g.restore();
+    }
+    function frame(g, sheetNo, title) {
+      g.strokeStyle = "#243044";
+      g.lineWidth = 1.5;
+      g.strokeRect(8, 8, PW - 16, PH - 16);
+      g.strokeRect(PW - 176, PH - 78, 160, 62);
+      g.fillStyle = "#243044";
+      g.font = "bold 12px sans-serif";
+      g.fillText(title, PW - 166, PH - 52);
+      g.font = "10px sans-serif";
+      g.fillText("RIVERGLEN  ERF 23-214", PW - 166, PH - 36);
+      g.fillText("Sheet " + sheetNo + " of 3", PW - 166, PH - 22);
+    }
+    function paintGround(g) {
+      frame(g, 2, "GROUND FLOOR");
+      g.save();
+      g.translate(40, 36);
+      g.strokeStyle = "#1a1a1a";
+      g.lineWidth = 3;
+      g.strokeRect(0, 0, 300, 210);
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(130, 0); g.lineTo(130, 120);
+      g.moveTo(0, 120); g.lineTo(200, 120);
+      g.moveTo(200, 70); g.lineTo(200, 210);
+      g.moveTo(200, 70); g.lineTo(300, 70);
+      g.stroke();
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(130, 120, 22, -Math.PI / 2, 0);
+      g.stroke();
+      g.fillStyle = "#333";
+      g.font = "13px sans-serif";
+      g.fillText("LOUNGE", 28, 52);
+      g.fillText("KITCHEN", 148, 40);
+      g.fillText("ENTRY", 36, 168);
+      columnMark(g, 228, 92);
+      g.font = "9px sans-serif";
+      g.fillText("COL", 226, 122);
+      g.restore();
+
+      g.save();
+      g.translate(530, 300);
+      g.rotate((18 * Math.PI) / 180);
+      g.translate(-120, -75);
+      g.strokeStyle = "#1a1a1a";
+      g.lineWidth = 3;
+      g.strokeRect(0, 0, 240, 150);
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(0, 78); g.lineTo(150, 78); g.lineTo(150, 150);
+      g.moveTo(150, 40); g.lineTo(240, 40);
+      g.stroke();
+      g.fillStyle = "#333";
+      g.font = "13px sans-serif";
+      g.fillText("GARAGE", 16, 36);
+      g.fillText("STORE", 164, 28);
+      columnMark(g, 96, 88);
+      g.font = "9px sans-serif";
+      g.fillText("COL", 94, 116);
+      g.restore();
+
+      g.fillStyle = "#243044";
+      g.font = "bold 12px sans-serif";
+      g.fillText("NOTES", 700, 44);
+      g.font = "11px sans-serif";
+      ["1  Dims in millimetres", "2  Verify on site", "3  FFL ±0.000", "4  Roof by others"].forEach((line, i) => {
+        g.fillText(line, 700, 66 + i * 16);
+      });
+      g.fillText("SCALE 1:100", 40, 520);
+    }
+    function paintFirst(g) {
+      frame(g, 3, "FIRST FLOOR");
+      g.save();
+      g.translate(64, 70);
+      g.strokeStyle = "#1a1a1a";
+      g.lineWidth = 3;
+      g.strokeRect(0, 0, 340, 200);
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(170, 0); g.lineTo(170, 200);
+      g.moveTo(0, 110); g.lineTo(170, 110);
+      g.stroke();
+      g.fillStyle = "#333";
+      g.font = "13px sans-serif";
+      g.fillText("BED 1", 36, 48);
+      g.fillText("BED 2", 200, 48);
+      g.fillText("BATH", 48, 156);
+      columnMark(g, 148, 86);
+      g.restore();
+      g.fillStyle = "#243044";
+      g.font = "bold 12px sans-serif";
+      g.fillText("NOTES", 700, 44);
+      g.font = "11px sans-serif";
+      g.fillText("1  First floor over ground", 700, 66);
+      g.fillText("SCALE 1:100", 64, 500);
+    }
+    function paintCover(g) {
+      frame(g, 1, "COVER");
+      g.fillStyle = "#243044";
+      g.font = "bold 32px Georgia, serif";
+      g.fillText("RIVERGLEN", 56, 200);
+      g.font = "16px sans-serif";
+      g.fillText("New dwelling · ERF 23-214", 56, 232);
+      g.fillText("Issue for approval", 56, 258);
+    }
+
+    function makePage(spec, paint) {
+      const src = document.createElement("canvas");
+      src.width = PW;
+      src.height = PH;
+      const g = src.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, PW, PH);
+      paint(g);
+      pages.push({
+        id: spec.id,
+        kind: "page",
+        n: spec.n,
+        name: spec.name,
+        plan: spec.plan,
+        level: spec.level,
+        order: spec.n * 10,
+        pw: PW,
+        ph: PH,
+        au: PW / 2,
+        av: PH / 2,
+        wx: PW / 2,
+        wy: PH / 2,
+        printed: 100,
+        rotation: 0,
+        opacity: 100,
+        cutCount: 0,
+        src,
+        mark: null,
+      });
+    }
+    makePage({ id: "p1", n: 1, name: "Cover", plan: false, level: null }, paintCover);
+    makePage({ id: "p2", n: 2, name: "Ground floor plan", plan: true, level: "01 GFL" }, paintGround);
+    makePage({ id: "p3", n: 3, name: "First floor plan", plan: true, level: "02 FFL" }, paintFirst);
+
+    function holedCanvas(page) {
+      const key = cuts
+        .filter((c) => c.pageId === page.id)
+        .map((c) => c.id + ":" + [c.crop.x, c.crop.y, c.crop.w, c.crop.h].join(","))
+        .join("|");
+      if (page.holeKey === key && page.holed) return page.holed;
+      const c = document.createElement("canvas");
+      c.width = page.pw;
+      c.height = page.ph;
+      const g = c.getContext("2d");
+      g.drawImage(page.src, 0, 0);
+      const mine = cuts.filter((cut) => cut.pageId === page.id);
+      if (mine.length) {
+        g.globalCompositeOperation = "destination-out";
+        for (const cut of mine) g.fillRect(cut.crop.x, cut.crop.y, cut.crop.w, cut.crop.h);
+        g.globalCompositeOperation = "source-over";
+        g.strokeStyle = "rgba(1,28,64,0.55)";
+        g.setLineDash([6, 4]);
+        g.lineWidth = 2;
+        for (const cut of mine) g.strokeRect(cut.crop.x + 1, cut.crop.y + 1, cut.crop.w - 2, cut.crop.h - 2);
+      }
+      page.holed = c;
+      page.holeKey = key;
+      return c;
+    }
+    function thumbURL(sheet) {
+      const tw = 144, th = 96;
+      const c = document.createElement("canvas");
+      c.width = tw;
+      c.height = th;
+      const g = c.getContext("2d");
+      g.fillStyle = "#e7e2d6";
+      g.fillRect(0, 0, tw, th);
+      const src = sheet.kind === "page" ? holedCanvas(sheet) : sheet.src;
+      const k = Math.min(tw / src.width, th / src.height);
+      const w = src.width * k;
+      const h = src.height * k;
+      g.drawImage(src, (tw - w) / 2, (th - h) / 2, w, h);
+      return c.toDataURL("image/png");
+    }
+    function metaText(sheet) {
+      if (sheet.kind === "page") {
+        const n = cuts.filter((c) => c.pageId === sheet.id).length;
+        return "page " + sheet.n + (n ? " · " + n + (n === 1 ? " cut" : " cuts") : "");
+      }
+      return "1:" + sheet.printed + " · " + sheet.rotation + "° · " + sheet.crop.w + "×" + sheet.crop.h;
+    }
+
+    function cropFrom(page, a, b) {
+      let x = Math.min(a.u, b.u);
+      let y = Math.min(a.v, b.v);
+      let r = Math.max(a.u, b.u);
+      let btm = Math.max(a.v, b.v);
+      x = Math.max(0, x);
+      y = Math.max(0, y);
+      r = Math.min(page.pw, r);
+      btm = Math.min(page.ph, btm);
+      const w = Math.round(r - x);
+      const h = Math.round(btm - y);
+      if (w < 12 || h < 12) return null;
+      return { x: Math.round(x), y: Math.round(y), w, h };
+    }
+    function addCut(page, crop) {
+      page.cutCount += 1;
+      const au = crop.w / 2;
+      const av = crop.h / 2;
+      const at = worldOf(page, crop.x + au, crop.y + av);
+      const src = document.createElement("canvas");
+      src.width = crop.w;
+      src.height = crop.h;
+      src.getContext("2d").drawImage(page.src, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+      const cut = {
+        id: "c" + page.id + "-" + page.cutCount,
+        kind: "cut",
+        pageId: page.id,
+        seq: page.cutCount,
+        name: page.name + " · " + page.cutCount,
+        order: page.order + page.cutCount / 100,
+        crop,
+        pw: crop.w,
+        ph: crop.h,
+        au,
+        av,
+        wx: at.x,
+        wy: at.y,
+        printed: page.printed,
+        rotation: page.rotation,
+        opacity: page.opacity,
+        level: page.level,
+        src,
+        mark: null,
+      };
+      cuts.push(cut);
+      return cut;
+    }
+
+    function canCut(sheet) {
+      return Boolean(sheet && sheet.kind === "page" && sheet.plan && sheet.level);
+    }
+    function startCut() {
+      if (tool === "align") return;
+      if (tool === "cut") {
+        cancelCut();
+        return;
+      }
+      const sheet = sheetById(selected);
+      if (!canCut(sheet)) {
+        status = sheet && sheet.kind === "cut"
+          ? "Cut starts from the whole page. A cut sheet is not cut again."
+          : sheet && sheet.plan && !sheet.level
+            ? "Put this page on a level before cutting it."
+            : "Show a plan page to cut it.";
+        render();
+        return;
+      }
+      tool = "cut";
+      align = null;
+      draft = { pageId: sheet.id, crops: [], a: null, b: null };
+      status = HINT;
+      render();
+    }
+    function cancelCut() {
+      draft = null;
+      tool = "select";
+      status = "Cut cancelled. Cuts already made stay.";
+      render();
+    }
+    function commitCuts() {
+      if (tool !== "cut" || !draft) return;
+      if (!draft.crops.length) {
+        status = "Mark a drawing, then press Enter.";
+        syncChrome();
+        return;
+      }
+      const page = sheetById(draft.pageId);
+      const made = draft.crops.map((crop) => addCut(page, crop));
+      draft = null;
+      tool = "select";
+      selected = page.id;
+      viewedLevel = page.level;
+      status = made.length === 1
+        ? "One cut. The page stays on this level, with that box empty. Drag the piece, or change its scale."
+        : made.length + " cuts. The page stays on this level. Each box is its own sheet.";
+      render();
+    }
+    function deleteCut(id) {
+      const cut = cuts.find((c) => c.id === id);
+      if (!cut) return;
+      cuts = cuts.filter((c) => c.id !== id);
+      if (selected === id) selected = cut.pageId;
+      status = "That box is back on the page. The other cuts stay.";
+      render();
+    }
+    function startAlign() {
+      if (tool === "cut") {
+        draft = null;
+      }
+      if (tool === "align") {
+        tool = "select";
+        align = null;
+        status = "Align closed. The sheets stay where you put them.";
+        render();
+        return;
+      }
+      tool = "align";
+      draft = null;
+      align = null;
+      status = "Click the same place on each sheet. The first mark stays put. Scale and rotation are left alone.";
+      render();
+    }
+    function alignClick(wx, wy) {
+      const sheet = topSheet(wx, wy);
+      if (!sheet) return;
+      const local = localOf(sheet, wx, wy);
+      if (!align) {
+        align = { wx, wy, fromId: sheet.id };
+        sheet.mark = local;
+        status = "First mark stays on " + sheet.name + ". Click that place on the next sheet.";
+      } else if (sheet.id === align.fromId) {
+        sheet.mark = local;
+        align = { wx, wy, fromId: sheet.id };
+        status = "First mark stays on " + sheet.name + ". Click that place on the next sheet.";
+      } else {
+        const now = worldOf(sheet, local.u, local.v);
+        sheet.wx += align.wx - now.x;
+        sheet.wy += align.wy - now.y;
+        sheet.mark = local;
+        status = sheet.name + " moved onto the mark. Its scale and rotation are unchanged.";
+      }
+      render();
+    }
+    function selectSheet(id) {
+      const sheet = sheetById(id);
+      if (!sheet) return;
+      if (tool === "cut" && draft && sheet.id !== draft.pageId) {
+        draft = null;
+        tool = "select";
+        status = "Cut cancelled. Cuts already made stay.";
+      }
+      selected = sheet.id;
+      if (sheet.level !== viewedLevel) {
+        viewedLevel = sheet.level;
+        fitView();
+      }
+      render();
+    }
+
+    function editorHtml(sheet) {
+      const scaleOpts = SCALES.map((n) => `<option value="${n}" ${sheet.printed === n ? "selected" : ""}>1:${n}</option>`).join("");
+      const levelOpts = LEVELS.map((f) => `<option value="${esc(f)}" ${sheet.level === f ? "selected" : ""}>${esc(f)}</option>`).join("")
+        + `<option value="" ${sheet.level ? "" : "selected"}>Not used</option>`;
+      const cutsOnPage = cuts.filter((c) => c.pageId === (sheet.kind === "page" ? sheet.id : sheet.pageId));
+      let action = "";
+      let note = "";
+      if (sheet.kind === "page" && sheet.plan) {
+        const pressed = tool === "cut" && draft && draft.pageId === sheet.id;
+        action = `<label>Page</label><div><button type="button" class="act" data-cut ${sheet.level ? "" : "disabled"} aria-pressed="${pressed ? "true" : "false"}">Cut</button></div>`;
+        note = cutsOnPage.length
+          ? "Each box is its own sheet. The page stays, with those rectangles empty. Delete a cut to put that piece back. There is no Join."
+          : "Cut boxes a drawing on this page. One box is enough. The page stays on this level, and each box becomes a sheet with its own scale and rotation.";
+      } else if (sheet.kind === "cut") {
+        action = `<label>Cut</label><div><button type="button" class="act danger" data-del="${sheet.id}">Delete</button></div>`;
+        note = "This piece is its own sheet. It can be scaled, rotated, and moved on its own. Delete puts this rectangle back on the page.";
+      } else {
+        note = "Cover is not a plan page, so it is not cut.";
+      }
+      return `<div class="editor">
+        <p class="ed-title">${esc(sheet.name)}</p>
+        <label for="lv-${sheet.id}">Level</label>
+        <select id="lv-${sheet.id}" data-field="level">${levelOpts}</select>
+        <label for="op-${sheet.id}">Opacity</label>
+        <div class="op"><input id="op-${sheet.id}" type="range" min="15" max="100" data-field="opacity" value="${sheet.opacity}" /><output>${sheet.opacity}%</output></div>
+        <label for="sc-${sheet.id}">Scale</label>
+        <select id="sc-${sheet.id}" data-field="scale">${scaleOpts}</select>
+        <label for="rot-${sheet.id}">Rotation</label>
+        <div class="op">
+          <input id="rot-${sheet.id}" type="range" min="-180" max="180" data-field="rotation" value="${sheet.rotation}" />
+          <input type="number" min="-180" max="180" data-field="rotation" value="${sheet.rotation}" aria-label="Rotation degrees" />
+        </div>
+        ${action}
+        <p class="ed-note">${note} ${mppOf(sheet).toFixed(3)} m per pixel on this sheet only.</p>
+      </div>`;
+    }
+    function listHtml() {
+      const all = [...pages, ...cuts];
+      const groups = LEVELS.map((name) => ({ name, items: all.filter((s) => s.level === name) }));
+      const unused = all.filter((s) => !s.level);
+      if (unused.length) groups.push({ name: "Not used", items: unused });
+      const parts = [];
+      for (const group of groups) {
+        if (!group.items.length) continue;
+        group.items.sort((a, b) => a.order - b.order);
+        parts.push(`<div class="lvl">${esc(group.name)} <em>${group.items.length}</em></div>`);
+        for (const sheet of group.items) {
+          const open = sheet.id === selected;
+          parts.push(`<div class="row ${open ? "open" : ""}">
+            <button type="button" class="row-main" data-id="${sheet.id}">
+              <img src="${thumbURL(sheet)}" alt="" />
+              <span><span class="name">${esc(sheet.name)}</span><span class="meta" data-meta="${sheet.id}">${esc(metaText(sheet))}</span></span>
+            </button>
+            ${open ? editorHtml(sheet) : ""}
+          </div>`);
+        }
+      }
+      parts.push(`<p class="legend">The page stays in the list. Gray in its thumbnail is a cut. A cut row is that piece, and it does not share scale or rotation with the others.</p>`);
+      return parts.join("");
+    }
+    function cutCaption() {
+      if (tool !== "cut" || !draft) return "";
+      if (draft.a) return (draft.crops.length ? draft.crops.length + " marked. " : "") + "Click the opposite corner.";
+      if (!draft.crops.length) return "Click the first corner of a box.";
+      return draft.crops.length + (draft.crops.length === 1 ? " box marked. " : " boxes marked. ") + "Click another, or press Enter.";
+    }
+    function syncChrome() {
+      const sheet = sheetById(selected);
+      const cutBtn = document.getElementById("cut-btn");
+      const alignBtn = document.getElementById("align-btn");
+      cutBtn.setAttribute("aria-pressed", tool === "cut" ? "true" : "false");
+      alignBtn.setAttribute("aria-pressed", tool === "align" ? "true" : "false");
+      cutBtn.disabled = tool === "align";
+      cutBtn.title = sheet && sheet.kind === "cut"
+        ? "Cut starts from the whole page. A cut sheet is not cut again."
+        : HINT;
+      const busy = tool === "cut" || tool === "align";
+      document.getElementById("mode-exit").hidden = !busy;
+      document.getElementById("done").disabled = tool === "cut" && !(draft && draft.crops.length);
+      document.getElementById("prompt").textContent = tool === "cut" ? HINT : status;
+      const floor = viewedLevel || "Not used";
+      const extra = cutCaption();
+      document.getElementById("caption").textContent = extra
+        ? floor + " · " + extra
+        : floor + " · " + stageSheets().length + (stageSheets().length === 1 ? " sheet" : " sheets") + ". Drag one to move it.";
+      stage.dataset.tool = drag ? "drag" : tool;
+      const n = pages.length + cuts.length;
+      document.getElementById("head-sub").textContent = n === pages.length
+        ? "1 PDF · " + pages.length + " pages"
+        : "1 PDF · " + pages.length + " pages · " + n + " sheets";
+    }
+    function render() {
+      const sc = document.getElementById("scroll");
+      const top = sc.scrollTop;
+      sc.innerHTML = listHtml();
+      sc.scrollTop = top;
+      syncChrome();
+      draw();
+    }
+
+    function fitView() {
+      const list = stageSheets();
+      const r = plan.getBoundingClientRect();
+      if (!list.length || r.width < 2) return;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const sheet of list) {
+        for (const [u, v] of [[0, 0], [sheet.pw, 0], [sheet.pw, sheet.ph], [0, sheet.ph]]) {
+          const p = worldOf(sheet, u, v);
+          minX = Math.min(minX, p.x);
+          minY = Math.min(minY, p.y);
+          maxX = Math.max(maxX, p.x);
+          maxY = Math.max(maxY, p.y);
+        }
+      }
+      cam.k = Math.min((r.width - 64) / (maxX - minX), (r.height - 64) / (maxY - minY));
+      cam.x = (minX + maxX) / 2;
+      cam.y = (minY + maxY) / 2;
+    }
+
+    function withSheet(sheet, drawFn) {
+      ctx.save();
+      ctx.translate(sheet.wx, sheet.wy);
+      ctx.rotate((sheet.rotation * Math.PI) / 180);
+      ctx.scale(sheet.printed / 100, sheet.printed / 100);
+      ctx.globalAlpha = sheet.opacity / 100;
+      drawFn();
+      ctx.restore();
+    }
+    function drawDraft() {
+      const page = sheetById(draft.pageId);
+      if (!page) return;
+      const crops = draft.crops.slice();
+      if (draft.a && draft.b) {
+        const live = cropFrom(page, draft.a, draft.b);
+        if (live) crops.push(live);
+      }
+      ctx.save();
+      ctx.lineWidth = 1.5 / cam.k;
+      ctx.setLineDash([6 / cam.k, 4 / cam.k]);
+      ctx.font = `700 ${13 / cam.k}px sans-serif`;
+      crops.forEach((crop, index) => {
+        const pts = [
+          [crop.x, crop.y],
+          [crop.x + crop.w, crop.y],
+          [crop.x + crop.w, crop.y + crop.h],
+          [crop.x, crop.y + crop.h],
+        ].map(([u, v]) => worldOf(page, u, v));
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = "rgba(1,28,64,0.08)";
+        ctx.strokeStyle = "#011C40";
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#011C40";
+        ctx.fillText(String(index + 1), pts[0].x + 6 / cam.k, pts[0].y + 16 / cam.k);
+      });
+      ctx.restore();
+    }
+    function draw() {
+      const r = plan.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      const dpr = devicePixelRatio || 1;
+      plan.width = Math.max(1, Math.round(r.width * dpr));
+      plan.height = Math.max(1, Math.round(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#e7e2d6";
+      ctx.fillRect(0, 0, r.width, r.height);
+      ctx.save();
+      ctx.translate(r.width / 2, r.height / 2);
+      ctx.scale(cam.k, cam.k);
+      ctx.translate(-cam.x, -cam.y);
+      const list = stageSheets();
+      for (const sheet of list) {
+        if (sheet.kind !== "page") continue;
+        withSheet(sheet, () => ctx.drawImage(holedCanvas(sheet), -sheet.au, -sheet.av));
+      }
+      for (const sheet of list) {
+        if (sheet.kind !== "cut") continue;
+        withSheet(sheet, () => {
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(-sheet.au, -sheet.av, sheet.pw, sheet.ph);
+        });
+      }
+      for (const sheet of list) {
+        if (sheet.kind !== "cut") continue;
+        withSheet(sheet, () => {
+          ctx.globalCompositeOperation = "multiply";
+          ctx.drawImage(sheet.src, -sheet.au, -sheet.av);
+        });
+      }
+      if (tool === "cut" && draft) drawDraft();
+      ctx.restore();
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const sheet of list) {
+        if (sheet.kind !== "cut" && sheet.id !== selected) continue;
+        const pts = [[0, 0], [sheet.pw, 0], [sheet.pw, sheet.ph], [0, sheet.ph]]
+          .map(([u, v]) => worldToScreen(...Object.values(worldOf(sheet, u, v))));
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.lineWidth = sheet.id === selected ? 2 : 1;
+        ctx.strokeStyle = sheet.id === selected ? "#011C40" : "rgba(1,28,64,0.35)";
+        ctx.stroke();
+      }
+      for (const sheet of [...pages, ...cuts]) {
+        if (!sheet.mark || sheet.level !== viewedLevel) continue;
+        const at = worldOf(sheet, sheet.mark.u, sheet.mark.v);
+        const p = worldToScreen(at.x, at.y);
+        ctx.strokeStyle = "#941519";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+        ctx.moveTo(p.x - 9, p.y); ctx.lineTo(p.x + 9, p.y);
+        ctx.moveTo(p.x, p.y - 9); ctx.lineTo(p.x, p.y + 9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    document.getElementById("cut-btn").addEventListener("click", startCut);
+    document.getElementById("align-btn").addEventListener("click", startAlign);
+    document.getElementById("fit-btn").addEventListener("click", () => { fitView(); draw(); });
+    document.getElementById("cancel").addEventListener("click", () => {
+      if (tool === "cut") cancelCut();
+      else startAlign();
+    });
+    document.getElementById("done").addEventListener("click", () => {
+      if (tool === "cut") commitCuts();
+      else if (tool === "align") startAlign();
+    });
+
+    const scroll = document.getElementById("scroll");
+    scroll.addEventListener("click", (e) => {
+      if (e.target.closest("[data-cut]")) { startCut(); return; }
+      const del = e.target.closest("[data-del]");
+      if (del) { deleteCut(del.dataset.del); return; }
+      const row = e.target.closest("[data-id]");
+      if (!row || e.target.closest(".editor")) return;
+      selectSheet(row.dataset.id);
+    });
+    scroll.addEventListener("change", (e) => {
+      const sheet = sheetById(selected);
+      const field = e.target.dataset.field;
+      if (!sheet || !field) return;
+      if (field === "level") {
+        sheet.level = e.target.value || null;
+        viewedLevel = sheet.level;
+        status = sheet.name + " is on its own level. The other sheets stay.";
+        fitView();
+        render();
+      }
+      if (field === "scale") {
+        sheet.printed = Number(e.target.value);
+        status = "Scale is " + sheet.name + " only. The page and the other cuts are unchanged.";
+        render();
+      }
+      if (field === "rotation") {
+        const n = Number(e.target.value);
+        sheet.rotation = Math.max(-180, Math.min(180, Number.isFinite(n) ? n : 0));
+        render();
+      }
+    });
+    scroll.addEventListener("input", (e) => {
+      const sheet = sheetById(selected);
+      const field = e.target.dataset.field;
+      if (!sheet || !field) return;
+      if (field === "opacity") {
+        sheet.opacity = Number(e.target.value);
+        e.target.nextElementSibling.textContent = sheet.opacity + "%";
+        draw();
+      }
+      if (field === "rotation") {
+        const raw = e.target.value;
+        if (raw === "" || raw === "-" || raw === "+") return;
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return;
+        sheet.rotation = Math.max(-180, Math.min(180, n));
+        scroll.querySelectorAll("[data-field=rotation]").forEach((el) => {
+          if (el !== e.target) el.value = sheet.rotation;
+        });
+        const meta = scroll.querySelector(`[data-meta="${sheet.id}"]`);
+        if (meta) meta.textContent = metaText(sheet);
+        draw();
+      }
+    });
+
+    plan.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const w = worldFromEvent(e);
+      if (tool === "cut" && draft) {
+        const page = sheetById(draft.pageId);
+        const loc = localOf(page, w.x, w.y);
+        if (loc.u < 0 || loc.v < 0 || loc.u > page.pw || loc.v > page.ph) return;
+        if (!draft.a) {
+          draft.a = loc;
+          draft.b = loc;
+          render();
+          return;
+        }
+        const crop = cropFrom(page, draft.a, loc);
+        draft.a = null;
+        draft.b = null;
+        if (!crop) {
+          status = "That box is too small. Click two corners around the drawing.";
+          render();
+          return;
+        }
+        draft.crops.push(crop);
+        render();
+        return;
+      }
+      if (tool === "align") {
+        alignClick(w.x, w.y);
+        return;
+      }
+      const hitSheet = topSheet(w.x, w.y);
+      if (!hitSheet) {
+        pan = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+        plan.setPointerCapture(e.pointerId);
+        return;
+      }
+      const changed = selected !== hitSheet.id || hitSheet.level !== viewedLevel;
+      selected = hitSheet.id;
+      if (hitSheet.level !== viewedLevel) {
+        viewedLevel = hitSheet.level;
+        fitView();
+      }
+      drag = { id: hitSheet.id, wx: hitSheet.wx, wy: hitSheet.wy, x: w.x, y: w.y, moved: false };
+      stage.dataset.tool = "drag";
+      plan.setPointerCapture(e.pointerId);
+      if (changed) render();
+    });
+    plan.addEventListener("pointermove", (e) => {
+      if (drag) {
+        const w = worldFromEvent(e);
+        const sheet = sheetById(drag.id);
+        sheet.wx = drag.wx + (w.x - drag.x);
+        sheet.wy = drag.wy + (w.y - drag.y);
+        drag.moved = true;
+        draw();
+        return;
+      }
+      if (pan) {
+        cam.x = pan.cx - (e.clientX - pan.x) / cam.k;
+        cam.y = pan.cy - (e.clientY - pan.y) / cam.k;
+        draw();
+        return;
+      }
+      if (tool === "cut" && draft && draft.a) {
+        const page = sheetById(draft.pageId);
+        draft.b = localOf(page, worldFromEvent(e).x, worldFromEvent(e).y);
+        draw();
+      }
+    });
+    plan.addEventListener("pointerup", () => {
+      if (drag && drag.moved) {
+        const sheet = sheetById(drag.id);
+        status = "Moved " + sheet.name + " only. The other sheets stay.";
+        document.getElementById("prompt").textContent = status;
+      }
+      drag = null;
+      pan = null;
+      stage.dataset.tool = tool;
+    });
+    plan.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const before = worldFromEvent(e);
+      const next = Math.min(8, Math.max(0.15, cam.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      const r = plan.getBoundingClientRect();
+      const sx = e.clientX - r.left;
+      const sy = e.clientY - r.top;
+      cam.k = next;
+      cam.x = before.x - (sx - r.width / 2) / cam.k;
+      cam.y = before.y - (sy - r.height / 2) / cam.k;
+      draw();
+    }, { passive: false });
+
+    addEventListener("keydown", (e) => {
+      if (e.target.matches("input, select, textarea")) return;
+      if (e.key === "Enter" && tool === "cut") {
+        e.preventDefault();
+        commitCuts();
+      } else if (e.key === "Enter" && tool === "align") {
+        e.preventDefault();
+        startAlign();
+      } else if (e.key === "Escape" && tool === "cut") {
+        e.preventDefault();
+        cancelCut();
+      } else if (e.key === "Escape" && tool === "align") {
+        e.preventDefault();
+        startAlign();
+      }
+    });
+    addEventListener("resize", draw);
+
+    render();
+    requestAnimationFrame(() => { fitView(); draw(); });
+  </script>
+</body>
+</html>

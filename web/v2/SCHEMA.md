@@ -726,28 +726,34 @@ page to another floor changes `levelId` only; its placement, anchor and
 both arrive and cannot conflict, which is precisely why note-taking is allowed
 offline when geometry editing is not. The table exists; the route is step 8.
 
-## Windows and doors are identified by mark, not size
+## Windows and doors
 
-Catalogue type names carry the catalogue size (`TSP_WIN_600_X_900MM`,
-"Window-Fixed — 600 x 900mm"), so a resized window used to be scheduled under a
-size it no longer had. Each opening row now carries `mark` ([marks.js](marks.js)):
+A catalogue type has no size in its name or id (`TSP_WIN_FIXED`, "Window-Fixed").
+Width, height and sill on the type are only the size a new opening starts at.
+The size on the drawing is stored on the opening. A window's identity is the
+type plus that drawn width and height ([marks.js](marks.js)).
 
-- **Windows carry a type mark** (`W1`, `W2`). Every window with the same mark is
-  the same product at the same width and height. Width and height belong to the
-  type. Changing them on one window asks whether the rest of the type follows,
-  or whether this window becomes a new type. Sill is per window.
-- **Doors carry their own number** (`D1`, `D2`), unique on the job.
+- **Windows carry a type mark** (`W1`, `W2`). 600 x 900 of one type is one mark;
+  the same size of another type is the next; a different size of the first type
+  is another; a second window of the first type at 600 x 900 is the first mark
+  again. Changing the size on one window asks whether the rest of that mark
+  follows, or whether this window becomes a new mark. Sill is per window.
+- **Doors carry their own number** (`D1`, `D2`), unique on the job. Hand and
+  swing stay on the opening.
 - Marks are assigned on placement and, for documents saved before this, on
   open. They never change when an opening is moved. A resized window keeps its
-  mark unless the new width and height match a type already on the job, in
-  which case it takes that type's mark. A window type can be renamed (all its
-  windows follow), and a door renumbered (D1.03 is fine) as long as the number
-  is not already taken.
+  mark unless the new width and height match a mark already on the job, in
+  which case it takes that mark. A window mark can be renamed (all its windows
+  follow), and a door renumbered (D1.03 is fine) as long as the number is not
+  already taken.
 
-The BOQ/BOM has one line per window mark, and one line per door product and
-actual size listing its numbers ("D1–D3"). The description carries the actual
-size, not the catalogue size. Plan and sheet tags draw the mark (a hexagon for a
-window, a circle for a door), and IFC writes it as the window or door `Tag`.
+The bill is generated from the drawing. A window line is the type and the drawn
+size (`4 × Window-Fixed 600 x 900mm`). A door line is the type, the drawn size,
+the hand and the swing, listing its numbers ("D1–D3"). Plan and sheet tags draw
+the mark (a hexagon for a window, a circle for a door), and IFC writes it as
+the window or door `Tag`. A drawing saved against a sized catalogue id is
+pointed at the size-free type on open, and keeps the width and height it was
+drawn at ([opening-types.js](opening-types.js)).
 
 ## Open decisions carried into week 2
 

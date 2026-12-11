@@ -9,15 +9,22 @@ import {
   createSheetSet,
   defaultLevelForKind,
   guessPrintedScale,
+  isPlanPage,
   normalizeSheetSet,
   parsePrintedScale,
   parseSheetKind,
   recordCalibration,
   referencePixelSize,
+  cutHoles,
+  cutPage,
+  moveRegionToLevel,
   pagesForLevel,
+  placementForLevel,
+  removeRegion,
   resolveActivePage,
-  shareRegionLook,
-  splitPageInTwo,
+  setSheetType,
+  shownPlacementsBeside,
+  takePageOffLevel,
   scaledMetresPerPixel,
   seedMetresPerPixel,
   setCeilingHeight,
@@ -388,7 +395,7 @@ test("Align offers every plan page on any floor, whatever its kind", () => {
   assert.deepEqual(alignablePages(set).map((p) => p.index), [0]);
 });
 
-import { reorderPage, setPageShown, setSheetSetHidden, shownPagesBeside } from "../sheet-set.js";
+import { reorderPage, setPageShown, setSheetSetHidden, setSheetShown, shownPagesBeside } from "../sheet-set.js";
 
 test("shown pages sit beside the current one on its floor only, in page order", () => {
   const set = threePageSet();
@@ -407,13 +414,44 @@ test("the current page can be hidden, and a non-plan page cannot be shown", () =
   assert.equal(set.pages[0].shown, false);
   assert.equal(setPageShown(set, 0, true, 0).ok, true);
   assert.equal(set.pages[0].suppressed, false);
+  assert.equal(set.pages[0].shown, true);
   assert.equal(setPageShown(set, 3, true, 0).ok, false);
   assert.equal(set.pages[3].shown, false);
   const again = normalizeSheetSet(JSON.parse(JSON.stringify(set)));
   setPageShown(set, 0, false, 0);
   const hidden = normalizeSheetSet(JSON.parse(JSON.stringify(set)));
   assert.equal(again.pages[0].suppressed, false);
+  assert.equal(again.pages[0].shown, true);
   assert.equal(hidden.pages[0].suppressed, true);
+});
+
+test("showing the sheet on screen keeps it drawn after you leave it", () => {
+  const set = threePageSet();
+  setPageShown(set, 0, false, 0);
+  assert.equal(setPageShown(set, 0, true, 0).ok, true);
+  assert.deepEqual(shownPagesBeside(set, 1).map((p) => p.index), [0]);
+});
+
+test("show and hide on a page use shown while a cut of it is on screen", () => {
+  const set = onePlanPage();
+  const page = set.pages[0];
+  const region = cutPage(set, 0, { x: 40, y: 30, w: 200, h: 180 }).region;
+  const other = cutPage(set, 0, { x: 300, y: 40, w: 200, h: 180 }).region;
+  assert.equal(setSheetShown(set, 0, false, { currentIndex: 0, currentRegionId: region.id }).ok, true);
+  assert.equal(page.shown, false);
+  assert.equal(Boolean(page.suppressed), false);
+  assert.deepEqual(shownPlacementsBeside(set, region.placement, "L0"), [other.placement]);
+  assert.equal(setSheetShown(set, 0, true, { currentIndex: 0, currentRegionId: region.id }).ok, true);
+  assert.equal(page.shown, true);
+  assert.ok(shownPlacementsBeside(set, region.placement, "L0").includes(page.placement));
+
+  assert.equal(setSheetShown(set, 0, false, { regionId: region.id, currentRegionId: region.id, currentIndex: 0 }).ok, true);
+  assert.equal(region.shown, false);
+  assert.equal(region.suppressed, true);
+  assert.equal(setSheetShown(set, 0, true, { regionId: region.id, currentRegionId: region.id, currentIndex: 0 }).ok, true);
+  assert.equal(region.shown, true);
+  assert.equal(region.suppressed, false);
+  assert.ok(shownPlacementsBeside(set, other.placement, "L0").includes(region.placement));
 });
 
 test("unplacing a page clears shown; shown and the set-wide hide survive a round trip", () => {
@@ -636,24 +674,161 @@ test("mirrorLegacySource copies the first source and drops a stale asset id", ()
   assert.equal(set.assetId, "ast_new");
 });
 
-test("a split page is on both floors and both regions keep one scale", () => {
-  const set = createSheetSet("plans.pdf", [
-    { index: 0, label: "GROUND AND FIRST", kind: "ground", use: true, levelId: "L0", printedScale: 100, pixelWidth: 2000, pixelHeight: 1000 },
+function onePlanPage(levelId = "L0") {
+  return createSheetSet("plans.pdf", [
+    { index: 0, label: "TWO PLANS", kind: "ground", use: true, levelId, printedScale: 100, pixelWidth: 900, pixelHeight: 600 },
   ]);
-  const result = splitPageInTwo(set, 0, { otherLevelId: "L1", axis: "x" });
+}
+
+const centreOf = (p) => ({ x: p.x + (p.pixelWidth * p.metresPerPixel) / 2, y: p.y + (p.pixelHeight * p.metresPerPixel) / 2 });
+
+test("one cut is enough, and the page stays on its level beside it", () => {
+  const set = onePlanPage();
+  const page = set.pages[0];
+  const result = cutPage(set, 0, { x: 40, y: 30, w: 200, h: 180 });
   assert.equal(result.ok, true);
-  assert.equal(pagesForLevel(set, "L0").length, 1);
-  assert.equal(pagesForLevel(set, "L1")[0].index, 0);
-  const [a, b] = set.pages[0].regions;
-  assert.equal(a.crop.w, 1000);
-  assert.equal(b.crop.x, 1000);
-  assert.equal(a.placement.metresPerPixel, b.placement.metresPerPixel);
-  const before = a.placement.x;
-  shareRegionLook(set.pages[0], { metresPerPixel: a.placement.metresPerPixel * 2 });
-  assert.equal(b.placement.metresPerPixel, a.placement.metresPerPixel);
-  assert.ok(a.placement.x !== before);
-  const saved = normalizeSheetSet(JSON.parse(JSON.stringify(set)));
-  assert.equal(saved.pages[0].regions.length, 2);
-  assert.equal(saved.pages[0].regions[1].levelId, "L1");
-  assert.equal(resolveActivePage(saved, "L1").index, 0);
+  assert.equal(page.regions.length, 1);
+  assert.equal(result.region.levelId, "L0");
+  assert.equal(page.levelId, "L0");
+  assert.equal(isPlanPage(page), true);
+  assert.ok(page.placement);
+  assert.deepEqual(pagesForLevel(set, "L0").map((p) => p.index), [0]);
+  // The whole page is still offered on its level, and the cut when chosen.
+  assert.equal(placementForLevel(set, page, "L0"), page.placement);
+  set.activeRegionByLevel = { L0: result.region.id };
+  assert.equal(placementForLevel(set, page, "L0"), result.region.placement);
+  // Each draws beside the other.
+  assert.deepEqual(shownPlacementsBeside(set, page.placement, "L0"), [result.region.placement]);
+  assert.deepEqual(shownPlacementsBeside(set, result.region.placement, "L0"), [page.placement]);
+});
+
+test("several cuts of different sizes append, and the page can be cut again later", () => {
+  const set = onePlanPage();
+  const page = set.pages[0];
+  assert.equal(cutPage(set, 0, { x: 40, y: 30, w: 200, h: 180 }).ok, true);
+  assert.equal(cutPage(set, 0, { x: 560, y: 50, w: 300, h: 90 }).ok, true);
+  assert.equal(cutPage(set, 0, { x: 300, y: 400, w: 60, h: 150 }).ok, true);
+  assert.equal(page.regions.length, 3);
+  assert.deepEqual(page.regions.map((r) => r.id), ["0A", "0B", "0C"]);
+  assert.deepEqual(page.regions.map((r) => [r.crop.w, r.crop.h]), [[200, 180], [300, 90], [60, 150]]);
+  assert.ok(page.regions.every((r) => r.levelId === "L0" && r.printedScale === 100 && r.verified === false));
+  // A cut sits where its part of the page sat.
+  const mpp = page.placement.metresPerPixel;
+  const c = centreOf(page.regions[1].placement);
+  close(c.x, page.placement.x + (560 + 150) * mpp, 1e-9);
+  close(c.y, page.placement.y + (50 + 45) * mpp, 1e-9);
+  assert.equal(cutPage(set, 0, { x: 0, y: 0, w: 1, h: 1 }).ok, false);
+  const unplaced = onePlanPage(null);
+  assert.equal(cutPage(unplaced, 0, { x: 0, y: 0, w: 100, h: 100 }).ok, false);
+});
+
+test("each cut keeps its own scale and rotation when another is calibrated or rotated", () => {
+  const set = onePlanPage();
+  const page = set.pages[0];
+  const a = cutPage(set, 0, { x: 40, y: 30, w: 200, h: 180 }).region;
+  const b = cutPage(set, 0, { x: 560, y: 50, w: 300, h: 90 }).region;
+  const before = { ...b.placement };
+  const pageBefore = { ...page.placement };
+  a.placement.rotation = 18;
+  a.placement.metresPerPixel *= 1.04;
+  assert.ok(recordCalibration(set, 0, a.placement.metresPerPixel, { regionId: a.id }) > 1);
+  assert.equal(a.verified, true);
+  assert.equal(b.verified, false);
+  assert.equal(page.verified, false);
+  assert.equal(b.placement.metresPerPixel, before.metresPerPixel);
+  assert.equal(b.placement.rotation, before.rotation);
+  assert.equal(page.placement.metresPerPixel, pageBefore.metresPerPixel);
+  // A printed scale typed for one cut changes only that cut.
+  assert.equal(setPageScale(set, 0, 200, { regionId: b.id }), true);
+  assert.equal(b.printedScale, 200);
+  assert.equal(page.printedScale, 100);
+  assert.equal(a.printedScale, 100);
+  close(b.placement.metresPerPixel, scaledMetresPerPixel(200, set.scaleCorrection));
+  close(centreOf(b.placement).x, centreOf(before).x);
+  assert.equal(a.placement.rotation, 18);
+  assert.equal(page.placement.rotation, 0);
+  // Applying the factor elsewhere skips the checked cut and corrects the rest.
+  const aMpp = a.placement.metresPerPixel;
+  assert.deepEqual(applyCorrectionToOthers(set, 1.04, 0, { exceptRegionId: a.id }), [0]);
+  assert.equal(a.placement.metresPerPixel, aMpp);
+  close(page.placement.metresPerPixel, scaledMetresPerPixel(100, 1.04));
+});
+
+test("deleting a cut fills its rectangle back in, and the last one leaves the page on the plan", () => {
+  const set = onePlanPage();
+  const page = set.pages[0];
+  const a = cutPage(set, 0, { x: 40, y: 30, w: 200, h: 180 }).region;
+  const b = cutPage(set, 0, { x: 560, y: 50, w: 300, h: 90 }).region;
+  assert.deepEqual(cutHoles(page), [a.crop, b.crop]);
+  assert.deepEqual(cutHoles(page, a.placement), []);
+  set.activeRegionByLevel = { L0: a.id };
+  assert.equal(removeRegion(set, 0, a.id).ok, true);
+  assert.deepEqual(page.regions, [b]);
+  assert.deepEqual(cutHoles(page), [b.crop]);
+  assert.equal(set.activeRegionByLevel.L0, undefined);
+  assert.equal(removeRegion(set, 0, b.id).ok, true);
+  assert.equal(page.regions, null);
+  assert.deepEqual(cutHoles(page), []);
+  assert.equal(isPlanPage(page), true);
+  assert.equal(page.levelId, "L0");
+  assert.deepEqual(pagesForLevel(set, "L0").map((p) => p.index), [0]);
+});
+
+test("the page and its cuts move between levels separately", () => {
+  const set = onePlanPage();
+  const page = set.pages[0];
+  const a = cutPage(set, 0, { x: 40, y: 30, w: 200, h: 180 }).region;
+  assert.equal(moveRegionToLevel(set, 0, a.id, "L1").ok, true);
+  assert.equal(page.levelId, "L0");
+  assert.equal(a.levelId, "L1");
+  assert.equal(placementForLevel(set, page, "L1"), a.placement);
+  assert.equal(placementForLevel(set, page, "L0"), page.placement);
+  assert.equal(takePageOffLevel(set, 0).ok, true);
+  assert.equal(page.levelId, null);
+  assert.ok(page.placement);
+  assert.equal(page.regions.length, 1);
+  assert.equal(a.levelId, "L1");
+  assert.deepEqual(pagesForLevel(set, "L0"), []);
+  assert.deepEqual(pagesForLevel(set, "L1").map((p) => p.index), [0]);
+  assert.equal(setSheetType(set, 0, "elevation", { regionId: a.id }).ok, true);
+  assert.equal(a.role, "elevation");
+});
+
+test("cuts save with their own scale record, and an old split file opens as cuts beside the page", () => {
+  const set = onePlanPage();
+  const a = cutPage(set, 0, { x: 40, y: 30, w: 200, h: 180 }).region;
+  a.placement.rotation = 18;
+  setPageScale(set, 0, 50, { regionId: a.id });
+  recordCalibration(set, 0, a.placement.metresPerPixel, { regionId: a.id });
+  const back = normalizeSheetSet(JSON.parse(JSON.stringify(set)));
+  assert.equal(back.pages[0].regions[0].printedScale, 50);
+  assert.equal(back.pages[0].regions[0].verified, true);
+  assert.equal(back.pages[0].regions[0].placement.rotation, 18);
+  assert.equal(back.pages[0].verified, false);
+
+  // Written by the left/right Split: no scale record on the pieces, page hidden behind them.
+  const old = JSON.parse(JSON.stringify(onePlanPage()));
+  const page = old.pages[0];
+  const mpp = page.placement.metresPerPixel;
+  page.verified = true;
+  page.shown = false;
+  page.regions = [
+    { id: "0A", label: "TWO PLANS · A", levelId: "L0", crop: { x: 0, y: 0, w: 450, h: 600 }, shown: false,
+      placement: { x: 0, y: 0, metresPerPixel: mpp * 1.1, rotation: 0, opacity: 0.55 } },
+    { id: "0B", label: "TWO PLANS · B", levelId: "L0", crop: { x: 450, y: 0, w: 450, h: 600 }, shown: true,
+      placement: { x: 50, y: 0, metresPerPixel: mpp, rotation: 30, opacity: 0.55 } },
+  ];
+  old.activeRegionByLevel = { L0: "0A" };
+  const opened = normalizeSheetSet(old);
+  const p = opened.pages[0];
+  assert.equal(p.regions.length, 2);
+  assert.equal(p.shown, true);
+  assert.equal(isPlanPage(p), true);
+  assert.deepEqual(cutHoles(p), [{ x: 0, y: 0, w: 450, h: 600 }, { x: 450, y: 0, w: 450, h: 600 }]);
+  assert.ok(p.regions.every((r) => r.printedScale === 100 && r.verified === true));
+  // Scale and rotation already on each piece are kept, not forced together.
+  close(p.regions[0].placement.metresPerPixel, mpp * 1.1);
+  assert.equal(p.regions[1].placement.rotation, 30);
+  assert.equal(placementForLevel(opened, p, "L0"), p.regions[0].placement);
+  assert.ok(shownPlacementsBeside(opened, p.regions[0].placement, "L0").includes(p.placement));
 });

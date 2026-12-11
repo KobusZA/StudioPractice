@@ -34,10 +34,10 @@ const PREFERRED = {
   ceiling: ["TSP_CLG_9MM_PLASTERED_CEILINGS"],
   footing: ["TSP_FND_BEARING_FOOTING_600X200_MM", "TSP_CON052"],
   roof: ["TSP_ROF_GENERIC_125MM", "TSP_RC003"],
-  door: ["TSP_DOR_900_X_2100MM", "TSP_DR900"],
-  garageDoor: ["TSP_DOR_4800_X_2100MM", "TSP_DR1020"],
-  window: ["TSP_WIN_1650X_1650MM", "TSP_WN1212"],
-  windowSmall: ["TSP_WIN_900_X_900MM", "TSP_WN0606"],
+  door: ["TSP_DOR_INTERIOR_SINGLE_4_PANEL_WOOD", "TSP_DR900"],
+  garageDoor: ["TSP_DOR_GARAGE_EMBOSSED_PANEL", "TSP_DR1020"],
+  window: ["TSP_WIN_FIXED", "TSP_WN1212"],
+  windowSmall: ["TSP_WIN_FIXED", "TSP_WN0606"],
   sanitary: ["TSP_SAN_CLOSED_COUPLE", "TSP_WC001"],
   basin: ["TSP_SAN_WHB", "TSP_VAN01"],
   electrical: ["TSP_ELE_TSP_DOWNLIGHTER_IN_CEILING"],
@@ -137,8 +137,19 @@ function drawing(pack, name) {
     if (opts.ceiling !== false) fill(t.ceiling, x, y, w, h, opts);
   };
 
-  const opening = (wallId, sku, status, tAlong, swing = 1) => {
+  // Sizes the sample drawings used when each size was its own catalogue row.
+  // Window and the small window are one type now, so the drawn size is stored
+  // on the opening. A pack that still has its own sized ids is left alone.
+  const drawnSize = {
+    door: { sku: "TSP_DOR_INTERIOR_SINGLE_4_PANEL_WOOD", width: 0.9, height: 2.1 },
+    window: { sku: "TSP_WIN_FIXED", width: 1.635, height: 1.65 },
+    windowSmall: { sku: "TSP_WIN_FIXED", width: 0.9, height: 0.9, sill: 1.2 },
+  };
+
+  const opening = (wallId, kind, status, tAlong, swing = 1) => {
+    const sku = t[kind];
     if (!wallId || !sku) return null;
+    const size = drawnSize[kind]?.sku === sku ? drawnSize[kind] : null;
     const id = nid("o");
     doc.openings.push({
       id,
@@ -148,6 +159,9 @@ function drawing(pack, name) {
       t: tAlong,
       swing,
       status,
+      ...(size?.width ? { width: size.width } : {}),
+      ...(size?.height ? { height: size.height } : {}),
+      ...(Number.isFinite(size?.sill) ? { sill: size.sill } : {}),
     });
     return id;
   };
@@ -207,14 +221,14 @@ export function seaPointDoc(pack) {
   space(0, 9.6, 8, 4.8, ex);
   space(8, 9.6, 3.4, 4.8, pl);
 
-  opening(garageS, t.garageDoor, "existing", 0.5);
-  opening(hallS, t.door, "existing", 0.5);
-  opening(hallDining, t.door, "existing", 0.82);
-  opening(ensW, t.door, "planned", 0.35);
-  opening(kitchenW, t.window, "existing", 0.5);
-  opening(loungeN, t.window, "existing", 0.4);
-  opening(ensE, t.windowSmall, "planned", 0.45);
-  opening(ensS, t.windowSmall, "planned", 0.7);
+  opening(garageS, "garageDoor", "existing", 0.5);
+  opening(hallS, "door", "existing", 0.5);
+  opening(hallDining, "door", "existing", 0.82);
+  opening(ensW, "door", "planned", 0.35);
+  opening(kitchenW, "window", "existing", 0.5);
+  opening(loungeN, "window", "existing", 0.4);
+  opening(ensE, "windowSmall", "planned", 0.45);
+  opening(ensS, "windowSmall", "planned", 0.7);
 
   item(t.electrical, 2.8, 7.8, ex);
   item(t.electrical, 4, 12, ex);
@@ -233,8 +247,8 @@ export function seaPointDoc(pack) {
     space(0, 0, 5.6, 6, up);
     space(5.6, 0, 2.4, 6, up);
     if (t.slab) fill(t.slab, 0, 0, 8, 6, up);
-    opening(split, t.door, "existing", 0.45);
-    opening(bedS, t.window, "existing", 0.5);
+    opening(split, "door", "existing", 0.45);
+    opening(bedS, "window", "existing", 0.5);
     item(t.sanitary, 6.4, 2.2, up);
     item(t.basin, 7.2, 4.2, up);
     item(t.electrical, 2.8, 3, up);
@@ -281,14 +295,14 @@ export function observatoryDoc(pack) {
   space(14, 0, 6, 5, fit);
   space(20, 0, 4, 5, fit);
 
-  opening(yard, t.garageDoor, "existing", 0.55);
-  opening(west, t.door, "existing", 0.35);
-  opening(street, t.door, "planned", 0.12);
-  opening(officeLine, t.door, "planned", 0.12);
-  opening(officeLine, t.door, "planned", 0.42);
-  opening(officeLine, t.door, "planned", 0.72);
-  opening(street, t.window, "planned", 0.4);
-  opening(street, t.window, "planned", 0.68);
+  opening(yard, "garageDoor", "existing", 0.55);
+  opening(west, "door", "existing", 0.35);
+  opening(street, "door", "planned", 0.12);
+  opening(officeLine, "door", "planned", 0.12);
+  opening(officeLine, "door", "planned", 0.42);
+  opening(officeLine, "door", "planned", 0.72);
+  opening(street, "window", "planned", 0.4);
+  opening(street, "window", "planned", 0.68);
 
   item(t.electrical, 3, 2.4, fit);
   item(t.electrical, 10, 2.4, fit);
@@ -328,12 +342,12 @@ export function constantiaDoc(pack) {
   space(0, 5.2, 4.4, 3.6, pl);
   space(4.4, 5.2, 3.6, 3.6, pl);
 
-  opening(gardenS, t.door, "planned", 0.55);
-  opening(gardenS, t.window, "planned", 0.22);
-  opening(gardenE, t.window, "planned", 0.5);
-  opening(wetLine, t.door, "planned", 0.28);
-  opening(wcSplit, t.door, "planned", 0.45);
-  opening(wetN, t.windowSmall, "planned", 0.78);
+  opening(gardenS, "door", "planned", 0.55);
+  opening(gardenS, "window", "planned", 0.22);
+  opening(gardenE, "window", "planned", 0.5);
+  opening(wetLine, "door", "planned", 0.28);
+  opening(wcSplit, "door", "planned", 0.45);
+  opening(wetN, "windowSmall", "planned", 0.78);
 
   item(t.electrical, 4, 2.4, pl);
   item(t.sanitary, 5.4, 7.2, pl);

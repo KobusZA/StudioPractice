@@ -51,14 +51,12 @@ test("Convert to drawn wall keeps height and replaces the generated piece", () =
 
 test("opening size overrides: type values by default, own values when set", () => {
   const base = { id: "o", sku: "TSP_WN1212" };
-  assert.deepEqual(openingSize(pack, base), { width: 1.2, height: 1.2, sill: 0.9, nonStandard: false });
+  assert.deepEqual(openingSize(pack, base), { width: 1.2, height: 1.2, sill: 0.9 });
   const sized = openingSize(pack, { ...base, width: 1.5, sill: 1.1 });
   assert.equal(sized.width, 1.5);
   assert.equal(sized.height, 1.2);
   assert.equal(sized.sill, 1.1);
-  assert.equal(sized.nonStandard, true);
-  // 900 x 1200 is a catalogue window, so resizing onto it is not an exception.
-  assert.equal(openingSize(pack, { ...base, width: 0.9 }).nonStandard, false);
+  assert.equal("nonStandard" in sized, false);
 });
 
 test("opening overrides survive normalizeDoc and drop when unusable", () => {
@@ -68,16 +66,16 @@ test("opening overrides survive normalizeDoc and drop when unusable", () => {
   assert.equal(doc.openings[0].height, null);
 });
 
-test("a resized window changes the sketch form, flags the row and raises a firm-to-confirm warning", () => {
+test("a resized window changes the sketch form and the bill does not judge the size", () => {
   const doc = normalizeDoc({
     segments: [{ id: "w1", sku: "TSP_MAS009", level: "01 GFL", x1: 0, y1: 0, x2: 6, y2: 0 }],
     openings: [{ id: "o1", sku: "TSP_WN1212", wallId: "w1", t: 0.5, width: 1.5, sill: 1.0 }],
   });
   const out = compile(doc, pack);
   const row = out.instances.find((r) => r.elementId === "o1");
-  assert.equal(row.nonStandardSize, true);
+  assert.equal("nonStandardSize" in row, false);
   const form = out.sketchForms.find((f) => f.elementId === "o1");
   assert.equal(form.sill, 1.0);
   assert.equal(form.profileLoops[0].length, 1.5);
-  assert.match(out.warnings.join("\n"), /firm to confirm/);
+  assert.doesNotMatch(out.warnings.join("\n"), /firm to confirm|non-standard/i);
 });

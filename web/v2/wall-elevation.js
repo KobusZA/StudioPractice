@@ -212,7 +212,6 @@ export function elevationModel(doc, pack, faceRef, walls = null, foundationSku =
       width,
       sill: openingSill(pack, opening),
       height,
-      nonStandard: Boolean(size.nonStandard),
     });
   }
   openings.sort((a, b) => a.offset - b.offset);

@@ -700,13 +700,12 @@ test("a window on the inspector graph is a callout, not a move handle", () => {
     height: 1.3,
     sill: 0.75,
     offset: 0.75,
-    nonStandard: true,
   });
   assert.ok(html.includes("Window 1300") && html.includes("1300 × 1300"));
   assert.ok(html.includes("Sill 750 mm") && html.includes("750 mm from the left"));
-  assert.ok(html.includes("Non-standard size"));
+  assert.ok(!html.includes("Non-standard"));
   assert.ok(html.includes('data-fin="opening-edit"') && html.includes('data-fin="callout-close"') && html.includes(">×<"));
-  const door = openingCalloutHtml({ id: "d1", name: "Door", category: "door", width: 0.9, height: 2.1, sill: 0, offset: 0.2, nonStandard: false });
+  const door = openingCalloutHtml({ id: "d1", name: "Door", category: "door", width: 0.9, height: 2.1, sill: 0, offset: 0.2 });
   assert.ok(!door.includes("Sill"), "a door has no sill line");
   assert.ok(!door.includes("Non-standard"));
 });

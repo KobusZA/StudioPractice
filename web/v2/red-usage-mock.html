@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StudioPractice — style reference</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg-primary); color: var(--ink); font-family: var(--font-ui); font-size: 14px; }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+    .note {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 10px 18px; background: var(--chrome); color: #f3eee4; font-size: 12.5px; line-height: 1.45;
+    }
+    .note strong { font-family: var(--font-display); font-weight: 560; font-size: 15px; white-space: nowrap; }
+    .note span { opacity: 0.88; }
+
+    main { max-width: 1080px; margin: 0 auto; padding: 18px 18px 48px; display: grid; gap: 16px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    section { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius-lg); box-shadow: var(--lift-1); }
+    section > header { padding: 12px 16px 10px; border-bottom: 1px solid var(--hairline); }
+    section > header h2 { margin: 0; font-family: var(--font-display); font-weight: 560; font-size: 16px; }
+    section > header p { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+    .body { padding: 14px 16px 16px; display: grid; gap: 12px; }
+    .label {
+      margin: 0; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted);
+    }
+    .where { margin: 0; font-size: 11.5px; color: var(--ink-muted); line-height: 1.45; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .stack { display: grid; gap: 8px; }
+
+    /* Buttons — 28px, the ribbon and the mode bar. */
+    .btn {
+      height: 28px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md);
+      background: #fff; font-size: 12.5px; line-height: 1; white-space: nowrap;
+    }
+    .btn:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--bg-hover); }
+    .btn:disabled { opacity: 0.45; }
+    .btn.primary { background: var(--copper); border-color: var(--copper); color: #fff; font-weight: 600; }
+    .btn.primary:hover:not(:disabled) { background: var(--copper-dark); border-color: var(--copper-dark); }
+    .btn[aria-pressed="true"] { background: var(--navy-tint-8); border-color: var(--navy); color: var(--navy); font-weight: 600; }
+    .btn.show { width: 4.6rem; padding: 0; text-align: center; font-weight: 600; border-color: var(--copper); color: var(--copper); }
+    .btn.link { border: 0; background: none; color: #3a5f7a; text-decoration: underline; padding: 0 2px; height: auto; }
+    .btn.link:hover { background: none; }
+
+    .seg { display: inline-flex; }
+    .seg .btn { border-radius: 0; margin-left: -1px; }
+    .seg .btn:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+    .seg .btn:last-child { border-radius: 0 3px 3px 0; }
+
+    .chip { height: 26px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: 999px; background: #fff; font-size: 12px; }
+    .chip:hover:not([aria-pressed="true"]) { background: var(--bg-hover); }
+    .chip[aria-pressed="true"] { background: var(--navy-tint-8); border-color: var(--navy); color: var(--navy); font-weight: 600; }
+
+    .close {
+      border: 0; background: none; height: 28px; padding: 0 7px;
+      font-size: 1.05rem; line-height: 1; color: var(--ink-muted);
+    }
+    .close:hover { color: var(--ink); background: var(--bg-hover); border-radius: var(--radius-sm); }
+
+    .exit {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding-left: 10px; border-left: 1px solid var(--hairline);
+    }
+    kbd {
+      display: inline-flex; align-items: center; height: 22px; font-family: inherit; font-size: 11.5px;
+      padding: 0 5px; border: 1px solid rgba(0, 0, 0, 0.25); border-bottom-width: 2px; border-radius: 3px;
+      background: #fff; color: var(--ink-muted);
+    }
+
+    /* Icon chevrons. Left and right page, and the disclosure that turns. */
+    .icon {
+      width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: #fff; color: var(--ink);
+    }
+    .icon:hover:not(:disabled) { background: var(--bg-hover); }
+    .icon:disabled { opacity: 0.45; }
+    .icon svg { width: 14px; height: 14px; display: block; }
+    .pager { display: inline-flex; align-items: center; gap: 6px; }
+    .pager output { min-width: 5.5rem; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+
+    .disclose {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      padding: 7px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; font-weight: 600; font-size: 13px;
+    }
+    .disclose:hover { background: var(--bg-hover); }
+    .disclose svg { width: 12px; height: 12px; color: var(--ink-soft); transition: transform 120ms ease-out; }
+    .disclose[aria-expanded="true"] svg { transform: rotate(90deg); color: var(--ink); }
+    .disclose + .disclose-body { padding: 2px 8px 8px 28px; font-size: 13px; color: var(--ink-soft); }
+    .disclose[aria-expanded="false"] + .disclose-body { display: none; }
+
+    /* Checks and radios. Navy via tokens.css accent-color. */
+    .check {
+      display: inline-flex; align-items: center; gap: 8px; height: 28px;
+      font-size: 13px; cursor: pointer; white-space: nowrap;
+    }
+    .check input { width: 15px; height: 15px; margin: 0; }
+    .check:has(input:disabled) { opacity: 0.45; cursor: default; }
+
+    .choice { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); font-size: 13px; cursor: pointer; flex: 1; }
+    .choice input { margin: 0; }
+    .choice:has(input:checked) { border-color: var(--navy); background: var(--navy-tint-8); font-weight: 600; }
+
+    /* Track radio: one choice of a few, the ribbon's Existing / Proposed. The picked
+       option is a white thumb on a grey track, so it reads as a switch, not an action. */
+    .track {
+      display: inline-flex; align-items: center; gap: 2px; height: 28px; width: max-content; justify-self: start; padding: 2px;
+      border: 1px solid rgba(1, 28, 64, 0.12); border-radius: 6px; background: rgba(1, 28, 64, 0.05);
+    }
+    .track label { position: relative; display: inline-flex; }
+    .track input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    .track span {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 22px; min-width: 0; padding: 0 10px; border-radius: 4px;
+      font-size: 12.5px; font-weight: 500; color: var(--ink-soft); white-space: nowrap;
+    }
+    .track label:hover input:not(:checked):not(:disabled) + span { background: rgba(1, 28, 64, 0.06); color: var(--ink); }
+    .track input:checked + span {
+      background: #fff; color: var(--ink); font-weight: 600;
+      box-shadow: 0 1px 2px rgba(1, 28, 64, 0.12), 0 0 0 1px rgba(1, 28, 64, 0.06);
+    }
+    .track input:focus-visible + span { outline: 2px solid var(--navy); outline-offset: 1px; }
+    .track input:disabled + span { opacity: 0.45; }
+    .track.icons span { width: 28px; padding: 0; }
+    .track.icons svg { width: 16px; height: 16px; display: block; }
+    .tracks { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Slider, as the opacity control on the mode bar. */
+    .slider { display: inline-flex; align-items: center; gap: 8px; height: 28px; font-size: 13px; }
+    .slider input[type="range"] { width: 8rem; height: 28px; margin: 0; }
+    .slider output { min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+
+    /* Fields and the select that shares their box. */
+    .field { display: grid; gap: 4px; font-size: 12px; color: var(--ink-soft); }
+    .field input, .field select, .select {
+      height: 28px; padding: 0 8px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md);
+      background: #fff; color: var(--ink); font-size: 13px; outline: none;
+    }
+    .field input { width: 7.2rem; }
+    .field input:focus, .field select:focus, .select:focus, .menu-btn[aria-expanded="true"] {
+      border-color: var(--navy); box-shadow: var(--focus-ring);
+    }
+    .unit { position: relative; display: inline-flex; align-items: center; }
+    .unit input { width: 5.6rem; padding-right: 2.1rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .unit .u { position: absolute; right: 8px; font-size: 11px; color: var(--ink-soft); pointer-events: none; }
+    .field.offset span::after {
+      content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%;
+      background: var(--copper); vertical-align: 1px;
+    }
+    .field.offset input { border-color: var(--navy); }
+
+    .chevron-bg {
+      appearance: none;
+      padding-right: 26px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23011C40' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+    }
+    select:disabled, .field input:disabled { opacity: 0.55; background-color: rgba(1, 28, 64, 0.04); }
+
+    .menu { position: relative; display: inline-block; }
+    .menu-btn {
+      display: inline-flex; align-items: center; gap: 8px; height: 28px; min-width: 11rem; padding: 0 8px;
+      border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: #fff; font-size: 13px;
+    }
+    .menu-btn span { flex: 1; text-align: left; }
+    .menu-btn svg { width: 12px; height: 12px; color: var(--ink-soft); transition: transform 120ms ease-out; }
+    .menu-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .menu-list {
+      position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; min-width: 100%; margin: 0; padding: 4px 0;
+      list-style: none; background: #fff; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md);
+      box-shadow: var(--lift-2);
+    }
+    .menu-list[hidden] { display: none; }
+    .menu-list button {
+      display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; background: transparent; font-size: 13px;
+    }
+    .menu-list button:hover { background: var(--bg-hover); }
+    .menu-list button[aria-selected="true"] { background: var(--select-bg); box-shadow: inset 3px 0 0 var(--select-bar); font-weight: 600; color: var(--navy); }
+
+    /* Lists and rows. */
+    .nav { width: 100%; max-width: 280px; }
+    .nav h4 { margin: 8px 0 4px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+    .nav h4:first-child { margin-top: 0; }
+    .nav-item {
+      display: block; width: 100%; text-align: left; border: 1px solid transparent; border-radius: 3px;
+      background: transparent; padding: 6px 8px;
+    }
+    .nav-item:hover { background: var(--bg-hover); }
+    .nav-item b { display: block; font-size: 13px; font-weight: 600; }
+    .nav-item small { display: block; font-size: 11.5px; color: var(--ink-soft); }
+    .nav-item.active { background: var(--select-bg); box-shadow: inset 3px 0 0 var(--select-bar); border-radius: 0 3px 3px 0; }
+    .nav-item.active b { color: var(--navy); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    td { padding: 6px 8px; border-bottom: 1px solid var(--hairline); }
+    tr { cursor: pointer; }
+    tbody tr:hover { background: var(--bg-hover); }
+    tr.selected { background: var(--select-bg); box-shadow: inset 3px 0 0 var(--select-bar); }
+    tr.selected td:first-child { font-weight: 600; }
+
+    .group-row { padding: 8px 10px; border-radius: 3px; font-size: 13px; font-weight: 600; border: 1px solid var(--hairline); }
+    .group-row + .group-row { margin-top: 6px; }
+    .group-row.drop { background: var(--navy-tint-8); outline: 2px dashed var(--navy); outline-offset: -2px; border-color: transparent; }
+
+    .info { display: flex; align-items: center; gap: 10px; padding: 7px 10px; font-size: 12.5px; border-radius: 3px; background: var(--bg-tertiary); color: var(--ink); }
+    .info.attn { box-shadow: inset 3px 0 0 var(--copper); }
+    .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg-tertiary); color: var(--ink); }
+
+    .tabs { display: flex; border-bottom: 1px solid var(--hairline); }
+    .tabs button { padding: 7px 12px; font-size: 13px; color: var(--ink-soft); border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; }
+    .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--copper); }
+    .pill { display: inline-flex; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+    .pill.proposed { background: var(--copper); color: #fff; }
+    .pill.existing { background: #5a6675; color: #fff; }
+    .pill.ok { background: var(--ok-tint); color: var(--ok); }
+    .override { color: var(--copper); font-weight: 600; font-size: 13px; }
+    .money { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; font-size: 13px; background: var(--copper-tint-8); border-left: 3px solid var(--copper); border-radius: 3px; }
+    .money b { color: var(--copper-dark); }
+
+    .toast {
+      display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px;
+      border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: #fff; box-shadow: var(--lift-1); font-size: 13px;
+    }
+    .toast[hidden] { display: none; }
+    .toast span { flex: 1; }
+    .bring { height: 28px; padding: 0 10px; border: 1px dashed var(--hairline-strong); border-radius: var(--radius-md); background: transparent; color: var(--ink-soft); font-size: 12.5px; }
+
+    .err-field input { border-color: var(--fail) !important; box-shadow: none !important; }
+    .err-msg { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--fail); font-weight: 600; }
+    .err-msg svg { width: 14px; height: 14px; flex: 0 0 auto; }
+    .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+    .swatches div { display: grid; gap: 4px; font-size: 11.5px; color: var(--ink-soft); }
+    .swatches i { display: block; width: 72px; height: 28px; border-radius: 3px; border: 1px solid var(--hairline); }
+
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="note">
+    <strong>Style reference</strong>
+    <span>Copy these. Navy is selection, an on state, focus and a drop target. Red is the main action, the current tab, proposed work, and a real warning. Every control here is the one the app uses.</span>
+  </div>
+
+  <main>
+    <div class="grid">
+      <section>
+        <header>
+          <h2>Buttons</h2>
+          <p>28px tall. Red fill is the action. A pressed button is navy, because being on is a state.</p>
+        </header>
+        <div class="body">
+          <div class="row">
+            <button class="btn primary" type="button">Done</button>
+            <button class="btn" type="button">Cancel</button>
+            <button class="btn" type="button" disabled>Disabled</button>
+          </div>
+          <div class="row">
+            <button class="btn" type="button" aria-pressed="true" data-press>Snap</button>
+            <button class="btn" type="button" aria-pressed="false" data-press>Ortho</button>
+            <button class="btn show" type="button" data-show aria-pressed="false">Hide</button>
+            <button class="btn link" type="button">Restart</button>
+          </div>
+          <div class="row">
+            <div class="seg" role="group" aria-label="Status">
+              <button class="btn" type="button" aria-pressed="true" data-seg>Proposed</button>
+              <button class="btn" type="button" aria-pressed="false" data-seg>Existing</button>
+              <button class="btn" type="button" aria-pressed="false" data-seg>Demolish</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="exit">
+              <button class="btn" type="button">Cancel</button>
+              <button class="btn primary" type="button">Done</button>
+              <kbd>Esc</kbd>
+              <button class="close" type="button" aria-label="Close" title="Close">✕</button>
+            </span>
+          </div>
+          <p class="where">Primary, ghost, pressed, Hide, text link, segmented choice, and the mode-bar exit with Esc and close.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Close</h2>
+          <p>A bare ✕, no border. It sits at the end of a bar, or on the corner of a floating panel.</p>
+        </header>
+        <div class="body">
+          <div class="toast" id="toast">
+            <span>North elevation · Ground floor · 1:100</span>
+            <button class="close" type="button" id="toast-close" aria-label="Close" title="Close">✕</button>
+          </div>
+          <button class="bring" type="button" id="toast-bring" hidden>Show the panel again</button>
+          <p class="where">Same mark as Close on the underlay mode bar. Hover darkens it. It does not use the red of Cancel.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Chevrons</h2>
+          <p>Left and right step through a sequence. A disclosure points right, and turns down when the row is open.</p>
+        </header>
+        <div class="body">
+          <div class="pager">
+            <button class="icon" type="button" id="prev" aria-label="Previous">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
+            </button>
+            <output id="page">Page 2 of 6</output>
+            <button class="icon" type="button" id="next" aria-label="Next">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+            </button>
+          </div>
+          <div>
+            <button class="disclose" type="button" aria-expanded="true" data-disclose>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+              Elevations
+            </button>
+            <div class="disclose-body">Four sheets. Click the chevron to collapse the group.</div>
+          </div>
+          <p class="where">Sheet paging, Next sheet, and the group chevron in the sheet set and the finish list.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Checkboxes and choices</h2>
+          <p>A tick is navy. A checked card gets a navy border and a light navy wash.</p>
+        </header>
+        <div class="body">
+          <div class="row">
+            <label class="check"><input type="checkbox" checked /> Snap to PDF lines</label>
+            <label class="check"><input type="checkbox" /> Chain</label>
+            <label class="check"><input type="checkbox" disabled /> Locked</label>
+          </div>
+          <div class="row">
+            <label class="choice"><input type="radio" name="status" checked /> Proposed</label>
+            <label class="choice"><input type="radio" name="status" /> Existing</label>
+            <label class="choice"><input type="radio" name="status" /> Demolish</label>
+          </div>
+          <p class="where">Ribbon checks, the mode-bar snap box, and a status picked as a card.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Track radio</h2>
+          <p>One choice of a few. The picked option is a white thumb on a grey track. Use it for a mode or a state, not an action.</p>
+        </header>
+        <div class="body">
+          <div class="track" role="radiogroup" aria-label="Status">
+            <label><input type="radio" name="trk-status" /><span>Existing</span></label>
+            <label><input type="radio" name="trk-status" checked /><span>Proposed</span></label>
+          </div>
+          <div class="tracks">
+            <div class="track icons" role="radiogroup" aria-label="Draw">
+              <label><input type="radio" name="trk-draw" checked /><span title="Line"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 13 13 3"/></svg></span></label>
+              <label><input type="radio" name="trk-draw" /><span title="Arc"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 12.5a5.5 5.5 0 0 1 11 0"/></svg></span></label>
+              <label><input type="radio" name="trk-draw" /><span title="Corner"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v9h9"/></svg></span></label>
+              <label><input type="radio" name="trk-draw" disabled /><span title="Text (not available)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M8 4v8"/></svg></span></label>
+            </div>
+            <div class="track icons" role="radiogroup" aria-label="Align">
+              <label><input type="radio" name="trk-align" checked /><span title="Left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 2.5v11M6 4.5h7M6 8h4M6 11.5h6"/></svg></span></label>
+              <label><input type="radio" name="trk-align" /><span title="Centre"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 2.5v11M3.5 4.5h9M5 8h6M4 11.5h8"/></svg></span></label>
+              <label><input type="radio" name="trk-align" /><span title="Right"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M13 2.5v11M3 4.5h7M6 8h4M4 11.5h6"/></svg></span></label>
+            </div>
+          </div>
+          <p class="where">Existing / Proposed on the ribbon, and icon groups for draw and align. Arrow keys move the pick. Text labels are 22px high inside a 28px track; icons are 28px wide.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Sliders</h2>
+          <p>The track is the browser’s, coloured navy. The number sits to the right and updates as it moves.</p>
+        </header>
+        <div class="body">
+          <label class="slider">Opacity
+            <input id="opacity" type="range" min="0" max="100" value="40" />
+            <output id="opacity-out">40%</output>
+          </label>
+          <label class="slider">Fade
+            <input id="fade" type="range" min="5" max="100" step="5" value="70" disabled />
+            <output>70%</output>
+          </label>
+          <p class="where">Underlay opacity on the mode bar, and a level shown faded. A disabled slider is for a sheet that is hidden.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Dropdowns</h2>
+          <p>A native select and a menu share the field box. The chevron points down, and turns up while the menu is open.</p>
+        </header>
+        <div class="body">
+          <div class="row">
+            <label class="field"><span>Level</span>
+              <select class="chevron-bg">
+                <option>Ground</option>
+                <option>First</option>
+                <option>Roof</option>
+              </select>
+            </label>
+            <label class="field"><span>Place</span>
+              <select class="chevron-bg" disabled>
+                <option>Place a page here…</option>
+              </select>
+            </label>
+          </div>
+          <div class="menu">
+            <button class="menu-btn" type="button" id="menu-btn" aria-expanded="false" aria-haspopup="listbox">
+              <span id="menu-label">Door-Double-Sliding</span>
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+            </button>
+            <ul class="menu-list" id="menu-list" role="listbox" hidden>
+              <li><button type="button" role="option" aria-selected="true">Door-Double-Sliding</button></li>
+              <li><button type="button" role="option" aria-selected="false">Door-Interior-Single</button></li>
+              <li><button type="button" role="option" aria-selected="false">Door-Garage</button></li>
+              <li><button type="button" role="option" aria-selected="false">Window-Casement</button></li>
+            </ul>
+          </div>
+          <p class="where">Wall height and level selects, Place a page, and a type menu. The open row uses the same navy bar as a selected list item.</p>
+        </div>
+      </section>
+    </div>
+
+    <section>
+      <header>
+        <h2>Fields</h2>
+        <p>White box, navy ring while typing. A value moved off its default keeps a navy border and a red dot on the label.</p>
+      </header>
+      <div class="body">
+        <div class="row">
+          <label class="field"><span>Width</span><input value="1800" /></label>
+          <label class="field"><span>Height</span>
+            <span class="unit"><input value="2700" inputmode="decimal" /><span class="u">mm</span></span>
+          </label>
+          <label class="field offset"><span>Offset</span><input value="150" /></label>
+          <label class="field"><span>Rotation</span>
+            <span class="unit"><input value="0" disabled /><span class="u">°</span></span>
+          </label>
+        </div>
+        <p class="where">Click a field to see the focus ring. The unit sits inside the box. A disabled field is for a pinned sheet.</p>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section>
+        <header>
+          <h2>Selected list</h2>
+          <p>A light navy wash and a 3px bar on the left. Click another row.</p>
+        </header>
+        <div class="body">
+          <div class="nav" id="list"></div>
+          <p class="where">Door list, parts, levels, sheets, library rows, project cards and combo menus.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Selected table row</h2>
+          <p>Same bar as the list. The first cell goes semibold.</p>
+        </header>
+        <div class="body">
+          <table id="table"></table>
+          <p class="where">Schedules and the practice registers.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Chips, tabs and marks</h2>
+          <p>A chip that is on is navy. The current tab is a red underline. A pill is a fact, not a button.</p>
+        </header>
+        <div class="body">
+          <div class="row">
+            <button class="chip" type="button" aria-pressed="true" data-press>Doors</button>
+            <button class="chip" type="button" aria-pressed="false" data-press>Windows</button>
+            <button class="chip" type="button" aria-pressed="true" data-press>Proposed</button>
+          </div>
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected="true">Sheets</button>
+            <button type="button" role="tab" aria-selected="false">Views</button>
+            <button type="button" role="tab" aria-selected="false">Schedules</button>
+          </div>
+          <div class="row">
+            <span class="pill proposed">Proposed</span>
+            <span class="pill existing">Existing</span>
+            <span class="pill ok">Aligned</span>
+            <span class="badge">v2 · Release 11 Dec 2026</span>
+          </div>
+          <p class="where">Filter chips, the sheet tabs, status pills, and the About badge. The badge is grey because it informs.</p>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <h2>Drop target and notes</h2>
+          <p>A drop target is a navy dash, so it does not read as “you can’t drop here”. Red on a note means it needs attention.</p>
+        </header>
+        <div class="body">
+          <div>
+            <div class="group-row">Plans</div>
+            <div class="group-row drop">Elevations</div>
+            <div class="group-row">Sections</div>
+          </div>
+          <div class="info">North elevation · Ground floor · 1:100</div>
+          <div class="info attn">This size is not in the catalogue.</div>
+          <p class="where">Dragging a sheet onto a group. The red left bar is only for a note that needs a decision.</p>
+        </div>
+      </section>
+    </div>
+
+    <section>
+      <header>
+        <h2>Red, and errors</h2>
+        <p>Solid red for the main action and for proposed work. The error colour is close to BOS Red, so an error always has an icon and a sentence.</p>
+      </header>
+      <div class="body">
+        <div class="row">
+          <button class="btn primary" type="button">Take off</button>
+          <span class="override">Line weight 0.35 (overridden)</span>
+        </div>
+        <div class="money"><span>Fee spent vs. budget, Stage 3</span><b>118% · over by R 42 300</b></div>
+        <div class="row" style="align-items: flex-end;">
+          <div class="stack">
+            <label class="field err-field"><span>Slab thickness</span><input value="-20" /></label>
+            <div class="err-msg">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 15 14H1L8 1.5Zm-.75 4.5v4h1.5V6h-1.5Zm0 5.25v1.5h1.5v-1.5h-1.5Z"/></svg>
+              Thickness must be more than 0 mm.
+            </div>
+          </div>
+          <div class="swatches">
+            <div><i style="background: var(--copper)"></i>BOS Red</div>
+            <div><i style="background: var(--navy)"></i>Navy</div>
+            <div><i style="background: var(--fail)"></i>Error</div>
+            <div><i style="background: var(--ok)"></i>Ok</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    document.querySelectorAll("[data-press]").forEach((b) => {
+      b.addEventListener("click", () => {
+        b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      });
+    });
+
+    const show = document.querySelector("[data-show]");
+    show.addEventListener("click", () => {
+      const on = show.getAttribute("aria-pressed") === "true";
+      show.setAttribute("aria-pressed", on ? "false" : "true");
+      show.textContent = on ? "Hide" : "Show";
+    });
+
+    document.querySelectorAll("[data-seg]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-seg]").forEach((x) => x.setAttribute("aria-pressed", "false"));
+        b.setAttribute("aria-pressed", "true");
+      });
+    });
+
+    document.querySelectorAll("[data-disclose]").forEach((b) => {
+      b.addEventListener("click", () => {
+        b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") === "true" ? "false" : "true");
+      });
+    });
+
+    document.querySelectorAll(".tabs [role='tab']").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tabs [role='tab']").forEach((t) => t.setAttribute("aria-selected", "false"));
+        tab.setAttribute("aria-selected", "true");
+      });
+    });
+
+    const toast = document.getElementById("toast");
+    const bring = document.getElementById("toast-bring");
+    document.getElementById("toast-close").addEventListener("click", () => {
+      toast.hidden = true;
+      bring.hidden = false;
+    });
+    bring.addEventListener("click", () => {
+      toast.hidden = false;
+      bring.hidden = true;
+    });
+
+    let page = 2;
+    const pageOut = document.getElementById("page");
+    const prev = document.getElementById("prev");
+    const next = document.getElementById("next");
+    function paintPage() {
+      pageOut.textContent = `Page ${page} of 6`;
+      prev.disabled = page === 1;
+      next.disabled = page === 6;
+    }
+    prev.addEventListener("click", () => { page = Math.max(1, page - 1); paintPage(); });
+    next.addEventListener("click", () => { page = Math.min(6, page + 1); paintPage(); });
+    paintPage();
+
+    const opacity = document.getElementById("opacity");
+    const opacityOut = document.getElementById("opacity-out");
+    opacity.addEventListener("input", () => { opacityOut.textContent = `${opacity.value}%`; });
+
+    const menuBtn = document.getElementById("menu-btn");
+    const menuList = document.getElementById("menu-list");
+    const menuLabel = document.getElementById("menu-label");
+    menuBtn.addEventListener("click", () => {
+      const open = menuBtn.getAttribute("aria-expanded") === "true";
+      menuBtn.setAttribute("aria-expanded", open ? "false" : "true");
+      menuList.hidden = open;
+    });
+    menuList.querySelectorAll("button").forEach((opt) => {
+      opt.addEventListener("click", () => {
+        menuList.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", "false"));
+        opt.setAttribute("aria-selected", "true");
+        menuLabel.textContent = opt.textContent;
+        menuBtn.setAttribute("aria-expanded", "false");
+        menuList.hidden = true;
+      });
+    });
+    document.addEventListener("click", (e) => {
+      if (!menuBtn.contains(e.target) && !menuList.contains(e.target)) {
+        menuBtn.setAttribute("aria-expanded", "false");
+        menuList.hidden = true;
+      }
+    });
+
+    const doors = [
+      ["Doors", [
+        ["Door-Double-Sliding", "1800 × 2100 mm"],
+        ["Door-Interior-Single", "850 × 2100 mm"],
+        ["Door-Passage-Single", "900 × 2400 mm"],
+      ]],
+      ["Openings", [
+        ["Opening", "900 × 2100 mm"],
+        ["Arch", "900 × 2100 mm, arched head"],
+      ]],
+    ];
+    const list = document.getElementById("list");
+    doors.forEach(([title, items]) => {
+      const h = document.createElement("h4");
+      h.textContent = title;
+      list.append(h);
+      items.forEach(([name, size], i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "nav-item" + (title === "Doors" && i === 0 ? " active" : "");
+        b.innerHTML = `<b>${name}</b><small>${size}</small>`;
+        b.addEventListener("click", () => {
+          list.querySelectorAll(".nav-item").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+        });
+        list.append(b);
+      });
+    });
+
+    const rows = [["D01", "Door-Double-Sliding", "Ground", "2"], ["D02", "Door-Interior-Single", "Ground", "5"], ["D03", "Door-Garage", "Ground", "1"], ["W01", "Window-Casement", "First", "8"]];
+    const table = document.getElementById("table");
+    table.innerHTML = "<tbody>" + rows.map((r, i) => `<tr class="${i === 1 ? "selected" : ""}">${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("") + "</tbody>";
+    table.querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => {
+      table.querySelectorAll("tr").forEach((x) => x.classList.remove("selected"));
+      tr.classList.add("selected");
+    }));
+  </script>
+</body>
+</html>

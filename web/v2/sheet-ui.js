@@ -1,6 +1,6 @@
-// DOM for multi-page plan sets: the import dialog, the per-level sheet chooser
-// in the underlay panel, the reference panel for elevations and sections, and
-// the small status bar ("sharpening", "re-pick the PDF").
+// DOM for multi-page plan sets: the import dialog, the sheet name and printed
+// scale on the plan, the reference panel for elevations and sections, and the
+// small status bar ("sharpening", "re-pick the PDF").
 //
 // ui.js owns the planner state; this module is handed what it needs through
 // `ctx` so it never imports underlay.js itself - ui.js imports that module with
@@ -15,6 +15,7 @@ import {
   applyRevision,
   matchRevision,
   pagesOfSource,
+  pdfPageOf,
   removeSource,
   replaceSource,
   sourceLoss,
@@ -25,22 +26,24 @@ import {
   defaultLevelForKind,
   formatPrintedScale,
   guessPrintedScale,
+  cutHoles,
   isPlanPage,
   movePageToLevel,
   movePlansOnLevel,
   pagesForLevel,
   regionsOf,
   regionForLevel,
-  splitPageInTwo,
   moveRegionToLevel,
   removeRegion,
-  shareRegionLook,
+  setRegionLevel,
+  setSheetShown,
+  setSheetType,
+  scaleRecordOf,
+  takePageOffLevel,
   parsePrintedScale,
   parseSheetKind,
   placePage,
   recordCalibration,
-  reorderPage,
-  setPageShown,
   setSheetSetHidden,
   unplaceLoss,
   unplacePage,
@@ -48,10 +51,10 @@ import {
   correctionFactor,
   sameSheetGeometry,
   setCeilingHeight,
-  setPageRole,
   setPageScale,
   suggestPrintedScale,
 } from "./sheet-set.js";
+import { plateThumb, renderPageStack } from "./align-stack.js?v=20261211-sheet-copper";
 
 function h(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -67,6 +70,120 @@ function h(tag, attrs = {}, ...children) {
     node.append(child.nodeType ? child : document.createTextNode(String(child)));
   }
   return node;
+}
+
+/** Closed field plus an open list, as the second dropdown in red-usage-mock.html. */
+const openFieldMenus = new Set();
+let fieldMenusBound = false;
+
+function menuChevron() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 12 12");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M2.5 4.5 6 8l3.5-3.5");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.4");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  return svg;
+}
+
+function closeFieldMenu(menu) {
+  const btn = menu.querySelector(".field-menu-btn");
+  const list = menu.querySelector(".field-menu-list");
+  if (!btn || !list || list.hidden) return;
+  btn.setAttribute("aria-expanded", "false");
+  list.hidden = true;
+  openFieldMenus.delete(menu);
+}
+
+function positionFieldMenu(menu) {
+  const btn = menu.querySelector(".field-menu-btn");
+  const list = menu.querySelector(".field-menu-list");
+  if (!btn || !list || list.hidden) return;
+  const box = btn.getBoundingClientRect();
+  list.style.left = `${box.left}px`;
+  list.style.minWidth = `${box.width}px`;
+  list.style.top = `${box.bottom + 4}px`;
+  const placed = list.getBoundingClientRect();
+  if (placed.bottom > window.innerHeight - 8) list.style.top = `${Math.max(8, box.top - placed.height - 4)}px`;
+  const wide = list.getBoundingClientRect();
+  if (wide.right > window.innerWidth - 8) list.style.left = `${Math.max(8, window.innerWidth - wide.width - 8)}px`;
+}
+
+function bindFieldMenus() {
+  if (fieldMenusBound || typeof document === "undefined") return;
+  fieldMenusBound = true;
+  document.addEventListener("pointerdown", (e) => {
+    for (const menu of [...openFieldMenus]) {
+      if (!menu.contains(e.target)) closeFieldMenu(menu);
+    }
+  }, true);
+  document.addEventListener("scroll", () => {
+    for (const menu of openFieldMenus) positionFieldMenu(menu);
+  }, true);
+  window.addEventListener("resize", () => {
+    for (const menu of openFieldMenus) positionFieldMenu(menu);
+  });
+}
+
+function createFieldMenu(ariaLabel, onChange) {
+  bindFieldMenus();
+  const label = h("span", { class: "field-menu-label" });
+  const btn = h("button", {
+    type: "button",
+    class: "field-menu-btn",
+    "aria-label": ariaLabel,
+    "aria-haspopup": "listbox",
+    "aria-expanded": "false",
+  }, label, menuChevron());
+  const list = h("ul", { class: "field-menu-list", role: "listbox", hidden: true });
+  const menu = h("div", { class: "field-menu" }, btn, list);
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = btn.getAttribute("aria-expanded") === "true";
+    for (const other of [...openFieldMenus]) if (other !== menu) closeFieldMenu(other);
+    if (open) {
+      closeFieldMenu(menu);
+      return;
+    }
+    btn.setAttribute("aria-expanded", "true");
+    list.hidden = false;
+    openFieldMenus.add(menu);
+    positionFieldMenu(menu);
+    list.querySelector("[aria-selected='true']")?.focus();
+  });
+  const onEscape = (e) => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    closeFieldMenu(menu);
+    btn.focus();
+  };
+  btn.addEventListener("keydown", onEscape);
+  list.addEventListener("keydown", onEscape);
+  menu.setOptions = (options, value) => {
+    const current = options.find((o) => o.value === value);
+    label.textContent = current?.text || "";
+    list.replaceChildren(...options.map((o) => {
+      const opt = h("button", {
+        type: "button",
+        role: "option",
+        "aria-selected": o.value === value ? "true" : "false",
+        text: o.text,
+      });
+      opt.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeFieldMenu(menu);
+        onChange(o.value);
+      });
+      return h("li", {}, opt);
+    }));
+    if (!list.hidden) positionFieldMenu(menu);
+  };
+  return menu;
 }
 
 /**
@@ -85,20 +202,12 @@ export function createSheetUi(ctx) {
 
   // --- status bar -----------------------------------------------------------
   const sharpChip = h("span", { class: "sheet-set-chip", hidden: true, text: "Sharpening…" });
-  const snapCheck = h("input", { type: "checkbox", checked: true });
-  const snapNote = h("span", { class: "sheet-set-snap-note" });
-  const snapLabel = h("label", {
-    class: "sheet-set-snap",
-    hidden: true,
-    title: "Pull calibration, alignment and tracing clicks onto the PDF's own corners and crossings",
-  }, snapCheck, " Snap to PDF lines", snapNote);
-  snapCheck.addEventListener("change", () => ctx.pdfSnap?.setEnabled(snapCheck.checked));
   const repickText = h("span", { text: "Plan PDF not loaded." });
   const repickButton = h("button", { type: "button", text: "Choose PDF…", onclick: () => pickPdfFile(repick) });
   const repickBar = h("div", { class: "sheet-set-repick", hidden: true }, repickText, repickButton);
-  // The sheets list: floors top to bottom, then the pages that are off the plan.
-  const sheetList = h("div", { class: "sheet-set-list" });
-  const sheetsList = sheetList;
+  // One stack for the PDF, then the editor for the selected sheet.
+  const sheetStack = h("div", { class: "sheet-page-stack" });
+  const sheetEditor = h("div", { class: "sheet-page-editor" });
   const sheetsChevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   sheetsChevron.setAttribute("class", "sheet-set-list-chevron");
   sheetsChevron.setAttribute("viewBox", "0 0 16 16");
@@ -131,11 +240,8 @@ export function createSheetUi(ctx) {
       setListVisible(false);
     },
   });
-  // Snapping is a drawing setting, so it sits on the plan strip. Without that slot it stays in the list header.
-  const snapSlot = document.getElementById("v2-sheet-snap-slot");
-  if (snapSlot) snapSlot.append(snapLabel);
-  const sheetsHead = h("div", { class: "sheet-set-list-bar" }, sheetsToggle, snapSlot ? null : snapLabel, sheetsClose);
-  const sheetsCard = h("div", { class: "sheet-set-card", hidden: true }, sheetsHead, sheetList);
+  const sheetsHead = h("div", { class: "sheet-set-list-bar" }, sheetsToggle, sheetsClose);
+  const sheetsCard = h("div", { class: "sheet-set-card", hidden: true }, sheetsHead, sheetStack, sheetEditor);
   const loadChip = h("span", { class: "sheet-set-chip", hidden: true });
   const uploadText = h("span", { text: "Saving plan file…" });
   const retryButton = h("button", { type: "button", text: "Retry", hidden: true });
@@ -533,14 +639,12 @@ export function createSheetUi(ctx) {
     }
 
     const scales = h("datalist", { id: "sheet-set-scales" }, PRINTED_SCALES.map((s) => h("option", { value: `1:${s}` })));
+    const heading = mode === "add" ? `Add ${result.name}`
+      : mode === "replace" ? `Replace ${doc0Source()?.name ?? "file"} with ${result.name}`
+        : `Import ${result.name}`;
     const panel = h("div", { class: "panel library-panel sheet-set-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-set-title" },
       h("header", {},
-        h("h2", {
-          id: "sheet-set-title",
-          text: mode === "add" ? `Add ${result.name}`
-            : mode === "replace" ? `Replace ${doc0Source()?.name ?? "file"} with ${result.name}`
-              : `Import ${result.name}`,
-        }),
+        h("h2", { id: "sheet-set-title", title: heading, text: heading }),
         h("span", { class: "sheet-set-count", text: `${rows.length} pages` }),
         h("button", { type: "button", text: "Cancel", onclick: () => closeDialog() }),
         importButton),
@@ -641,9 +745,10 @@ export function createSheetUi(ctx) {
       trackUpload((onProgress) => ctx.rememberPdf?.(sourceId, onProgress));
     }
 
+    const heading = `Load ${result.name} as a new revision of ${source.name}`;
     const panel = h("div", { class: "panel library-panel sheet-set-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-set-title" },
       h("header", {},
-        h("h2", { id: "sheet-set-title", text: `Load ${result.name} as a new revision of ${source.name}` }),
+        h("h2", { id: "sheet-set-title", title: heading, text: heading }),
         h("button", { type: "button", text: "Cancel", onclick: () => closeDialog() }),
         apply),
       h("p", { class: "sheet-set-help", text: `${summary.join(". ")}.` }),
@@ -653,57 +758,6 @@ export function createSheetUi(ctx) {
       if (e.target === dialog) closeDialog();
     });
     document.body.append(dialog);
-  }
-
-  // --- underlay panel: sheet chooser and printed scale -----------------------
-
-  let panelRow = null;
-  let sheetSelect = null;
-  let scaleInput = null;
-  let statusText = null;
-
-  function ensurePanelRow(panel) {
-    if (panelRow?.isConnected) return;
-    sheetSelect = h("select", { "aria-label": "Sheet on this level" });
-    sheetSelect.addEventListener("change", () => {
-      if (api.chooseSheet(ctx.doc(), Number(sheetSelect.value))) ctx.changed();
-    });
-    scaleInput = h("input", { type: "text", list: "sheet-set-scales-panel", "aria-label": "Printed scale" });
-    scaleInput.addEventListener("change", () => {
-      const doc = ctx.doc();
-      const n = parsePrintedScale(scaleInput.value);
-      const index = doc.underlay?.sheetPage;
-      if (n && Number.isInteger(index) && setPageScale(doc.sheetSet, index, n)) ctx.changed();
-      syncPanel();
-    });
-    statusText = h("span", { class: "sheet-set-verify" });
-    panelRow = h("div", { class: "sheet-set-panel-row" },
-      h("label", {}, "Sheet ", sheetSelect),
-      h("label", {}, "Printed ", scaleInput),
-      statusText,
-      h("datalist", { id: "sheet-set-scales-panel" }, PRINTED_SCALES.map((s) => h("option", { value: `1:${s}` }))));
-    panel.insertBefore(panelRow, panel.querySelector(".hint"));
-  }
-
-  /** Refresh the sheet row in the underlay panel; call when the panel is showing. */
-  function syncPanel(panel = ctx.underlayPanel) {
-    const doc = ctx.doc();
-    const index = doc.underlay?.sheetPage;
-    const set = doc.sheetSet;
-    if (!panel || !set || !Number.isInteger(index)) {
-      panelRow?.setAttribute("hidden", "");
-      return;
-    }
-    ensurePanelRow(panel);
-    panelRow.removeAttribute("hidden");
-    const page = set.pages.find((p) => p.index === index);
-    const options = pagesForLevel(set, page.levelId);
-    sheetSelect.replaceChildren(...options.map((p) => h("option", { value: String(p.index), text: p.label })));
-    sheetSelect.value = String(index);
-    sheetSelect.parentElement.hidden = options.length < 2;
-    if (document.activeElement !== scaleInput) scaleInput.value = formatPrintedScale(page.printedScale);
-    statusText.textContent = page.verified ? "scale verified" : "scale unverified";
-    statusText.classList.toggle("is-unverified", !page.verified);
   }
 
   /**
@@ -719,28 +773,27 @@ export function createSheetUi(ctx) {
     const set = doc.sheetSet;
     if (!set || !Number.isInteger(index)) return;
     const page = set.pages.find((p) => p.index === index);
-    if (page?.regions?.length && doc.underlay) {
-      shareRegionLook(page, {
-        metresPerPixel: doc.underlay.metresPerPixel,
-        opacity: doc.underlay.opacity,
-        rotation: doc.underlay.rotation,
-        calibrated: true,
-      });
-    }
-    const factor = recordCalibration(set, index, doc.underlay.metresPerPixel);
+    // A cut is checked on its own. The page and the other cuts keep their scale.
+    const regionId = doc.underlay?.regionId || null;
+    const factor = recordCalibration(set, index, doc.underlay.metresPerPixel, { regionId });
     if (!factor || !page) return;
+    const sheet = scaleRecordOf(page, regionId);
     const pct = (factor * 100).toFixed(1);
-    const others = set.pages.filter((p) => p.placement && p.index !== index && !p.verified);
+    const others = [];
+    for (const p of set.pages) {
+      if (p.placement && !p.verified && !(p.index === index && !regionId)) others.push(p);
+      for (const r of p.regions || []) if (r.placement && !r.verified && r.id !== regionId) others.push(r);
+    }
 
     if (Math.abs(factor - 1) <= 0.02) {
-      note(`Scale verified: ${page.label} matches 1:${page.printedScale} (${pct}%).`);
+      note(`Scale verified: ${sheet.label} matches 1:${sheet.printedScale} (${pct}%).`);
       ctx.changed();
       return;
     }
 
-    const suggested = suggestPrintedScale(page.printedScale, factor);
+    const suggested = suggestPrintedScale(sheet.printedScale, factor);
     const choices = [];
-    let message = `${page.label} measured ${pct}% of its printed 1:${page.printedScale} size.`;
+    let message = `${sheet.label} measured ${pct}% of its printed 1:${sheet.printedScale} size.`;
     if (suggested) {
       message += ` That is almost exactly 1:${suggested}, so the printed scale is probably wrong rather than the plot.`;
       choices.push({ id: "fix", label: `Set to 1:${suggested}`, primary: true });
@@ -753,11 +806,11 @@ export function createSheetUi(ctx) {
 
     const choice = await ask({ title: "Scale checked", message, choices });
     if (choice === "fix") {
-      page.printedScale = suggested;
+      sheet.printedScale = suggested;
       set.scaleCorrection = correctionFactor(suggested, doc.underlay.metresPerPixel);
-      ctx.setStatus(`${page.label} set to 1:${suggested} and verified.`, "ok");
+      ctx.setStatus(`${sheet.label} set to 1:${suggested} and verified.`, "ok");
     } else if (choice === "apply") {
-      applyCorrectionToOthers(set, factor, index);
+      applyCorrectionToOthers(set, factor, index, { exceptRegionId: regionId });
       ctx.setStatus(`Applied ${pct}% to ${others.length} other sheet${others.length === 1 ? "" : "s"}. They stay unverified until you check each.`, "ok");
     }
     ctx.changed();
@@ -771,9 +824,10 @@ export function createSheetUi(ctx) {
   function goToPage(page, { fit = false, regionId = null } = {}) {
     const doc = ctx.doc();
     if (isPlanPage(page)) {
+      // The page itself unless a cut is asked for. A page off every level shows a cut of it instead.
       const region = regionId
         ? page.regions?.find((r) => r.id === regionId)
-        : regionForLevel(page, ctx.activeLevel()) || page.regions?.[0] || null;
+        : page.levelId ? null : regionForLevel(page, ctx.activeLevel()) || page.regions?.find((r) => r.levelId) || null;
       const levelId = region?.levelId || page.levelId;
       const changedFloor = levelId && levelId !== ctx.activeLevel();
       ctx.goToLevel?.(levelId);
@@ -823,16 +877,12 @@ export function createSheetUi(ctx) {
     ctx.changed();
   }
 
+  /** Move the whole page. Its cuts stay on their own levels. */
   function moveSheet(page, levelId) {
     const doc = ctx.doc();
     const set = doc.sheetSet;
-    const region = page.regions?.find((r) => r.levelId === page.levelId) || activeRegion(page);
-    if (region) {
-      moveRegion(page, region, levelId);
-      return;
-    }
     if (!set || !levelId || levelId === page.levelId) return;
-    const showing = doc.underlay?.sheetPage === page.index;
+    const showing = doc.underlay?.sheetPage === page.index && !doc.underlay?.regionId;
     ctx.pushUndo?.(`Moved sheet ${page.label}`);
     const result = movePageToLevel(set, page.index, levelId, { follow: showing, levelIds: realLevelIds() });
     if (!result.ok) {
@@ -879,32 +929,18 @@ export function createSheetUi(ctx) {
     ctx.changed();
   }
 
-  /** Elevation, section, other, or back to unused. A traced sheet is asked about first, because it leaves its floor. */
-  async function assignRole(page, role) {
+  /** Type only. The sheet stays in its level bracket, and the level on screen stays. */
+  function assignRole(page, role, region = null) {
     const set = ctx.doc().sheetSet;
-    const roles = ["elevation", "section", "other", "unused"];
-    if (!set || !roles.includes(role)) return;
-    if (page.role === role && !isPlanPage(page)) return;
-    const where = role === "unused" ? "Not used" : role === "other" ? "Other" : role === "elevation" ? "Elevations" : "Sections";
-    if (isPlanPage(page)) {
-      const loss = unplaceLoss(page);
-      const choice = await ask({
-        title: role === "unused" ? "Take this sheet off the plan?" : "Show this beside the plan?",
-        message: `${page.label} comes off ${floorName(page.levelId)}${loss.length ? `, losing ${loss.join(" and ")}` : ""}. It stays under Off the plan, in ${where}.`,
-        choices: [
-          { id: "no", label: "Keep it", primary: true },
-          { id: "yes", label: role === "unused" ? "Take off the plan" : "Move" },
-        ],
-      });
-      if (choice !== "yes") return;
-    }
+    if (!set) return;
+    const before = region ? (region.role || "plan") : page.role;
+    if (before === role) return;
     ctx.pushUndo?.("Changed sheet");
-    if (!setPageRole(set, page.index, role).ok) return;
-    const said = role === "elevation" ? `${page.label} is with the elevations.`
-      : role === "section" ? `${page.label} is with the sections.`
-        : role === "other" ? `${page.label} is with the other pages.`
-          : `${page.label} is no longer shown beside the plan.`;
-    ctx.setStatus(said, "ok");
+    if (!setSheetType(set, page.index, role, { regionId: region?.id }).ok) return;
+    if (!region && role === "plan" && page.levelId && !page.placement) {
+      placePage(set, page.index, page.levelId, { levelIds: realLevelIds(), follow: false });
+    }
+    ctx.setStatus(`${region?.label || page.label} is ${TYPE_LABEL[role] || role}.`, "ok");
     listSignature = "";
     refPanel?.refresh?.();
     ctx.changed();
@@ -917,7 +953,7 @@ export function createSheetUi(ctx) {
     const set = ctx.doc().sheetSet;
     if (!set) return { unplaced: [], elsewhere: [] };
     const unplaced = set.pages.filter((p) => !isPlanPage(p) && (p.role === "unused" || p.role === "other"));
-    const elsewhere = set.pages.filter((p) => isPlanPage(p) && p.levelId !== levelId && !regionsOf(p));
+    const elsewhere = set.pages.filter((p) => isPlanPage(p) && p.levelId !== levelId);
     return { unplaced, elsewhere };
   }
 
@@ -941,7 +977,6 @@ export function createSheetUi(ctx) {
     api.chooseSheet(doc, page.index);
     api.ensureSheetBitmap(doc)?.then(() => ctx.changed());
     ctx.setStatus(`${page.label} placed on ${floorName(levelId)} at its printed scale. Scale is unverified - use Set scale to check it.`, "ok");
-    otherPick = null;
     listSignature = "";
     ctx.changed();
     return true;
@@ -951,10 +986,17 @@ export function createSheetUi(ctx) {
     const doc = ctx.doc();
     const set = doc.sheetSet;
     if (!set || !region) return;
-    ctx.pushUndo?.(`Took ${region.label} off the plan`);
+    const showing = doc.underlay?.regionId === region.id;
+    ctx.pushUndo?.(`Deleted cut ${region.label}`);
     const result = removeRegion(set, page.index, region.id);
     if (!result.ok) return;
-    ctx.setStatus(regionsOf(page) ? `${region.label} is no longer on the plan. The other plan on this page stays.` : `${page.label} is off the plan.`, "ok");
+    if (pickedKey === region.id) pickedKey = `p${page.index}`;
+    if (showing && page.levelId) {
+      ctx.goToLevel?.(page.levelId);
+      api.chooseSheet(doc, page.index);
+      api.ensureSheetBitmap(doc)?.then(() => ctx.changed());
+    }
+    ctx.setStatus(`${region.label} is back on ${page.label}. The other cuts stay.`, "ok");
     listSignature = "";
     ctx.changed();
   }
@@ -967,7 +1009,7 @@ export function createSheetUi(ctx) {
     if (loss.length) {
       const choice = await ask({
         title: "Take this sheet off the plan?",
-        message: `${page.label} will lose ${loss.join(" and ")}. It stays under Off the plan.`,
+        message: `${page.label} will lose ${loss.join(" and ")}. It stays under Not used.`,
         choices: [{ id: "no", label: "Keep it", primary: true }, { id: "yes", label: "Take off the plan" }],
       });
       if (choice !== "yes") return;
@@ -979,12 +1021,12 @@ export function createSheetUi(ctx) {
     ctx.changed();
   }
 
-  /** Every page of the PDF as one list: floors top to bottom, then Off the plan. Rebuilt only when something it shows changed. */
+  /** The stack and its editor. Rebuilt only when something they show has changed. Opacity is left out so the slider keeps its place. */
   let listSignature = "";
-  /** Page index of the off-plan row whose Use as field is open. */
-  let otherPick = null;
-  /** Source ids whose Off the plan section is collapsed. */
-  const offClosed = new Set();
+  /** Key of the sheet the editor is about: `p` + page index, or a region's id. */
+  let pickedKey = null;
+
+  const TYPE_LABEL = { plan: "Floor plan", elevation: "Elevation", section: "Section", other: "Other", unused: "Not used" };
 
   function beginRename(name, page, region, labelText) {
     if (!name?.isConnected) return;
@@ -1039,10 +1081,12 @@ export function createSheetUi(ctx) {
     return Boolean(api.hasOpenPdf?.());
   }
 
-  /** Drawn on the plan right now. The whole-set hide covers every eye. */
-  function pageDrawn(set, page, showing) {
+  /** Drawn on the plan right now. The whole-set hide covers every eye.
+   *  The page is the sheet on screen only when the underlay is that page. A cut on screen draws the page when `shown`. */
+  function pageDrawn(set, page, showing, showingRegion = null) {
     if (!set || !page || set.hidden || !isPlanPage(page)) return false;
-    return page.index === showing ? !page.suppressed : Boolean(page.shown);
+    if (page.index === showing && !showingRegion) return !page.suppressed;
+    return Boolean(page.shown);
   }
 
   /** The eye is on, this floor is drawing the sheet, and its pixels are not ready yet. */
@@ -1162,17 +1206,11 @@ export function createSheetUi(ctx) {
     const anchor = document.querySelector(`[data-function="${kind}"]`) || anchorEl || document.body;
     const set = ctx.doc().sheetSet;
     if (kind === "sheet-zoom") {
-      goToPage(page, { fit: true });
+      goToPage(page, { fit: true, regionId: activeRegion(page)?.id || null });
     } else if (kind === "sheet-split") {
-      if (page.regions?.length) {
-        ctx.setStatus("This page is already split.", "warn");
-        return;
-      }
-      splitMenu(page, anchor);
+      beginSplit(page);
     } else if (kind === "sheet-untrace") {
-      const region = activeRegion(page);
-      if (region && page.regions.length > 1) dropRegion(page, region);
-      else unplaceSheet(page);
+      takeOffPlan(page);
     } else if (kind === "sheet-opacity") {
       const target = activeRegion(page)?.placement || page.placement;
       const shown = () => `${Math.round((target?.opacity ?? 0.55) * 100)}%`;
@@ -1190,7 +1228,7 @@ export function createSheetUi(ctx) {
           undone = true;
         }
         if (target) target.opacity = Math.min(1, Math.max(0.05, Number(slider.value) / 100));
-        shareRegionLook(page, { opacity: target?.opacity });
+        // Opacity belongs to this sheet. A cut does not copy it onto the page or another cut.
         readout.textContent = shown();
         ctx.changed();
       });
@@ -1215,17 +1253,17 @@ export function createSheetUi(ctx) {
     }
   }
 
-  /** Take the edited sheet off the plan: one half of a split page just goes, anything else asks first. */
+  /** Take the edited sheet off the plan: a cut is deleted, and its rectangle shows on the page again. A page asks first. */
   function takeOffPlan(page) {
     const region = activeRegion(page);
-    if (region && page.regions.length > 1) dropRegion(page, region);
+    if (region) dropRegion(page, region);
     else unplaceSheet(page);
   }
 
   /**
    * The Floor field. Other sheets on the old floor make this a question, not
-   * two buttons: only this sheet, or the whole floor. A half of a split page
-   * has no floor-mates to ask about.
+   * two buttons: only this sheet, or the whole floor. A cut has no floor-mates
+   * to ask about.
    */
   async function changeFloor(page, region, toId) {
     const set = ctx.doc().sheetSet;
@@ -1235,7 +1273,7 @@ export function createSheetUi(ctx) {
       moveRegion(page, region, toId);
       return;
     }
-    const mates = pagesForLevel(set, from).filter((p) => isPlanPage(p) && p.index !== page.index && !p.regions?.length);
+    const mates = from ? pagesForLevel(set, from).filter((p) => isPlanPage(p) && p.index !== page.index && p.levelId === from) : [];
     if (!mates.length) {
       moveSheet(page, toId);
       return;
@@ -1288,7 +1326,7 @@ export function createSheetUi(ctx) {
     { tag: "circle", attrs: { fill: "currentColor", cx: "12.5", cy: "8", r: "1.3" } },
   ]);
 
-  /** The "..." on a sheet: zoom to it, or rename it. The file's own "..." does replace, revision and remove. */
+  /** The "..." on a sheet: zoom to it, or rename it. The file's own "..." does replace and remove. */
   function moreButton(page, name, region) {
     const button = h("button", {
       type: "button",
@@ -1312,14 +1350,14 @@ export function createSheetUi(ctx) {
     return button;
   }
 
-  /** The "..." on a file: replace it, start a revision, or take it off the drawing. */
+  /** The "..." on a file: replace it, or take it off the drawing. New revision is still wired, and hidden. */
   function fileMenuButton(source) {
     const button = h("button", {
       type: "button",
       class: "sheet-set-list-more",
       "data-function": "file-more",
       "aria-label": "More for this file",
-      title: "Replace the file, new revision, remove",
+      title: "Replace the file, or remove it",
     }, moreIcon());
     for (const type of ["dblclick", "keydown"]) button.addEventListener(type, (e) => e.stopPropagation());
     button.addEventListener("click", (e) => {
@@ -1329,84 +1367,17 @@ export function createSheetUi(ctx) {
         return;
       }
       const many = (ctx.doc().sheetSet?.sources || []).length > 1;
+      const revision = menuButton("New revision\u2026", () => sheetAction("sheet-revision", button, source));
+      revision.hidden = true;
       openSheetMenu("file-more", button, "More for this file",
         menuButton("Replace file\u2026", () => sheetAction("sheet-replace", button, source)),
-        menuButton("New revision\u2026", () => sheetAction("sheet-revision", button, source)),
+        revision,
         h("div", { class: "sheet-menu-rule", role: "separator" }),
         many
           ? menuButton("Remove file\u2026", () => removeSourceFile(source))
           : menuButton("Remove\u2026", () => ctx.removeSheet?.()));
     });
     return button;
-  }
-
-  /** What describes the selected sheet, under its row: how it is used, which floor, and how strongly it shows. */
-  function sheetProps(page, region, floorId) {
-    const field = (label, control) => h("label", { class: "sheet-set-prop" }, h("span", { class: "sheet-set-prop-label", text: label }), control);
-    const onPlan = isPlanPage(page);
-    const roleNow = () => (page.role === "elevation" || page.role === "section" || page.role === "other" ? page.role : "unused");
-
-    const use = h("select", { "aria-label": "Use as", class: "sheet-set-list-select" },
-      h("option", { value: "plan", text: "Floor plan" }),
-      h("option", { value: "elevation", text: "Elevation" }),
-      h("option", { value: "section", text: "Section" }),
-      h("option", { value: "other", text: "Other" }),
-      h("option", { value: "unused", text: "Not used" }));
-    use.value = onPlan ? "plan" : roleNow();
-    use.addEventListener("change", () => {
-      const role = use.value;
-      if (role === "plan") {
-        if (onPlan) return;
-        const levels = ctx.levels();
-        const levelId = levels.some((l) => l.id === ctx.activeLevel()) ? ctx.activeLevel() : levels.at(-1)?.id;
-        if (!levelId) {
-          use.value = roleNow();
-          ctx.setStatus("Add a floor before placing this sheet.", "warn");
-          return;
-        }
-        if (!placeSheet(page, levelId)) use.value = roleNow();
-        return;
-      }
-      use.value = onPlan ? "plan" : roleNow();
-      // One half of a split page just goes. The other half stays on its floor.
-      if (role === "unused" && page.regions?.length > 1) {
-        takeOffPlan(page);
-        return;
-      }
-      assignRole(page, role);
-    });
-
-    const rows = [field("Use as", use)];
-    if (onPlan) {
-      rows.push(field("Floor", levelSelect("Floor", floorId, (id) => changeFloor(page, region, id))));
-      const target = region?.placement || page.placement;
-      const readout = h("span", { class: "sheet-set-prop-value", text: `${Math.round((target?.opacity ?? 0.55) * 100)}%` });
-      const slider = h("input", {
-        type: "range", min: "5", max: "100", step: "5",
-        class: "sheet-set-list-opacity",
-        "aria-label": "Sheet opacity",
-        value: String(Math.round((target?.opacity ?? 0.55) * 100)),
-      });
-      let undone = false;
-      slider.addEventListener("input", () => {
-        if (!undone) {
-          ctx.pushUndo?.("Set sheet opacity");
-          undone = true;
-        }
-        if (target) target.opacity = Math.min(1, Math.max(0.05, Number(slider.value) / 100));
-        shareRegionLook(page, { opacity: target?.opacity });
-        readout.textContent = `${slider.value}%`;
-        ctx.changed();
-      });
-      slider.addEventListener("change", () => {
-        undone = false;
-      });
-      rows.push(field("Opacity", h("span", { class: "sheet-set-prop-slider" }, slider, readout)));
-    }
-
-    const box = h("div", { class: "sheet-set-props", "data-props-page": String(page.index) }, ...rows);
-    for (const type of ["click", "dblclick", "keydown", "mousedown", "pointerdown"]) box.addEventListener(type, (e) => e.stopPropagation());
-    return box;
   }
 
   /**
@@ -1434,284 +1405,407 @@ export function createSheetUi(ctx) {
     return was;
   }
 
+  /** One row per page, and one per cut. The page stays in the list after it is cut. */
+  function sheetItems(pages) {
+    const items = [];
+    for (const page of pages) {
+      items.push({
+        key: `p${page.index}`,
+        page,
+        region: null,
+        order: page.index,
+        levelId: page.levelId || null,
+        role: page.role || "unused",
+        label: page.label,
+      });
+      (regionsOf(page) || []).forEach((region, i) => {
+        items.push({
+          key: region.id,
+          page,
+          region,
+          order: page.index + (i + 1) / 100,
+          levelId: region.levelId || null,
+          role: region.role || "plan",
+          label: region.label || page.label,
+        });
+      });
+    }
+    items.sort((a, b) => a.order - b.order || String(a.key).localeCompare(String(b.key)));
+    return items;
+  }
+
+  function itemDrawn(set, item, showingIndex, showingRegion) {
+    const { page, region } = item;
+    if (region) {
+      if ((region.role || "plan") !== "plan" || !region.levelId) return false;
+      return region.id === showingRegion ? !region.suppressed : Boolean(region.shown);
+    }
+    return pageDrawn(set, page, showingIndex, showingRegion);
+  }
+
+  function presentSheet(set, item, showingIndex, showingRegion) {
+    const crop = item.region?.crop || item.region?.placement?.crop || null;
+    return {
+      key: item.key,
+      label: item.label,
+      roleText: TYPE_LABEL[item.role] || item.role,
+      pageNo: String(pdfPageOf(item.page) + 1),
+      hidden: item.role === "plan" && Boolean(item.levelId) && !itemDrawn(set, item, showingIndex, showingRegion),
+      active: item.key === pickedKey,
+      pixelWidth: crop?.w || item.page.pixelWidth,
+      pixelHeight: crop?.h || item.page.pixelHeight,
+      crop,
+      holes: crop ? [] : cutHoles(item.page),
+      sheetPixelWidth: item.page.pixelWidth,
+      sheetPixelHeight: item.page.pixelHeight,
+      pageIndex: item.page.index,
+    };
+  }
+
+  function groupsFor(set, items, showingIndex, showingRegion) {
+    const levels = [...ctx.levels()].reverse();
+    const known = new Set(levels.map((l) => l.id));
+    const groups = [];
+    const take = (list) => list.map((item) => presentSheet(set, item, showingIndex, showingRegion));
+    for (const level of levels) {
+      const sheets = items.filter((item) => item.levelId === level.id);
+      if (sheets.length) groups.push({ name: level.name || level.id, sheets: take(sheets) });
+    }
+    for (const item of items) {
+      if (!item.levelId || known.has(item.levelId)) continue;
+      known.add(item.levelId);
+      const sheets = items.filter((other) => other.levelId === item.levelId);
+      groups.push({ name: floorName(item.levelId), sheets: take(sheets) });
+    }
+    const unused = items.filter((item) => !item.levelId);
+    if (unused.length) groups.push({ name: "Not used", unused: true, sheets: take(unused) });
+    return groups;
+  }
+
+  async function setItemLevel(item, toId) {
+    const { page, region } = item;
+    const doc = ctx.doc();
+    const set = doc.sheetSet;
+    const showing = region
+      ? doc.underlay?.regionId === region.id
+      : doc.underlay?.sheetPage === page.index && !doc.underlay?.regionId;
+    if (!toId) {
+      ctx.pushUndo?.("Changed sheet");
+      if (region) {
+        const result = setRegionLevel(set, page.index, region.id, null);
+        if (!result.ok) {
+          ctx.setStatus(result.reason || "That sheet could not be moved.", "warn");
+          return;
+        }
+      } else {
+        const result = takePageOffLevel(set, page.index);
+        if (!result.ok) {
+          ctx.setStatus(result.reason || "That sheet stays on its level.", "warn");
+          return;
+        }
+      }
+      ctx.setStatus(`${item.label} is under Not used. The view stays on ${floorName(ctx.activeLevel())}.`, "ok");
+      listSignature = "";
+      ctx.changed();
+      return;
+    }
+    if (region) {
+      ctx.pushUndo?.(`Moved ${item.label}`);
+      const result = setRegionLevel(set, page.index, region.id, toId, { follow: showing, levelIds: realLevelIds() });
+      if (!result.ok) {
+        ctx.setStatus(result.reason || "That sheet could not be moved.", "warn");
+        return;
+      }
+      if (showing) {
+        ctx.goToLevel?.(toId);
+        api.chooseSheet(doc, page.index, region.id);
+        api.ensureSheetBitmap(doc)?.then(() => ctx.changed());
+      }
+      ctx.setStatus(showing
+        ? `${item.label} is now on ${floorName(toId)}.`
+        : `${item.label} moved to ${floorName(toId)}. The view stays where it was.`, showing ? "ok" : "ok");
+      listSignature = "";
+      ctx.changed();
+      return;
+    }
+    if (isPlanPage(page)) {
+      await changeFloor(page, null, toId);
+      return;
+    }
+    if (page.role === "elevation" || page.role === "section" || page.role === "other") {
+      ctx.pushUndo?.("Changed sheet");
+      page.levelId = toId;
+      ctx.setStatus(`${page.label} is listed on ${floorName(toId)}.`, "ok");
+      listSignature = "";
+      ctx.changed();
+      return;
+    }
+    ctx.pushUndo?.("Placed sheet");
+    const result = placePage(set, page.index, toId, { levelIds: realLevelIds(), follow: showing });
+    if (!result.ok) {
+      ctx.setStatus("That sheet could not be placed.", "warn");
+      return;
+    }
+    if (showing) {
+      ctx.goToLevel?.(toId);
+      api.chooseSheet(doc, page.index);
+      api.ensureSheetBitmap(doc)?.then(() => ctx.changed());
+    }
+    ctx.setStatus(`${page.label} is on ${floorName(toId)}.`, "ok");
+    listSignature = "";
+    ctx.changed();
+  }
+
+  function setItemShown(item, on) {
+    const doc = ctx.doc();
+    const set = doc.sheetSet;
+    const visible = itemDrawn(set, item, doc.underlay?.sheetPage, doc.underlay?.regionId || null);
+    if (visible === on) return;
+    ctx.pushUndo?.("Changed sheet");
+    if (on && set.hidden) setSheetSetHidden(set, false);
+    const result = setSheetShown(set, item.page.index, on, {
+      regionId: item.region?.id || null,
+      currentRegionId: doc.underlay?.regionId || null,
+      currentIndex: doc.underlay?.sheetPage,
+    });
+    if (!result.ok) {
+      ctx.setStatus(result.reason || "That sheet cannot be hidden.", "warn");
+      listSignature = "";
+      syncList();
+      return;
+    }
+    listSignature = "";
+    ctx.changed();
+  }
+
+  function fillEditor(item) {
+    if (!item) {
+      sheetEditor.replaceChildren(h("p", { class: "sheet-page-editor-empty", text: "Select a sheet to edit it." }));
+      return;
+    }
+    const { page, region } = item;
+    const placement = region?.placement || page.placement;
+    const pageNo = pdfPageOf(page) + 1;
+    const title = h("p", {
+      class: "sheet-page-editor-title",
+      text: region ? `${item.label} · part of page ${pageNo}` : `${item.label} · page ${pageNo}`,
+      title: "Double-click to rename",
+    });
+    title.addEventListener("dblclick", (event) => {
+      event.stopPropagation();
+      beginRename(title, page, region, item.label);
+    });
+    const levelOptions = ctx.levels().map((l) => ({ value: l.id, text: l.name || l.id }));
+    if (item.levelId && !levelOptions.some((o) => o.value === item.levelId)) levelOptions.push({ value: item.levelId, text: item.levelId });
+    levelOptions.push({ value: "", text: "Not used" });
+    const level = createFieldMenu("Level", (value) => setItemLevel(item, value));
+    level.classList.add("is-block");
+    level.setOptions(levelOptions, item.levelId || "");
+    const type = createFieldMenu("Type", (value) => assignRole(page, value, region));
+    type.classList.add("is-block");
+    type.setOptions(
+      Object.entries(TYPE_LABEL).map(([value, text]) => ({ value, text })),
+      TYPE_LABEL[item.role] ? item.role : "other",
+    );
+    const traced = item.role === "plan" && Boolean(item.levelId) && Boolean(placement);
+    const visible = traced && itemDrawn(ctx.doc().sheetSet, item, ctx.doc().underlay?.sheetPage, ctx.doc().underlay?.regionId || null);
+    const visOption = (value, text, on) => h("label", {},
+      h("input", {
+        type: "radio",
+        name: `sheet-vis-${item.key}`,
+        value,
+        checked: on ? true : null,
+        disabled: traced ? null : true,
+      }),
+      h("span", { text }));
+    const visibleChoice = h("div", {
+      class: "track",
+      role: "radiogroup",
+      "aria-label": "Visible",
+      title: traced
+        ? "Shown draws this sheet on its floor. Hidden takes it off. The level on screen stays."
+        : "A sheet is shown once it is a floor plan on a level.",
+    }, visOption("shown", "Shown", visible), visOption("hidden", "Hidden", !visible));
+    visibleChoice.addEventListener("change", (event) => {
+      if (event.target?.type !== "radio") return;
+      setItemShown(item, event.target.value === "shown");
+    });
+    const opacity = Math.round((placement?.opacity ?? 0.55) * 100);
+    const readout = h("span", { class: "sheet-set-prop-value", text: `${opacity}%` });
+    const slider = h("input", {
+      type: "range", min: "5", max: "100", step: "5",
+      class: "sheet-set-list-opacity",
+      "aria-label": "Opacity",
+      value: String(opacity),
+      disabled: placement ? null : true,
+    });
+    let undone = false;
+    slider.addEventListener("input", () => {
+      if (!placement) return;
+      if (!undone) {
+        ctx.pushUndo?.("Set sheet opacity");
+        undone = true;
+      }
+      placement.opacity = Math.min(1, Math.max(0.05, Number(slider.value) / 100));
+      readout.textContent = `${slider.value}%`;
+      ctx.changed();
+    });
+    slider.addEventListener("change", () => { undone = false; });
+    let act = null;
+    if (region) {
+      act = h("button", { type: "button", class: "sheet-page-act", text: "Delete", title: "Delete this cut. Its rectangle shows on the page again." });
+      act.addEventListener("click", () => dropRegion(page, region));
+    } else if (isPlanPage(page)) {
+      act = h("button", {
+        type: "button",
+        class: "sheet-page-act",
+        text: "Cut",
+        disabled: page.levelId ? null : true,
+        title: page.levelId ? "Click two corners around a drawing. Mark as many as you need, then Enter. Esc cancels." : "Put this page on a level before cutting it.",
+      });
+      act.addEventListener("click", () => beginSplit(page));
+    }
+    const field = (label, control) => h("div", { class: "sheet-page-field" },
+      h("span", { class: "sheet-set-prop-label", text: label }),
+      control);
+    const box = h("div", { class: "sheet-page-editor-grid" },
+      title,
+      field("Level", level),
+      field("Type", type),
+      field("Visible", visibleChoice),
+      field("Opacity", h("span", { class: "sheet-set-prop-slider" }, slider, readout)),
+      act ? field(region ? "Cut" : "Page", act) : null);
+    for (const typeName of ["click", "dblclick", "keydown", "mousedown", "pointerdown"]) {
+      box.addEventListener(typeName, (event) => event.stopPropagation());
+    }
+    sheetEditor.replaceChildren(box);
+  }
+
   function syncList() {
     const doc = ctx.doc();
     const set = doc.sheetSet;
     sheetsCard.hidden = !set || !listShown;
     if (!set) {
       listSignature = "";
+      sheetStack.replaceChildren();
+      sheetEditor.replaceChildren();
       return;
     }
+    const items = sheetItems(set.pages);
+    if (!items.some((item) => item.key === pickedKey)) {
+      const regionId = doc.underlay?.regionId;
+      const index = doc.underlay?.sheetPage;
+      if (regionId && items.some((item) => item.key === regionId)) pickedKey = regionId;
+      else if (Number.isInteger(index) && items.some((item) => item.key === `p${index}`)) pickedKey = `p${index}`;
+      else pickedKey = items[0]?.key || null;
+    }
     const showing = doc.underlay?.sheetPage;
+    const showingRegion = doc.underlay?.regionId || null;
     const levels = ctx.levels();
+    const ready = set.pages.map((page) => (api.requestPageImage?.(page.index) ? "1" : "0")).join("");
     const sig = JSON.stringify([
       docked,
       showing,
+      showingRegion,
+      pickedKey,
+      ready,
       Boolean(set.hidden),
       levels.map((l) => [l.id, l.name]),
-      doc.underlay?.regionId || null,
       ctx.activeLevel(),
-      otherPick,
-      [...offClosed].sort(),
-      set.pages.map((p) => [p.index, p.label, p.levelId, p.role, p.verified, p.printedScale, p.shown, p.suppressed, p.sourceId,
-        (p.regions || []).map((r) => [r.id, r.levelId, r.label, Boolean(r.anchor)])]),
+      set.pages.map((p) => [p.index, p.label, p.levelId, p.role, p.shown, p.suppressed, p.sourceId,
+        (p.regions || []).map((r) => [r.id, r.levelId, r.label, r.role || "plan", r.shown, r.suppressed])]),
       (set.sources || []).map((s) => [s.id, s.name]),
     ]);
-    if (sig === listSignature) {
-      for (const eye of sheetsList.querySelectorAll("button[data-eye-page]")) {
-        const page = set.pages.find((q) => q.index === Number(eye.dataset.eyePage));
-        paintEye(eye, eyeWaiting(set, page, showing));
-      }
-      return;
-    }
+    if (sig === listSignature) return;
     listSignature = sig;
 
-    const planRow = (p, floorId) => {
-      const region = p.regions?.find((r) => r.levelId === floorId) || null;
-      const isShowing = region ? doc.underlay?.regionId === region.id : p.index === showing;
-      const labelText = region?.label || p.label;
-      const name = h("span", { class: "sheet-set-list-name is-text", text: labelText });
-      // A click on the name is a click on the row, so it shows that sheet.
-      // The name becomes a field only when this sheet is already showing and the name is double-clicked.
-      name.addEventListener("dblclick", (e) => {
-        if (!isShowing) return;
-        e.stopPropagation();
-        e.preventDefault();
-        beginRename(name, p, region, labelText);
-      });
-      const visible = pageDrawn(set, p, showing);
-      const waiting = eyeWaiting(set, p, showing);
-      const eye = h("button", {
-        type: "button",
-        class: `sheet-set-list-eye${visible ? " is-on" : ""}${waiting ? " is-busy" : ""}`,
-        "aria-pressed": visible ? "true" : "false",
-        "aria-busy": waiting ? "true" : "false",
-        "data-eye-page": String(p.index),
-        "aria-label": visible ? "Hide this sheet" : "Show this sheet",
-        title: visible
-          ? (isShowing ? "Hide this sheet" : "Stop drawing this sheet under the current one")
-          : (isShowing ? "Show this sheet" : "Draw this sheet under the current one"),
-      }, visible ? eyeOpenIcon() : eyeShutIcon());
-      eye.addEventListener("click", (e) => {
-        e.stopPropagation();
-        ctx.pushUndo?.("Changed sheet");
-        if (!visible && set.hidden) setSheetSetHidden(set, false);
-        setPageShown(set, p.index, !visible, showing);
-        listSignature = "";
-        ctx.changed();
-      });
-      eye.addEventListener("dblclick", (e) => e.stopPropagation());
-      const row = h("div", {
-        class: `sheet-set-list-row${isShowing ? " is-showing" : ""}${visible ? "" : " is-hidden"}`,
-        tabindex: "0",
-        draggable: "true",
-        title: "Show this sheet. Drag it onto a floor to move it. Double-click to zoom to it.",
-        "data-page": String(p.index),
-        "data-has-props": isShowing ? "true" : null,
-      },
-      h("div", { class: "sheet-set-list-line" },
-        name,
-        eye,
-        isShowing ? moreButton(p, name, region) : null));
-      row.addEventListener("dragover", (e) => {
-        if (!e.dataTransfer?.types?.includes("application/x-sheet-reorder")) return;
-        e.preventDefault();
-        row.classList.add("is-drop-target");
-      });
-      row.addEventListener("dragleave", () => row.classList.remove("is-drop-target"));
-      row.addEventListener("drop", (e) => {
-        row.classList.remove("is-drop-target");
-        const from = Number(e.dataTransfer?.getData("application/x-sheet-reorder"));
-        if (!e.dataTransfer?.types?.includes("application/x-sheet-reorder") || !Number.isInteger(from)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const dragged = set.pages.find((q) => q.index === from);
-        if (!dragged || from === p.index) return;
-        if (!isPlanPage(dragged) || dragged.levelId !== p.levelId) {
-          ctx.setStatus("A sheet can only be reordered among the sheets of its own floor.", "warn");
-          return;
-        }
-        ctx.pushUndo?.("Reordered sheets");
-        reorderPage(set, from, p.index);
-        listSignature = "";
-        ctx.changed();
-      });
-      row.addEventListener("click", () => {
-        otherPick = null;
-        goToPage(p, { regionId: region?.id });
-      });
-      row.addEventListener("dblclick", () => goToPage(p, { fit: true, regionId: region?.id }));
-      row.addEventListener("keydown", (e) => {
-        if (e.target !== row) return;
-        if (e.key === "m" || e.key === "M") {
-          e.preventDefault();
-          goToPage(p, { regionId: region?.id });
-          sheetAction("sheet-floor", row);
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          goToPage(p, { regionId: region?.id });
-        }
-      });
-      row.addEventListener("dragstart", (e) => {
-        e.dataTransfer?.setData("text/plain", region ? `${p.index}:${region.id}` : String(p.index));
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-      });
-      // The selected sheet's own settings sit under its row, not in the ribbon.
-      // They are a sibling of the row, so dragging a slider is not a drag of the row.
-      return isShowing ? [row, sheetProps(p, region, floorId)] : [row];
-    };
-
-    const otherRow = (p) => {
-      const picked = otherPick === p.index;
-      const name = h("span", { class: "sheet-set-list-name is-text", text: p.label });
-      name.addEventListener("dblclick", (e) => {
-        if (!picked) return;
-        e.stopPropagation();
-        e.preventDefault();
-        beginRename(name, p, null, p.label);
-      });
-      const row = h("div", {
-        class: `sheet-set-list-row is-other${picked ? " is-showing" : ""}`,
-        tabindex: "0",
-        title: "Open this page beside the plan",
-        "data-has-props": picked ? "true" : null,
-      },
-      h("div", { class: "sheet-set-list-line" },
-        name,
-        picked ? moreButton(p, name, null) : null));
-      row.addEventListener("click", () => {
-        otherPick = p.index;
-        listSignature = "";
-        goToPage(p);
-        syncList();
-      });
-      row.addEventListener("keydown", (e) => {
-        if (e.target === row && e.key === "Enter") {
-          otherPick = p.index;
-          listSignature = "";
-          goToPage(p);
-          syncList();
-        }
-      });
-      return picked ? [row, sheetProps(p, null, null)] : [row];
-    };
-
-    const heading = (text, count, extra, dropLevel) => {
-      if (extra?.classList) extra.classList.add("sheet-set-list-move");
-      const head = h("div", { class: "sheet-set-list-group" }, h("strong", { text }), h("span", { class: "sheet-set-list-count", text: String(count) }), extra);
-      if (dropLevel) {
-        // The floor heading is a floor switcher too, so a floor with no sheet is still reachable from here.
-        head.classList.add("is-floor");
-        if (dropLevel === ctx.activeLevel()) head.classList.add("is-here");
-        if (!count) head.classList.add("is-empty");
-        head.title = `Go to ${floorName(dropLevel)}. Drop a sheet here to move it.`;
-        head.addEventListener("click", () => {
-          if (dropLevel !== ctx.activeLevel()) ctx.goToLevel?.(dropLevel);
-        });
-        head.addEventListener("dragover", (e) => {
-          if (e.dataTransfer?.types?.includes("application/x-sheet-reorder")) return;
-          e.preventDefault();
-          head.classList.add("is-drop-target");
-        });
-        head.addEventListener("dragleave", () => head.classList.remove("is-drop-target"));
-        head.addEventListener("drop", (e) => {
-          if (e.dataTransfer?.types?.includes("application/x-sheet-reorder")) return;
-          e.preventDefault();
-          head.classList.remove("is-drop-target");
-          const raw = e.dataTransfer?.getData("text/plain") || "";
-          const [indexText, regionId] = raw.split(":");
-          const index = Number(indexText);
-          const page = set.pages.find((q) => q.index === index);
-          const region = regionId ? page?.regions?.find((r) => r.id === regionId) : null;
-          if (region) moveRegion(page, region, dropLevel);
-          else if (page && isPlanPage(page)) moveSheet(page, dropLevel);
-        });
-      }
-      return head;
-    };
-
     const sources = set.sources || [];
-
-    /** Floors top to bottom (empty ones included), then Off the plan for this file. */
-    const groups = (pages, sourceId) => {
-      const out = [];
-      const floorIds = [...levels].reverse().map((l) => l.id);
-      for (const p of pages) {
-        if (!isPlanPage(p)) continue;
-        const ids = p.regions?.length ? p.regions.map((r) => r.levelId) : [p.levelId];
-        for (const id of ids) if (id && !floorIds.includes(id)) floorIds.push(id);
-      }
-      for (const id of floorIds) {
-        const here = pages.filter((p) => isPlanPage(p) && (p.regions?.length ? p.regions.some((r) => r.levelId === id) : p.levelId === id));
-        const name = floorName(id);
-        out.push(heading(here.length ? name : `${name} · no sheets`, here.length, null, id), ...here.flatMap((p) => planRow(p, id)));
-        // Placing a page on an empty floor is the ribbon's Adjust bar (Place
-        // a page here) or a drag onto this heading, not a second list here.
-      }
-      const elevations = pages.filter((p) => p.role === "elevation");
-      const sections = pages.filter((p) => p.role === "section");
-      const others = pages.filter((p) => p.role === "other");
-      const shown = new Set([...elevations, ...sections, ...others]);
-      const unused = pages.filter((p) => p.role === "unused" || (!isPlanPage(p) && !shown.has(p)));
-      const off = [...elevations, ...sections, ...others, ...unused];
-      const closed = offClosed.has(sourceId);
-      const offHead = h("div", {
-        class: `sheet-set-list-group is-off${closed ? " is-closed" : ""}`,
-        title: closed ? "Show pages that are off the plan" : "Hide pages that are off the plan",
-      },
-      h("span", { class: "sheet-set-list-off-chev", "aria-hidden": "true" }, sheetsChevron.cloneNode(true)),
-      h("strong", { text: "Off the plan" }),
-      h("span", { class: "sheet-set-list-count", text: String(off.length) }));
-      offHead.addEventListener("click", () => {
-        if (closed) offClosed.delete(sourceId);
-        else offClosed.add(sourceId);
-        listSignature = "";
-        syncList();
-      });
-      out.push(offHead);
-      if (!closed) {
-        const roleGroup = (label, rows) => {
-          if (!rows.length) return;
-          out.push(h("div", { class: "sheet-set-list-group is-role" }, h("strong", { text: label }), h("span", { class: "sheet-set-list-count", text: String(rows.length) })), ...rows.flatMap(otherRow));
-        };
-        roleGroup("Elevations", elevations);
-        roleGroup("Sections", sections);
-        roleGroup("Other", others);
-        roleGroup("Not used", unused);
-        if (!off.length) out.push(h("p", { class: "sheet-set-list-empty", text: "Every page is on the plan." }));
-      }
-      return out;
-    };
-
-    const nodes = [];
     const fileSlot = docked ? document.getElementById("v2-sheets-file") : null;
-    const showingId = ctx.doc().underlay?.sheetPage;
-    const showingSource = sources.find((s) => pagesOfSource(set, s.id).some((p) => p.index === showingId)) || sources[0];
+    const showingSource = sources.find((s) => pagesOfSource(set, s.id).some((p) => p.index === showing)) || sources[0];
     if (fileSlot) {
       if (showingSource) {
-        const count = pagesOfSource(set, showingSource.id).length;
+        const own = pagesOfSource(set, showingSource.id);
+        const count = sheetItems(own).length;
+        const countText = count === own.length
+          ? `${own.length} page${own.length === 1 ? "" : "s"}`
+          : `${own.length} pages · ${count} sheets`;
         fileSlot.replaceChildren(h("div", { class: "levels-sheets-file-row" },
           h("strong", { class: "levels-sheets-file-name", title: showingSource.name, text: showingSource.name }),
-          h("span", { class: "sheet-set-list-count", text: `${count} page${count === 1 ? "" : "s"}` }),
-          fileMenuButton(showingSource)));
+          h("span", { class: "sheet-set-list-count", text: countText })));
       } else fileSlot.replaceChildren();
     }
-    for (const source of sources) {
-      const own = pagesOfSource(set, source.id);
-      // One file: its name is the panel heading. More than one: each file keeps a row.
-      if (!(sources.length === 1 && fileSlot)) {
-        nodes.push(h("div", { class: "sheet-set-list-source" },
-          h("div", { class: "sheet-set-list-source-top" },
-            h("strong", { class: "sheet-set-list-source-name", title: source.name, text: source.name }),
-            h("span", { class: "sheet-set-list-count", text: `${own.length} page${own.length === 1 ? "" : "s"}` }),
-            fileMenuButton(source))));
-      }
-      nodes.push(...groups(own, source.id));
+    const footSlot = docked ? document.getElementById("v2-sheets-foot") : null;
+    if (footSlot) {
+      if (showingSource) {
+        const manyFiles = sources.length > 1;
+        const act = (text, onClick, cls) => {
+          const b = h("button", { type: "button", class: cls || "", text });
+          b.addEventListener("click", (e) => { e.stopPropagation(); onClick(b); });
+          return b;
+        };
+        const revision = act("New revision\u2026", (b) => sheetAction("sheet-revision", b, showingSource));
+        revision.hidden = true;
+        footSlot.replaceChildren(
+          act("Replace file\u2026", (b) => sheetAction("sheet-replace", b, showingSource)),
+          revision,
+          act(manyFiles ? "Remove file\u2026" : "Remove\u2026",
+            () => (manyFiles ? removeSourceFile(showingSource) : ctx.removeSheet?.()), "is-danger"));
+      } else footSlot.replaceChildren();
     }
+
+    const hosts = [];
     if (!sources.length) {
-      nodes.push(h("p", { class: "sheet-set-list-empty", text: "No plan file yet." }));
+      sheetStack.replaceChildren(h("p", { class: "sheet-set-list-empty", text: "No plan file yet." }));
+    } else {
+      const nodes = [];
+      for (const source of sources) {
+        const own = pagesOfSource(set, source.id);
+        if (sources.length > 1) {
+          nodes.push(h("div", { class: "sheet-set-list-source" },
+            h("div", { class: "sheet-set-list-source-top" },
+              h("strong", { class: "sheet-set-list-source-name", title: source.name, text: source.name }),
+              fileMenuButton(source))));
+        }
+        const host = h("div", { class: "sheet-page-stack-host" });
+        nodes.push(host);
+        hosts.push({ host, source, own });
+      }
+      sheetStack.replaceChildren(...nodes);
     }
-    sheetList.replaceChildren(...nodes);
+    for (const { host, own } of hosts) {
+      const ownItems = sheetItems(own);
+      const sheets = [];
+      const groups = groupsFor(set, ownItems, showing, showingRegion);
+      for (const group of groups) sheets.push(...group.sheets);
+      renderPageStack(host, {
+        groups,
+        sheets,
+        signature: sig,
+        thumb: (sheet) => {
+          const bmp = api.requestPageImage?.(sheet.pageIndex, () => {
+            listSignature = "";
+            syncList();
+          });
+          return bmp ? plateThumb(bmp, sheet) : null;
+        },
+        onPick: (key) => {
+          const item = items.find((entry) => entry.key === key);
+          if (!item) return;
+          pickedKey = key;
+          if (item.region && item.levelId && item.role === "plan") goToPage(item.page, { regionId: item.region.id });
+          else if (!item.region && isPlanPage(item.page) && item.levelId) goToPage(item.page);
+          else if (item.role === "elevation" || item.role === "section" || item.role === "other") {
+            listSignature = "";
+            openReference(item.page.index);
+            syncList();
+          } else {
+            listSignature = "";
+            syncList();
+          }
+        },
+      });
+    }
+    fillEditor(items.find((item) => item.key === pickedKey) || null);
   }
 
   /** Take one file and its pages off the drawing. Names what goes; the last file is removed with Remove… instead. */
@@ -1746,72 +1840,64 @@ export function createSheetUi(ctx) {
     const current = set?.pages.find((p) => p.index === doc.underlay?.sheetPage);
     if (!set || !current || !isPlanPage(current)) return;
     const floor = doc.underlay?.levelId || current.levelId;
-    const pages = pagesForLevel(set, floor);
-    if (pages.length < 2) return;
-    const at = pages.findIndex((p) => p.index === current.index);
-    const next = pages[at + (e.key === "PageDown" ? 1 : -1)];
-    e.preventDefault();
-    if (next) goToPage(next, { regionId: regionForLevel(next, floor)?.id });
-  });
-
-  function syncSnap() {
-    const snap = ctx.pdfSnap;
-    if (!snap) {
-      snapLabel.hidden = true;
-      return;
+    const pieces = [];
+    for (const page of pagesForLevel(set, floor)) {
+      if (page.levelId === floor) pieces.push({ page, region: null });
+      const regions = regionsOf(page)?.filter((region) => region.levelId === floor && (!region.role || region.role === "plan"));
+      for (const region of regions || []) pieces.push({ page, region });
     }
-    const show = snap.available();
-    snapLabel.hidden = !show;
-    if (!show) return;
-    if (document.activeElement !== snapCheck) snapCheck.checked = snap.enabled();
-    const status = snap.status();
-    if (status === "loading") snapNote.textContent = " (reading…)";
-    else if (status === "empty") snapNote.textContent = " (no vector lines)";
-    else if (status === "failed") snapNote.textContent = " (could not read)";
-    else snapNote.textContent = "";
-  }
+    if (pieces.length < 2) return;
+    const at = pieces.findIndex((piece) => piece.page.index === current.index && (piece.region?.id || null) === (doc.underlay?.regionId || null));
+    const next = pieces[at + (e.key === "PageDown" ? 1 : -1)];
+    e.preventDefault();
+    if (next) {
+      pickedKey = next.region?.id || `p${next.page.index}`;
+      goToPage(next.page, { regionId: next.region?.id });
+    }
+  });
 
   let nowKey = "";
   let nowBits = null;
 
-  function splitMenu(page, anchor) {
-    const others = ctx.levels().filter((l) => l.id !== page.levelId);
-    if (!others.length) {
-      ctx.setStatus("Add another level before splitting this page.", "warn");
+  /** Cut starts here, from the whole page. The boxes are marked on the plan. A page that has cuts can be cut again. */
+  function beginSplit(page) {
+    if (!page) return;
+    if (!isPlanPage(page) || !page.levelId) {
+      ctx.setStatus("Put this page on a level before cutting it.", "warn");
       return;
     }
-    const items = [];
-    for (const level of others) {
-      items.push(menuButton(`Right half on ${level.name || level.id}`, () => splitOnto(page, level.id, "x")));
-    }
-    for (const level of others) {
-      items.push(menuButton(`Bottom half on ${level.name || level.id}`, () => splitOnto(page, level.id, "y")));
-    }
-    openSheetMenu("sheet-split", anchor, "Split this page", h("div", { class: "sheet-menu-title", text: "Two plans on this page" }), ...items);
-  }
-
-  function splitOnto(page, levelId, axis) {
-    const set = ctx.doc().sheetSet;
-    ctx.pushUndo?.("Split sheet");
-    const result = splitPageInTwo(set, page.index, { otherLevelId: levelId, axis, levelIds: realLevelIds() });
-    if (!result.ok) {
-      ctx.setStatus(result.reason || "That page could not be split.", "warn");
-      return;
-    }
-    ctx.setStatus(`${page.label} is split. Both plans keep 1:${page.printedScale}. The other half is on ${floorName(levelId)}.`, "ok");
-    listSignature = "";
-    nowKey = "";
-    ctx.changed();
+    pickedKey = `p${page.index}`;
+    if (ctx.doc().underlay?.sheetPage !== page.index || ctx.doc().underlay?.regionId) goToPage(page);
+    ctx.startSplitPage?.();
   }
 
   function ensureNow() {
     if (nowBits) return nowBits;
     const name = h("span", { class: "sheet-now-name" });
-    const scale = h("span", { class: "sheet-now-scale" });
+    // Typed scale (1:100, or just 100). This is the only copy: the Adjust bar does not repeat the name or the scale.
+    const scale = h("input", {
+      type: "text",
+      class: "sheet-now-scale",
+      autocomplete: "off",
+      "aria-label": "Printed scale",
+      title: "The scale printed on this sheet. Measurements use it.",
+    });
+    const keepKeys = (event) => event.stopPropagation();
+    scale.addEventListener("keydown", keepKeys);
+    scale.addEventListener("pointerdown", keepKeys);
+    scale.addEventListener("change", () => {
+      const doc = ctx.doc();
+      const n = parsePrintedScale(scale.value);
+      const index = doc.underlay?.sheetPage;
+      if (n && Number.isInteger(index) && setPageScale(doc.sheetSet, index, n, { regionId: doc.underlay?.regionId || null })) ctx.changed();
+      else syncNow();
+    });
+    scale.addEventListener("blur", () => syncNow());
+    const status = h("span", { class: "sheet-now-status" });
     const scaleBtn = h("button", { type: "button", text: "Set scale" });
     scaleBtn.addEventListener("click", () => ctx.calibrate?.());
-    nowCard.append(name, scale, scaleBtn);
-    nowBits = { name, scale, scaleBtn };
+    nowCard.append(name, scale, status, scaleBtn);
+    nowBits = { name, scale, status, scaleBtn };
     return nowBits;
   }
 
@@ -1825,13 +1911,17 @@ export function createSheetUi(ctx) {
     nowCard.hidden = false;
     const ui = ensureNow();
     const region = activeRegion(page);
-    const verified = Boolean(page.verified);
+    const record = scaleRecordOf(page, region?.id);
+    const verified = Boolean(record.verified);
     ui.name.textContent = region?.label || page.label;
-    ui.scale.textContent = verified ? `1:${page.printedScale}` : `1:${page.printedScale}, not checked`;
+    if (document.activeElement !== ui.scale) ui.scale.value = formatPrintedScale(record.printedScale);
     ui.scale.classList.toggle("is-ok", verified);
     ui.scale.classList.toggle("is-warn", !verified);
-    ui.scaleBtn.hidden = verified;
-    ui.scaleBtn.textContent = page.regions?.length > 1 ? "Recalibrate both" : "Set scale";
+    ui.status.hidden = verified;
+    ui.status.textContent = verified ? "" : "not checked";
+    // Modify | Sheet already carries Set scale whenever an underlay mode is
+    // running, so this card does not repeat the button in that state.
+    ui.scaleBtn.hidden = verified || Boolean(ctx.underlayMode?.());
   }
 
   /** Refresh the status bar. Cheap; called on every render. */
@@ -1851,7 +1941,6 @@ export function createSheetUi(ctx) {
     }
     syncList();
     syncNow();
-    syncSnap();
   }
 
   // --- reference panel -------------------------------------------------------
@@ -1928,6 +2017,7 @@ export function createSheetUi(ctx) {
     const readout = h("span", { class: "sheet-set-measure-readout", text: "" });
     const useButton = h("button", { type: "button", text: "Use as floor to ceiling", hidden: true });
     const scaleField = h("input", { type: "text", class: "sheet-set-scale", list: "sheet-set-scales-panel", "aria-label": "Printed scale of this page", title: "The scale printed on this sheet. Measurements use it." });
+    const scaleList = h("datalist", { id: "sheet-set-scales-panel" }, PRINTED_SCALES.map((s) => h("option", { value: `1:${s}` })));
 
     // Ceiling height: typed from the section, or taken from a measurement the user chose to keep.
     const levelSelect = h("select", { "aria-label": "Level" }, ctx.levels().map((l) => h("option", { value: l.id, text: l.name || l.id })));
@@ -2114,7 +2204,7 @@ export function createSheetUi(ctx) {
       wrapper.style.height = "";
       wrapper.replaceChildren(h("p", {
         class: "sheet-set-ref-empty",
-        text: `No ${noun} yet. Under Off the plan, set Use as to ${name}.`,
+        text: `No ${noun} yet. In the sheet list, set a page's type to ${name}.`,
       }));
     }
 
@@ -2281,6 +2371,7 @@ export function createSheetUi(ctx) {
         h("label", {}, "Level ", levelSelect),
         h("label", {}, "Floor to ceiling ", ceiling, " mm"),
         ceilingNote),
+      scaleList,
       resizeHandle);
 
     const clamp = (n, a, b) => Math.min(Math.max(n, a), b);
@@ -2376,6 +2467,6 @@ export function createSheetUi(ctx) {
       if (page) goToPage(page, options);
     },
     sheetAction, closeSheetMenu,
-    setListVisible, dockList, listVisible: () => listShown, openPicker, importFile: openImport, openReference: () => openReference(), syncPanel, afterCalibration, sync, closeDialog, closeReference,
+    setListVisible, dockList, listVisible: () => listShown, openPicker, importFile: openImport, openReference: () => openReference(), afterCalibration, sync, closeDialog, closeReference,
     placeableFor, placeOrMoveHere, floorName };
 }

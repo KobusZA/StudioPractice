@@ -25,6 +25,8 @@ const GLYPHS = {
   "underlay-adjust": '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M6 16h12"/>',
   "underlay-toggle": '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.2"/>',
   "trace-view": '<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 12h8M12 8v8"/>',
+  "pdf-snap": '<rect x="3" y="3" width="18" height="18" rx="2"/>',
+  "pdf-snap-on": '<rect x="3" y="3" width="18" height="18" rx="2" fill="currentColor" stroke="none"/><path d="M7.2 12.2 10.4 15.4 16.8 8.6" stroke="#fff" stroke-width="2"/>',
   "underlay-off": '<path d="M6 6l12 12M18 6L6 18"/>',
   dwg: '<path d="M7 4h7l5 5v11H7z"/><path d="M14 4v5h5"/>',
   cad: '<path d="M7 4h7l5 5v11H7z"/><path d="M14 4v5h5"/>',
@@ -138,18 +140,35 @@ function glyphSvg(id) {
   return `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
-/** The ribbon icon for a command id, as SVG markup. Unknown ids get the plain square. */
-export function ribbonGlyph(id) {
-  return glyphSvg(id);
+/** The ribbon icon for a command id, as SVG markup. Unknown ids get the plain square. `on` uses the checked face when that command has one. */
+export function ribbonGlyph(id, on = false) {
+  const key = on && GLYPHS[`${id}-on`] ? `${id}-on` : id;
+  return glyphSvg(key);
+}
+
+/** Both captions, stacked in one cell, so the button stays as wide as the longer one. */
+function stableCaption(cap, text, a, b) {
+  cap.classList.add("label-stable");
+  cap.dataset.a = a;
+  cap.dataset.b = b;
+  const vis = document.createElement("span");
+  vis.textContent = text;
+  cap.append(vis);
 }
 
 function fillItemFace(btn, id, caption) {
   btn.replaceChildren();
-  btn.insertAdjacentHTML("afterbegin", glyphSvg(id));
+  const on = btn.classList.contains("active");
+  btn.insertAdjacentHTML("afterbegin", ribbonGlyph(id, on));
   const cap = document.createElement("span");
   cap.className = "caption";
-  cap.textContent = caption;
+  if (id === "trace-view") stableCaption(cap, caption, "Show sheet on top", "Show walls on top");
+  else cap.textContent = caption;
   btn.append(cap);
+  if (id === "pdf-snap") {
+    btn.classList.add("ribbon-check");
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
 }
 
 /** Close every open overflow dropdown, e.g. on an outside click or before a re-fit. */

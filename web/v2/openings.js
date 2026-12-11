@@ -24,10 +24,8 @@ export function skuById(pack, id) {
 
 /**
  * An opening's size on this job: its own sill, width and height where it has
- * set them, otherwise its type's. `nonStandard` is true when a window has been
- * resized to a width x height that matches no window type in the pack, so the
- * firm must confirm it (made to order, not a catalogue size). An arch's `rise`
- * is the crown above the spring; omitted, it is a semicircle.
+ * set them, otherwise its type's. The drawn size is what the bill reports.
+ * An arch's `rise` is the crown above the spring; omitted, it is a semicircle.
  */
 export function openingSize(pack, opening) {
   const sku = skuById(pack, opening?.sku);
@@ -36,13 +34,7 @@ export function openingSize(pack, opening) {
   const width = pick(opening?.width, g.width);
   const height = pick(opening?.height, g.height);
   const sill = Number.isFinite(opening?.sill) && opening.sill >= 0 ? opening.sill : (g.sill ?? null);
-  let nonStandard = false;
-  if (sku?.category === "window" && (Number.isFinite(opening?.width) || Number.isFinite(opening?.height))) {
-    nonStandard = !(pack?.skus || []).some((s) => s.category === "window"
-      && Math.abs((s.geometry?.width ?? -1) - width) < 0.0005
-      && Math.abs((s.geometry?.height ?? -1) - height) < 0.0005);
-  }
-  const size = { width, height, sill, nonStandard };
+  const size = { width, height, sill };
   if (isArchHead(sku)) size.rise = archRise(width, opening?.rise);
   return size;
 }

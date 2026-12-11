@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../shared/tokens.css?v=20261209-pine" />
+  <link rel="stylesheet" href="../shared/tokens.css?v=20261211-navy" />
   <link rel="stylesheet" href="../shared/splash.css" />
-  <link rel="stylesheet" href="./v2.css?v=20261210-ribbon-menu-layer" />
+  <link rel="stylesheet" href="./v2.css?v=20261211-sheet-name" />
   <!-- Painted before the stylesheet arrives, so a cold load is ink rather
        than a white flash. A reload of this tab skips it. -->
   <style>
@@ -376,7 +376,6 @@
           <button type="button" class="mode-link" id="v2-calibrate-restart">Restart</button>
         </span>
         <span class="mode-controls" data-mode="adjust" hidden>
-          <span id="v2-mode-sheet"></span>
           <!-- No sheet on this floor: the sheet controls below are hidden and this stands in, so the bar keeps its height. -->
           <span class="mode-empty" id="v2-mode-empty" hidden>
             <span class="mode-empty-text">No sheet on this floor.</span>
@@ -387,10 +386,9 @@
             </span>
           </span>
           <span id="v2-mode-adjust-controls">
-            <label>Opacity
-              <input id="v2-underlay-opacity" type="range" min="0" max="100" step="1" />
-            </label>
-            <button type="button" id="v2-underlay-show" class="mode-show" aria-pressed="false" title="Hide this sheet. Its opacity can still be changed.">Hide</button>
+            <!-- Opacity and Hide/Show are per-sheet properties, shown once, in the
+                 Sheets panel's editor (sheet-ui.js fillEditor). Adjust only does what
+                 the Sheets panel cannot: move, resize and rotate the sheet. -->
             <label>Rotation
               <input id="v2-underlay-rotation" type="text" inputmode="decimal" autocomplete="off" aria-label="Rotation in degrees" />
               °
@@ -401,14 +399,10 @@
           </span>
         </span>
         <span class="mode-controls" data-mode="align" hidden>
-          <span class="mode-seg" id="v2-align-sheets" role="group" aria-label="Sheet to mark"></span>
-          <button type="button" id="v2-align-next" hidden>Next sheet ▸</button>
-          <button type="button" class="mode-link" id="v2-align-clear">Clear marks</button>
+          <span class="mode-seg" id="v2-align-sheets" role="group" aria-label="Sheet to mark" hidden></span>
+          <button type="button" id="v2-align-next" hidden title="Next unmarked sheet (N)">Next sheet ▸</button>
+          <button type="button" class="mode-link" id="v2-align-clear" title="Release every sheet">Clear marks</button>
         </span>
-        <label class="sheet-set-snap" id="v2-calibrate-snap-wrap" hidden>
-          <input id="v2-calibrate-snap" type="checkbox" checked />
-          Snap to PDF lines<span class="sheet-set-snap-note" id="v2-mode-snap-note"></span>
-        </label>
         <span class="mode-exit">
           <button type="button" id="v2-mode-cancel">Cancel</button>
           <button type="button" class="primary" id="v2-mode-done">Done</button>
@@ -476,14 +470,15 @@
           </div>
           <div id="v2-levels-mini" hidden></div>
           <!-- While a sheet is being worked on this stands in for everything
-               above: the sheet list and Exit. Floors are the list headings.
-               See syncSheetPanel in ui.js. -->
+               above: the sheet list and Close. Align sheets swaps Close for
+               Back, which returns to this list. See syncAlignStack in ui.js. -->
           <div class="levels-sheets" id="v2-levels-sheets">
             <div class="levels-sheets-head">
               <div class="levels-sheets-file" id="v2-sheets-file"></div>
-              <button type="button" class="levels-sheets-exit" id="v2-sheets-exit" title="Back to Levels">Exit</button>
+              <button type="button" class="levels-sheets-exit" id="v2-sheets-exit" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
             </div>
             <div id="v2-levels-sheets-host"></div>
+            <div class="levels-sheets-foot" id="v2-sheets-foot"></div>
           </div>
           <!-- Add level is a local popover, anchored under the button that
                opens it so the selected level's own settings do not reflow. -->
@@ -547,9 +542,9 @@
           <button type="button" data-tool="select" class="active">Select</button>
           <button type="button" id="v2-pan" aria-pressed="false" title="Pan the plan with the left button. Esc or Pan again goes back to the tool you were using. The middle button, or Alt-drag, pans without switching.">Pan</button>
           <button type="button" id="v2-history-toggle" hidden aria-pressed="false" title="Show or hide the history">History</button>
-          <!-- How you look at the loaded sheet, not commands on it. Shown only
-               while a sheet is loaded; synced by syncSheetToggles() in ui.js. -->
-          <button type="button" id="v2-sheet-hide" hidden></button>
+          <!-- How you look at the loaded sheet, not a command on it. Shown only
+               while a sheet is loaded; synced by syncSheetToggles() in ui.js.
+               Hiding a sheet lives once, on the sheet's Visible control. -->
           <button type="button" id="v2-sheet-view" hidden></button>
           <!-- sheet-ui.js puts "Snap to PDF lines" here once a PDF is loaded. -->
           <span id="v2-sheet-snap-slot" class="sheet-snap-slot"></span>
@@ -1120,9 +1115,6 @@
               </span>
             </label>
           </div>
-          <div class="planner-read-field" id="v2-ctx-osize-note" hidden>
-            <strong></strong>
-          </div>
           <div class="planner-read-field" id="v2-ctx-otype-note" hidden>
             <span></span>
             <button type="button" id="v2-ctx-otype-split" hidden title="Give this window a mark of its own, so it can be sized without changing the others">Make new type</button>
@@ -1382,9 +1374,9 @@
   <!-- Type detail: opt-in escalation from the palette row's expand icon, not
        a step everyone has to pass through. Reuses the mass-overlay's
        fixed/centered-panel pattern so it doesn't need its own show/hide
-       plumbing conventions. Sanitary types draw their plan symbol and a
-       size model into the canvas. Other categories stay on the placeholder
-       until a photo or render exists for them. -->
+       plumbing conventions. The first tab draws the plan symbol. The second
+       tab is the template-sheet elevation for a door or window, and a size
+       model for a sanitary fitting. -->
   <div class="type-detail-overlay" id="v2-type-detail-overlay" hidden>
     <div class="panel type-detail-panel">
       <header>
@@ -1409,7 +1401,7 @@
         <div class="type-detail-media">
           <div class="seg type-detail-media-tabs" role="group" aria-label="Preview">
             <button type="button" data-detail-view="photo" class="active">Photo</button>
-            <button type="button" data-detail-view="3d">3D</button>
+            <button type="button" data-detail-view="3d">Elevation</button>
           </div>
           <div class="type-detail-media-frame" id="v2-type-detail-media-frame">
             <div class="type-detail-placeholder" id="v2-type-detail-placeholder">
@@ -1675,7 +1667,7 @@
             </div>
             <div class="about-info-content">
               <span class="about-info-label">Release</span>
-              <span class="about-info-value">10 December 2026, 07:00</span>
+              <span class="about-info-value">11 December 2026, 16:12</span>
             </div>
           </div>
           <div class="about-info-item">
@@ -1804,6 +1796,6 @@
     </form>
   </div>
 
-  <script type="module" src="./ui.js?v=20261210-place-icon"></script>
+  <script type="module" src="./ui.js?v=20261211-sheet-copper"></script>
 </body>
 </html>

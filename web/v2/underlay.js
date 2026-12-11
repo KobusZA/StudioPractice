@@ -17,7 +17,7 @@ import {
   fetchSatelliteImage,
   resolveLocation,
 } from "./satellite.js?v=20261015-geocode";
-import { COARSE_DPI, REFERENCE_DPI, isPlanPage, pagesForLevel, referencePixelSize, regionForLevel, resolveActivePage, setSheetSetHidden, shownPagesBeside } from "./sheet-set.js";
+import { COARSE_DPI, REFERENCE_DPI, cutHoles, isPlanPage, pagesForLevel, placementForLevel, referencePixelSize, resolveActivePage, setSheetSetHidden, sheetIsConcealed, shownPlacementsBeside } from "./sheet-set.js";
 import { translateShape } from "./model.js";
 import { DEFAULT_OPS, buildLinework, snapLinework } from "./pdf-snap.js";
 
@@ -381,16 +381,22 @@ export function underlayFrameBounds(doc, levelId) {
     let box = null;
     for (const page of pagesForLevel(doc.sheetSet, levelId)) {
       if (!isPlanPage(page)) continue;
-      const next = boundsOfCorners(placementCorners(page.placement));
-      if (!next) continue;
-      box = box
-        ? {
-          minX: Math.min(box.minX, next.minX),
-          minY: Math.min(box.minY, next.minY),
-          maxX: Math.max(box.maxX, next.maxX),
-          maxY: Math.max(box.maxY, next.maxY),
-        }
-        : next;
+      const placements = [
+        page.levelId === levelId ? page.placement : null,
+        ...(page.regions || []).filter((r) => r.levelId === levelId).map((r) => r.placement),
+      ];
+      for (const placement of placements) {
+        const next = placement ? boundsOfCorners(placementCorners(placement)) : null;
+        if (!next) continue;
+        box = box
+          ? {
+            minX: Math.min(box.minX, next.minX),
+            minY: Math.min(box.minY, next.minY),
+            maxX: Math.max(box.maxX, next.maxX),
+            maxY: Math.max(box.maxY, next.maxY),
+          }
+          : next;
+      }
     }
     return box;
   }
@@ -478,11 +484,21 @@ export function scaleUnderlayFromCorner(doc, draggedCornerIndex, anchorWorld, di
   placement.y = centreY - h / 2;
 }
 
-/** Plain translate - dragging the sheet itself in the select tool. */
+/** Plain translate - dragging the sheet itself in the select tool.
+ *  A marked sheet takes every other marked sheet with it. */
 export function moveUnderlayTo(doc, x, y) {
-  if (!doc.underlay) return;
-  doc.underlay.x = x;
-  doc.underlay.y = y;
+  const placement = doc?.underlay;
+  if (!placement) return;
+  const dx = x - placement.x;
+  const dy = y - placement.y;
+  if (dx === 0 && dy === 0) return;
+  const group = alignmentGroupOf(doc, placement);
+  if (!group) {
+    placement.x = x;
+    placement.y = y;
+    return;
+  }
+  slideGroup(doc, group, dx, dy);
 }
 
 
@@ -778,6 +794,25 @@ export function isPageBitmapReady(index) {
   return pageBitmaps.has(index);
 }
 
+const pageImageWait = new Map();
+
+/** The coarse bitmap for a stack thumbnail, or null while it is still rendering. `onReady` runs once, when it lands. */
+export function requestPageImage(index, onReady) {
+  if (!Number.isInteger(index)) return null;
+  if (pageBitmaps.has(index)) return pageBitmaps.get(index);
+  let job = pageImageWait.get(index);
+  if (!job) {
+    job = { waiters: [] };
+    pageImageWait.set(index, job);
+    ensurePageBitmap(index).then((bmp) => {
+      pageImageWait.delete(index);
+      if (bmp) for (const fn of job.waiters) fn();
+    });
+  }
+  if (onReady && !job.waiters.includes(onReady)) job.waiters.push(onReady);
+  return null;
+}
+
 function ensurePageBitmap(index) {
   if (pageBitmaps.has(index)) return Promise.resolve(pageBitmaps.get(index));
   if (pageRendering.has(index)) return pageRendering.get(index);
@@ -825,14 +860,23 @@ export function activateSheetForLevel(doc, levelId) {
     }
     return false;
   }
-  const placement = regionForLevel(page, levelId)?.placement || page.placement;
+  const placement = placementForLevel(set, page, levelId);
+  if (!placement) {
+    if (doc.underlay && Number.isInteger(doc.underlay.sheetPage)) {
+      doc.underlay = null;
+      bitmap = null;
+      heldSheet = null;
+      return true;
+    }
+    return false;
+  }
   if (doc.underlay === placement && bitmap) return false;
   const previous = bitmap && doc.underlay ? { placement: doc.underlay, bitmap } : heldSheet;
   doc.underlay = placement;
   bitmap = pageBitmaps.get(page.index) || null;
   // Keep the previous sheet where it was until this page's pixels exist.
   // Drawing nothing, or drawing both, is what makes the plan jump.
-  heldSheet = bitmap || !previous || previous.placement === page.placement ? null : previous;
+  heldSheet = bitmap || !previous || previous.placement === placement ? null : previous;
   cancelSharp();
   restoring = null;
   return true;
@@ -927,7 +971,11 @@ export function chooseSheet(doc, pageIndex, regionId = null) {
   const region = regionId ? page.regions?.find((r) => r.id === regionId) : null;
   const levelId = region?.levelId || page.levelId;
   if (!levelId) return false;
+  if (!set.activeByLevel) set.activeByLevel = {};
+  if (!set.activeRegionByLevel) set.activeRegionByLevel = {};
   set.activeByLevel[levelId] = page.index;
+  if (region?.id) set.activeRegionByLevel[levelId] = region.id;
+  else delete set.activeRegionByLevel[levelId];
   return activateSheetForLevel(doc, levelId);
 }
 
@@ -1019,6 +1067,7 @@ async function runSharp(pending) {
     sharp.task = task;
     await task.promise;
     if (pending.clip) context.restore();
+    else punchHoles(context, pending.matrix, pending.holes);
     if (token !== sharp.token) return;
     sharp.canvas = canvas;
     sharp.key = pending.key;
@@ -1046,8 +1095,54 @@ export function setSharpReady(fn) {
  * else the coarse bitmap, and (re)schedules a sharp render for when the view
  * settles.
  */
-/** Draw a page bitmap. A region placement samples its crop out of the full-page image. */
-function drawSheetImage(ctx, image, placement, sw, sh) {
+function blankCanvas(width, height) {
+  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(width, height);
+  if (typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+  return null;
+}
+
+const holedImages = new WeakMap();
+
+/**
+ * The coarse page image with each cut's rectangle cleared, painted page first
+ * and holes after. `holes` are in reference pixels. The file's pixels are not
+ * touched: this copy is only how the whole page is drawn.
+ */
+export function holedPageImage(image, placement, holes, makeCanvas = blankCanvas) {
+  if (!holes?.length || !(image?.width > 0) || !(image?.height > 0) || !(placement?.pixelWidth > 0) || !(placement?.pixelHeight > 0)) return image;
+  const key = `${placement.pixelWidth}x${placement.pixelHeight}|${holes.map((h) => `${h.x},${h.y},${h.w},${h.h}`).join("|")}`;
+  const cached = holedImages.get(image);
+  if (cached?.key === key) return cached.canvas;
+  const canvas = makeCanvas(image.width, image.height);
+  const g = canvas?.getContext("2d");
+  if (!g) return image;
+  g.drawImage(image, 0, 0);
+  const kx = image.width / placement.pixelWidth;
+  const ky = image.height / placement.pixelHeight;
+  for (const h of holes) g.clearRect(h.x * kx, h.y * ky, h.w * kx, h.h * ky);
+  holedImages.set(image, { key, canvas });
+  return canvas;
+}
+
+/** Clear each cut's rectangle on a canvas the whole page was just rendered into through `matrix` (reference pixels to device). */
+export function punchHoles(context, matrix, holes) {
+  if (!holes?.length) return;
+  context.save();
+  context.setTransform(...matrix);
+  for (const h of holes) context.clearRect(h.x, h.y, h.w, h.h);
+  context.restore();
+}
+
+/**
+ * Draw a page bitmap. A cut samples its crop out of the full-page image and
+ * is never holed. The whole page is drawn with `holes` empty.
+ */
+export function drawSheetImage(ctx, image, placement, sw, sh, holes = [], makeCanvas = blankCanvas) {
   const crop = placement?.crop;
   const fullW = placement?.sheetPixelWidth;
   const fullH = placement?.sheetPixelHeight;
@@ -1059,10 +1154,16 @@ function drawSheetImage(ctx, image, placement, sw, sh) {
     ctx.drawImage(image, sx, sy, sW, sH, -sw / 2, -sh / 2, sw, sh);
     return;
   }
-  ctx.drawImage(image, -sw / 2, -sh / 2, sw, sh);
+  ctx.drawImage(holedPageImage(image, placement, holes, makeCanvas), -sw / 2, -sh / 2, sw, sh);
 }
 
-function paintSheet(ctx, placement, image, worldToScreen, camScale) {
+/** The cut rectangles of the page behind `placement`, when it is the whole page. */
+function holesOf(set, placement) {
+  if (!set || !placement || placement.crop) return [];
+  return cutHoles(set.pages?.find((p) => p.index === placement.sheetPage), placement);
+}
+
+function paintSheet(ctx, placement, image, worldToScreen, camScale, holes = []) {
   const { x: cx, y: cy, w, h } = underlayCentre(placement);
   const [scx, scy] = worldToScreen(cx, cy);
   ctx.save();
@@ -1070,7 +1171,7 @@ function paintSheet(ctx, placement, image, worldToScreen, camScale) {
   ctx.rotate(((placement.rotation || 0) * Math.PI) / 180);
   ctx.globalAlpha = placement.opacity ?? 0.55;
   ctx.imageSmoothingQuality = "high";
-  drawSheetImage(ctx, image, placement, w * camScale, h * camScale);
+  drawSheetImage(ctx, image, placement, w * camScale, h * camScale, holes);
   ctx.restore();
 }
 
@@ -1079,7 +1180,7 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
   if (!placement || isUnderlayHidden(doc)) return false;
   const currentPage = doc.sheetSet?.pages.find((p) => p.index === placement.sheetPage);
   // The eye hid the sheet you are on. Other sheets of this floor still draw.
-  if (currentPage?.suppressed) {
+  if (sheetIsConcealed(currentPage, placement.regionId)) {
     drawShownSheets(ctx, doc, worldToScreen, camScale);
     drawGhost(ctx, doc, worldToScreen, camScale);
     return false;
@@ -1087,7 +1188,7 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
   // The chosen page is not ready: leave the previous sheet exactly where it
   // was. A second sheet is not drawn on top of it while this one loads.
   if (!bitmap && heldSheet?.bitmap) {
-    paintSheet(ctx, heldSheet.placement, heldSheet.bitmap, worldToScreen, camScale);
+    paintSheet(ctx, heldSheet.placement, heldSheet.bitmap, worldToScreen, camScale, holesOf(doc.sheetSet, heldSheet.placement));
     return true;
   }
   if (!bitmap) return false;
@@ -1100,6 +1201,7 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
   const sw = w * camScale;
   const sh = h * camScale;
   const rotation = ((placement.rotation || 0) * Math.PI) / 180;
+  const holes = holesOf(doc.sheetSet, placement);
 
   // Sharp layer: only for a PDF page whose coarse bitmap would be stretched past 1:1.
   let drewSharp = false;
@@ -1119,7 +1221,8 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
       ];
       clip = { matrix, w: placement.pixelWidth, h: placement.pixelHeight };
     }
-    const key = `${placement.sheetPage}|${placement.regionId || ""}|${renderMatrix.map((n) => n.toFixed(3)).join(",")}|${ctx.canvas.width}x${ctx.canvas.height}`;
+    const holeKey = holes.map((c) => `${c.x},${c.y},${c.w},${c.h}`).join(";");
+    const key = `${placement.sheetPage}|${placement.regionId || ""}|${holeKey}|${renderMatrix.map((n) => n.toFixed(3)).join(",")}|${ctx.canvas.width}x${ctx.canvas.height}`;
     if (stretch > COARSE_DPI / REFERENCE_DPI) {
       if (sharp.canvas && sharp.key === key) {
         ctx.save();
@@ -1129,7 +1232,7 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
         ctx.restore();
         drewSharp = true;
       } else {
-        scheduleSharp({ key, matrix: renderMatrix, clip, pageIndex: placement.sheetPage, width: ctx.canvas.width, height: ctx.canvas.height });
+        scheduleSharp({ key, matrix: renderMatrix, clip, holes, pageIndex: placement.sheetPage, width: ctx.canvas.width, height: ctx.canvas.height });
       }
     } else if (sharp.pending || sharp.timer) {
       cancelSharp();
@@ -1143,7 +1246,7 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
   if (!drewSharp) {
     ctx.globalAlpha = placement.opacity;
     ctx.imageSmoothingQuality = "high";
-    drawSheetImage(ctx, bitmap, placement, sw, sh);
+    drawSheetImage(ctx, bitmap, placement, sw, sh, holes);
   }
   if (!placement.calibrated) {
     ctx.globalAlpha = 1;
@@ -1175,6 +1278,12 @@ export function drawUnderlay(ctx, doc, worldToScreen, camScale) {
 // page, both ends of a wall by the same amount, so the stored length stays.
 // Another sheet of the datum floor is paper only: the walls stay with the
 // sheet that does not move.
+//
+// Once two or more sheets are marked, those sheets are a group: moving or
+// rotating one moves the others, the way grouped objects move in a drawing
+// program. Membership is not stored. A sheet stays in the group while it has
+// a mark. The only way out is to clear that mark. Walls are not part of the
+// group. They move only when a floor is first aligned onto the datum.
 
 /** Page indexes drawn faintly beneath the active sheet so an alignment can be checked by eye. */
 let ghostIndexes = [];
@@ -1226,26 +1335,91 @@ export function markAlignmentPoint(doc, wx, wy, levelOrder = []) {
   return { ok: true, ...alignSheets(doc, levelOrder), page };
 }
 
-/** Same as alignSheets, but each region of a split page is its own mark and its own move. */
-function alignRegionSheets(doc, levelOrder) {
-  const set = doc.sheetSet;
+/**
+ * Every sheet Align can mark, lowest floor first. The first one is the sheet
+ * that stays put. A page with cuts contributes itself and each cut. Unmarked
+ * sheets are included, so the stack can show them before anyone has clicked.
+ */
+export function alignStackItems(set, levelOrder = []) {
+  if (!set) return [];
+  const order = (id) => {
+    const i = levelOrder.indexOf(id);
+    return i === -1 ? levelOrder.length : i;
+  };
+  const items = [];
+  for (const page of set.pages || []) {
+    if (page.placement && (isPlanPage(page) || page.anchor)) {
+      items.push({
+        page,
+        region: null,
+        placement: page.placement,
+        anchor: page.anchor || null,
+        levelId: page.levelId,
+        label: page.label,
+        index: page.index,
+        key: `p${page.index}`,
+      });
+    }
+    for (const region of page.regions || []) {
+      if (!region.placement || (region.role && region.role !== "plan")) continue;
+      items.push({
+        page,
+        region,
+        placement: region.placement,
+        anchor: region.anchor || null,
+        levelId: region.levelId,
+        label: region.label || page.label,
+        index: page.index,
+        key: region.id,
+      });
+    }
+  }
+  items.sort((a, b) => order(a.levelId) - order(b.levelId) || (KIND_RANK[a.page.kind] ?? 9) - (KIND_RANK[b.page.kind] ?? 9) || a.index - b.index || String(a.key).localeCompare(String(b.key)));
+  return items;
+}
+
+/** Drop one sheet's mark. The others stay marked. Returns that sheet's name, or null. */
+export function clearAlignmentMark(set, key) {
+  if (!set || !key) return null;
+  for (const page of set.pages || []) {
+    const region = page.regions?.find((r) => r.id === key && r.anchor);
+    if (region) {
+      region.anchor = null;
+      return region.label || page.label;
+    }
+    if (key === `p${page.index}` && page.anchor) {
+      page.anchor = null;
+      return page.label;
+    }
+  }
+  return null;
+}
+
+/** Every marked plan, datum first. A page and each of its cuts are separate sheets with separate marks. */
+function markedAlignItems(set, levelOrder = []) {
+  if (!set) return [];
   const order = (id) => {
     const i = levelOrder.indexOf(id);
     return i === -1 ? levelOrder.length : i;
   };
   const items = [];
   for (const page of set.pages) {
-    if (page.regions?.length) {
-      for (const region of page.regions) {
-        if (region.placement && region.anchor) {
-          items.push({ page, placement: region.placement, anchor: region.anchor, levelId: region.levelId, index: page.index });
-        }
+    if (isPlanPage(page) && page.placement && page.anchor) {
+      items.push({ page, region: null, placement: page.placement, anchor: page.anchor, levelId: page.levelId, index: page.index });
+    }
+    for (const region of page.regions || []) {
+      if (region.placement && region.anchor && (!region.role || region.role === "plan")) {
+        items.push({ page, region, placement: region.placement, anchor: region.anchor, levelId: region.levelId, index: page.index });
       }
-    } else if (isPlanPage(page) && page.placement && page.anchor) {
-      items.push({ page, placement: page.placement, anchor: page.anchor, levelId: page.levelId, index: page.index });
     }
   }
   items.sort((a, b) => order(a.levelId) - order(b.levelId) || (KIND_RANK[a.page.kind] ?? 9) - (KIND_RANK[b.page.kind] ?? 9) || a.index - b.index);
+  return items;
+}
+
+/** Same as alignSheets, but each cut of a page is its own mark and its own move. */
+function alignRegionSheets(doc, levelOrder) {
+  const items = markedAlignItems(doc.sheetSet, levelOrder);
   const datum = items[0];
   if (!datum) return { moved: [], followed: [], datum: null };
   const target = underlayWorldFromPixel(datum.placement, datum.anchor.x, datum.anchor.y);
@@ -1294,6 +1468,154 @@ export function alignSheets(doc, levelOrder = []) {
   }
   const followed = followSheetWithLevel(doc, set, datum, shifts);
   return { moved, followed, datum };
+}
+
+function wrapDegrees(degrees) {
+  let d = degrees % 360;
+  if (!Number.isFinite(d)) return 0;
+  if (d < 0) d += 360;
+  return d;
+}
+
+/** The sheet on screen is this member even when it is not the same object as the saved placement. */
+function sameAlignedSheet(placement, item) {
+  if (!placement || !item) return false;
+  if (placement === item.placement) return true;
+  if (placement.sheetPage !== item.index) return false;
+  const regionId = item.region?.id || null;
+  return (placement.regionId || null) === regionId;
+}
+
+/**
+ * The sheets that move together. Null until at least two sheets have a mark.
+ * The first member is the datum. A mark keeps its sheet in the group until
+ * that mark is cleared. Moving one cannot leave the others behind.
+ */
+export function alignmentGroup(doc, levelOrder = []) {
+  const items = markedAlignItems(doc?.sheetSet, levelOrder);
+  if (items.length < 2) return null;
+  const datum = items[0];
+  const mark = underlayWorldFromPixel(datum.placement, datum.anchor.x, datum.anchor.y);
+  if (!mark) return null;
+  return { mark, members: items };
+}
+
+/** The group this placement belongs to, or null. */
+export function alignmentGroupOf(doc, placement, levelOrder = []) {
+  if (!placement) return null;
+  const group = alignmentGroup(doc, levelOrder);
+  if (!group?.members.some((item) => sameAlignedSheet(placement, item))) return null;
+  return group;
+}
+
+/** Slide every grouped sheet. The sheet on screen moves too when it is a copy of one of them. */
+function slideGroup(doc, group, dx, dy) {
+  for (const item of group.members) {
+    item.placement.x += dx;
+    item.placement.y += dy;
+  }
+  const live = doc?.underlay;
+  if (live && !group.members.some((item) => item.placement === live)) {
+    live.x += dx;
+    live.y += dy;
+  }
+}
+
+/** Slide every grouped sheet by the same amount. The walls stay where they are. */
+export function translateAlignmentGroup(doc, dx, dy, levelOrder = []) {
+  const group = alignmentGroup(doc, levelOrder);
+  if (!group || !Number.isFinite(dx) || !Number.isFinite(dy)) return { moved: false, count: 0 };
+  if (dx === 0 && dy === 0) return { moved: false, count: group.members.length };
+  slideGroup(doc, group, dx, dy);
+  return { moved: true, count: group.members.length };
+}
+
+/** Turn one sheet about a world point. Its centre orbits that point; the rotation is still stored about the centre. */
+function orbitPlacement(placement, pivot, deltaDegrees) {
+  const rad = (deltaDegrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const centre = underlayCentre(placement);
+  const dx = centre.x - pivot.x;
+  const dy = centre.y - pivot.y;
+  const nextX = pivot.x + dx * cos - dy * sin;
+  const nextY = pivot.y + dx * sin + dy * cos;
+  placement.x = nextX - centre.w / 2;
+  placement.y = nextY - centre.h / 2;
+  placement.rotation = wrapDegrees((placement.rotation || 0) + deltaDegrees);
+}
+
+/**
+ * Turn every grouped sheet about the shared mark, so the marks stay together.
+ */
+function orbitGroup(doc, group, pivot, deltaDegrees) {
+  for (const item of group.members) orbitPlacement(item.placement, pivot, deltaDegrees);
+  const live = doc?.underlay;
+  if (live && !group.members.some((item) => item.placement === live)) orbitPlacement(live, pivot, deltaDegrees);
+}
+
+export function rotateAlignmentGroup(doc, deltaDegrees, levelOrder = []) {
+  const group = alignmentGroup(doc, levelOrder);
+  if (!group || !Number.isFinite(deltaDegrees) || deltaDegrees === 0) return { moved: false, count: 0 };
+  orbitGroup(doc, group, group.mark, deltaDegrees);
+  return { moved: true, count: group.members.length };
+}
+
+/**
+ * Turn the group about the centre of `placement`. That sheet stays where it is
+ * and only spins, which is what the rotate handle and the 90° buttons do, and
+ * the other sheets follow so the marks still meet.
+ */
+export function rotateAlignmentGroupAbout(doc, placement, deltaDegrees, levelOrder = []) {
+  const group = alignmentGroupOf(doc, placement, levelOrder);
+  if (!group || !Number.isFinite(deltaDegrees) || deltaDegrees === 0) return { moved: false, count: 0 };
+  const pivot = underlayCentre(placement);
+  orbitGroup(doc, group, pivot, deltaDegrees);
+  return { moved: true, count: group.members.length };
+}
+
+/** Where a placement sits, so a drag can replay from the start instead of accumulating error. */
+export function alignmentPose(placement) {
+  return { placement, x: placement.x, y: placement.y, rotation: placement.rotation || 0 };
+}
+
+/** Put grouped sheets back to `poses` and then slide them by (dx, dy). */
+export function replayAlignmentMove(poses, dx, dy) {
+  if (!poses) return;
+  for (const pose of poses) {
+    pose.placement.x = pose.x + dx;
+    pose.placement.y = pose.y + dy;
+  }
+}
+
+/** Put grouped sheets back to `poses` and then turn them about `pivot`. */
+export function replayAlignmentRotate(poses, pivot, deltaDegrees) {
+  if (!poses || !pivot || !Number.isFinite(deltaDegrees)) return;
+  for (const pose of poses) {
+    pose.placement.x = pose.x;
+    pose.placement.y = pose.y;
+    pose.placement.rotation = pose.rotation || 0;
+    if (deltaDegrees) orbitPlacement(pose.placement, pivot, deltaDegrees);
+  }
+}
+
+/** Slide one sheet so its mark lands on `world` again. Used after a scale check, which would otherwise walk the mark off the group. */
+export function keepAnchorAt(placement, anchor, world) {
+  if (!placement || !anchor || !world) return false;
+  const here = underlayWorldFromPixel(placement, anchor.x, anchor.y);
+  if (!here) return false;
+  placement.x += world.x - here.x;
+  placement.y += world.y - here.y;
+  return true;
+}
+
+/** Pin or unpin every grouped sheet. One of them locked and the rest free would let the group come apart. */
+export function setAlignmentGroupPinned(doc, pinned, levelOrder = []) {
+  const group = alignmentGroup(doc, levelOrder);
+  if (!group) return false;
+  const on = Boolean(pinned);
+  for (const item of group.members) item.placement.pinned = on;
+  return true;
 }
 
 /**
@@ -1427,17 +1749,16 @@ function drawShownSheets(ctx, doc, worldToScreen, camScale) {
   if (!set || !Number.isInteger(doc.underlay?.sheetPage)) return;
   const floor = doc.underlay.levelId
     || set.pages.find((p) => p.index === doc.underlay.sheetPage)?.levelId;
-  for (const page of shownPagesBeside(set, doc.underlay.sheetPage, floor)) {
-    if (ghostIndexes.includes(page.index)) continue;
-    const bmp = pageBitmaps.get(page.index);
+  for (const p of shownPlacementsBeside(set, doc.underlay, floor)) {
+    if (ghostIndexes.includes(p.sheetPage)) continue;
+    const bmp = pageBitmaps.get(p.sheetPage);
     if (!bmp) {
-      ensurePageBitmap(page.index).then((b) => {
+      ensurePageBitmap(p.sheetPage).then((b) => {
         if (b) shownNotify?.();
       });
       continue;
     }
-    const p = regionForLevel(page, floor)?.placement || page.placement;
-    if (!p || p === doc.underlay) continue;
+    if (p === doc.underlay) continue;
     const { x: cx, y: cy, w, h } = underlayCentre(p);
     const [scx, scy] = worldToScreen(cx, cy);
     ctx.save();
@@ -1446,7 +1767,7 @@ function drawShownSheets(ctx, doc, worldToScreen, camScale) {
     ctx.globalCompositeOperation = "multiply";
     ctx.globalAlpha = p.opacity ?? 0.55;
     ctx.imageSmoothingQuality = "high";
-    drawSheetImage(ctx, bmp, p, w * camScale, h * camScale);
+    drawSheetImage(ctx, bmp, p, w * camScale, h * camScale, holesOf(set, p));
     ctx.restore();
   }
 }
@@ -1461,9 +1782,8 @@ function drawGhost(ctx, doc, worldToScreen, camScale) {
   for (const index of ghostIndexes) {
     const page = doc.sheetSet.pages.find((p) => p.index === index);
     const bmp = pageBitmaps.get(index);
-    const placements = page?.regions?.length
-      ? page.regions.map((r) => r.placement).filter((p) => p && p !== doc.underlay)
-      : (page?.placement && page.placement !== doc.underlay ? [page.placement] : []);
+    const placements = [page?.placement, ...(page?.regions || []).map((r) => r.placement)]
+      .filter((p) => p && p !== doc.underlay);
     if (!bmp || !placements.length) continue;
     for (const p of placements) {
       const { x: cx, y: cy, w, h } = underlayCentre(p);
@@ -1474,7 +1794,7 @@ function drawGhost(ctx, doc, worldToScreen, camScale) {
       ctx.globalCompositeOperation = "multiply";
       ctx.globalAlpha = 0.18;
       ctx.imageSmoothingEnabled = true;
-      drawSheetImage(ctx, bmp, p, w * camScale, h * camScale);
+      drawSheetImage(ctx, bmp, p, w * camScale, h * camScale, holesOf(doc.sheetSet, p));
       ctx.restore();
     }
   }

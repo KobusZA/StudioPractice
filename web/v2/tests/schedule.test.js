@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { compile } from "../compile.js";
 import { normalizeDoc } from "../model.js";
 import { normalizePackUnits } from "../schema.js";
-import { bomRows, boqRows, findRate, qtyForUnit, scheduleTotal, untypedFittingLines } from "../schedule.js";
+import { bomRows, boqRows, findRate, qtyForUnit, scheduleLineKey, scheduleTotal, untypedFittingLines } from "../schedule.js";
 
 const pack = normalizePackUnits(
   JSON.parse(readFileSync(new URL("../../samples/planner-pack-v2.json", import.meta.url))),
@@ -31,6 +31,22 @@ function twoRoomDoc() {
     ],
   });
 }
+
+test("a window line is the type and the drawn size; a door line also carries hand and swing", () => {
+  const windowA = { kind: "opening", markKind: "window", model: "TYPE_A", mark: "W1", hostWallId: "w1", openingSize: { width: 0.6, height: 0.9 } };
+  const windowAOtherWall = { ...windowA, mark: "W9", hostWallId: "w2" };
+  const windowATaller = { ...windowA, openingSize: { width: 0.7, height: 0.9 } };
+  const windowB = { ...windowA, model: "TYPE_B" };
+  assert.equal(scheduleLineKey(windowA), scheduleLineKey(windowAOtherWall));
+  assert.notEqual(scheduleLineKey(windowA), scheduleLineKey(windowATaller));
+  assert.notEqual(scheduleLineKey(windowA), scheduleLineKey(windowB));
+
+  const door = { kind: "opening", markKind: "door", model: "DOOR", mark: "D1", openingSize: { width: 0.9, height: 2.1 }, hand: 1, swing: 1 };
+  assert.equal(scheduleLineKey(door), scheduleLineKey({ ...door, mark: "D2", hostWallId: "w2" }));
+  assert.notEqual(scheduleLineKey(door), scheduleLineKey({ ...door, hand: -1 }));
+  assert.notEqual(scheduleLineKey(door), scheduleLineKey({ ...door, swing: -1 }));
+  assert.notEqual(scheduleLineKey(door), scheduleLineKey({ ...door, openingSize: { width: 1, height: 2.1 } }));
+});
 
 test("qtyForUnit reads the measure that matches the unit, never a different one", () => {
   const row = { length: 10, area: 20, volume: 3, count: 4 };

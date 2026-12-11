@@ -44,7 +44,13 @@
 
   /* A field is white on the light grey page, so it reads as something to type in. */
   --field-bg: #FFFFFF;
-  --focus-ring: 0 0 0 3px var(--copper-tint-16);
+  --focus-ring: 0 0 0 3px rgba(1, 28, 64, 0.18);
+
+  /* Selection and "on" states are navy, not red. Red is for actions. */
+  --select-bg: rgba(1, 28, 64, 0.07);
+  --select-bar: #011C40;
+  --navy-tint-8: rgba(1, 28, 64, 0.08);
+  --navy-tint-16: rgba(1, 28, 64, 0.16);
 
   --radius-sm: 3px;
   --radius-md: 4px;
@@ -71,6 +77,14 @@
   /* Optional artwork behind the splash. `none` until a file is dropped in;
      setting this to a url() needs no other change. */
   --splash-art: none;
+}
+
+/* Every slider, checkbox and radio is navy, never the browser blue or brand red. */
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"],
+progress {
+  accent-color: var(--navy);
 }
 
 @media (prefers-reduced-motion: reduce) {

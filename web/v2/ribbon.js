@@ -21,24 +21,28 @@ export const RIBBON = [
       {
         label: "Underlay",
         // With nothing loaded this group is the two ways in, and nothing
-        // else. Once a sheet is loaded, Edit sheet joins them. It selects
-        // the sheet, which opens Modify | Sheet (SHEET_TAB below).
-        // Hide and Model / Sheet are on the plan strip. DWG and CAD live on Output.
+        // else. PDF / image is the lead. Once a sheet is loaded, Adjust
+        // underlay leads and the two ways in sit beside it (see sheetLead).
+        // "Underlay", not "sheet": Sheets (A0–A4) on Output are print sheets.
+        // It selects the sheet, which opens Modify | Sheet (SHEET_TAB below).
+        // Cut is on each sheet in the Sheets panel. Show sheet on top and
+        // Snap to PDF lines are on Modify | Sheet. DWG and CAD live on Output.
         items: [
           // `anchor` marks a group's one lead button: the tool used most in
           // it. It renders large; the rest sit beside it as small rows, and
           // ribbon-fit.js shrinks the lead last.
           { id: "underlay", label: "PDF / image", command: "underlay", anchor: true },
           { id: "satellite", label: "Satellite", command: "satellite" },
-          { id: "underlay-adjust", label: "Edit sheet", command: "underlay-adjust", needsUnderlay: true },
-          { id: "trace-view", label: "Model", command: "trace-view", contextOnly: true },
+          { id: "underlay-adjust", label: "Adjust underlay", command: "underlay-adjust", needsUnderlay: true },
+          { id: "trace-view", label: "Show sheet on top", command: "trace-view", contextOnly: true },
+          { id: "pdf-snap", label: "Snap to PDF lines", command: "pdf-snap", contextOnly: true },
           { id: "calibrate", label: "Set scale", command: "calibrate", contextOnly: true },
           { id: "reference", label: "Elevations & sections", command: "reference", contextOnly: true },
           { id: "align-floors", label: "Align sheets", command: "align-floors", contextOnly: true },
           { id: "underlay-toggle", label: "Hide", command: "underlay-toggle", contextOnly: true },
           // Floor, use and opacity sit on the selected row. Replace, revision and
           // remove sit on the file row. Zoom and rename sit on the sheet row.
-          { id: "sheet-split", label: "Split page", command: "sheet-split", contextOnly: true },
+          { id: "sheet-split", label: "Cut", command: "sheet-split", contextOnly: true },
         ],
       },
       {
@@ -326,10 +330,11 @@ export const HINTS = {
   "align-floors": "Click the same point on each sheet, such as a building corner. That lines up different floors, or two drawings of one floor — walls on one sheet, something else on the other. The other sheets move onto the one that stays put. Walls already drawn on a moved floor move with that sheet. A second drawing of the same floor moves on its own, and the walls stay with the sheet that does not move.",
   reference: "Open the elevations and sections from the imported PDF, and type each floor-to-ceiling height.",
   calibrate: "Click two points on the sheet, then type the real distance or drag a corner to resize.",
-  "underlay-adjust": "Edit this sheet. Its scale and alignment are on Modify | Sheet; its floor, opacity and removal are in the Sheets tab.",
+  "underlay-adjust": "Move, resize or rotate the underlay. Its scale and alignment are on Modify | Sheet; its floor, opacity and removal are in the Sheets tab.",
   "underlay-toggle": "Hide the sheet without removing it.",
   "trace-view": "Switch between the sheet and the modelled walls. The sheet view keeps PDF openings visible.",
-  "sheet-split": "Split this page into two plans that share one scale, each on its own floor.",
+  "pdf-snap": "Pull calibration, alignment and tracing clicks onto the PDF's own corners and crossings.",
+  "sheet-split": "Click two corners around a drawing. Mark as many as you need, then Enter. Esc cancels.",
   walls: "Click to start a wall, click again to end. Chain continues from the last end; untick it to start each wall fresh. Offset shifts the wall off the line you click. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
   boundary: "Click to start a boundary wall or a fence, click again to end. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
   foundations: "Click to start a foundation, click again to end. Draw on the centreline or a face. Space flips the face. Hold Shift to keep it square. Esc, right-click or Exit to stop.",
@@ -506,12 +511,15 @@ export const CONTEXT_TABS = {
  * Modify | Sheet: open while the sheet is selected (Adjust) or Set scale /
  * Align sheets is running. Kept apart from CONTEXT_TABS because the sheet is
  * not in `store.selected`; ui.js opens it from the underlay mode instead.
- * Hide / Show and Model / Sheet are view toggles, so they are on the plan strip.
+ * Cut is on each sheet in the Sheets panel, so it is not repeated here.
+ * Show sheet on top and Snap to PDF lines are on this tab, in the ribbon
+ * and in the collapsed menu.
  */
 export const SHEET_TAB = {
   label: "Sheet",
   groups: [
-    { label: "Scale & fit", items: ["calibrate", "align-floors", "sheet-split"] },
+    { label: "Scale & fit", items: ["calibrate", "align-floors"] },
+    { label: "View", items: ["trace-view", "pdf-snap"] },
     { label: "Pages", items: ["reference"] },
   ],
 };
@@ -693,6 +701,24 @@ function groupsOnRow(groups, state) {
 }
 
 /**
+ * Once a sheet is loaded, Adjust underlay is the lead of its group and comes
+ * first, in the tool row and in the collapsed menu. The ways in (PDF / image,
+ * Satellite) stay, as the small buttons beside it. Copies, so RIBBON itself
+ * still records PDF / image as the lead for the empty state.
+ */
+function sheetLead(groups, state) {
+  if (!state.hasUnderlay?.()) return groups;
+  return groups.map((group) => {
+    const adjust = group.items.find((item) => item.id === "underlay-adjust");
+    if (!adjust) return group;
+    const rest = group.items
+      .filter((item) => item !== adjust)
+      .map((item) => (item.anchor ? { ...item, anchor: false } : item));
+    return { ...group, items: [{ ...adjust, anchor: true }, ...rest] };
+  });
+}
+
+/**
  * The groups one tab shows, in order. The green tab leads with Exit.
  * A permanent tab leaves out what only a contextual tab shows.
  * The tool row and the collapsed menu both read this, so they list the same tools.
@@ -705,7 +731,7 @@ export function ribbonGroupsFor(tabId, state) {
   }
   const tab = RIBBON.find((t) => t.id === tabId);
   if (!tab) return [];
-  return groupsOnRow(permanentGroups(tab), state);
+  return sheetLead(groupsOnRow(permanentGroups(tab), state), state);
 }
 
 /**
@@ -755,7 +781,8 @@ export function ribbonItemAvailability(item, state) {
  * tool (see `selectionTab` / `placingTab`), or null. It sits beside Modify,
  * and `state.activeTab === CONTEXT_TAB_ID` shows it.
  * `state.hasSelection()` greys out the `needsSelection` items.
- * `state.hasUnderlay()` shows the `needsUnderlay` items (the Edit sheet button).
+ * `state.hasUnderlay()` shows the `needsUnderlay` items (the Adjust underlay button)
+ * and makes that button the lead of its group.
  * A loaded plan set counts even when this floor is not drawing a sheet, so
  * the button is still there to open the list and show one.
  * `state.skuCount(categories)` decides whether a catalog-backed function has

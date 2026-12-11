@@ -431,7 +431,7 @@ export function mirrorLegacySource(set) {
   else delete set.assetId;
 }
 
-/** Regions of a page that holds more than one plan. Absent when the whole page is one plan. */
+/** The cuts of a page: rectangles boxed out of it, each its own sheet. Absent when the page has none. */
 export function regionsOf(page) {
   return Array.isArray(page?.regions) && page.regions.length ? page.regions : null;
 }
@@ -480,129 +480,170 @@ export function regionPlacement(pagePlacement, crop, { name, regionId, levelId, 
   };
 }
 
-/**
- * Copy scale, opacity and rotation from the placement just edited onto every
- * region of the page. Positions stay, scaled about each region's own centre.
- */
-export function shareRegionLook(page, { metresPerPixel, opacity, rotation, calibrated } = {}) {
-  const regions = regionsOf(page);
-  if (!regions) return;
-  const apply = (p, rescalePageBox) => {
-    if (!p) return;
-    if (opacity != null) p.opacity = opacity;
-    if (rotation != null) p.rotation = rotation;
-    if (calibrated != null) p.calibrated = calibrated;
-    if (!(metresPerPixel > 0) || p.metresPerPixel === metresPerPixel) return;
-    const cx = p.x + (p.pixelWidth * p.metresPerPixel) / 2;
-    const cy = p.y + (p.pixelHeight * p.metresPerPixel) / 2;
-    p.metresPerPixel = metresPerPixel;
-    p.x = cx - (p.pixelWidth * metresPerPixel) / 2;
-    p.y = cy - (p.pixelHeight * metresPerPixel) / 2;
-    if (rescalePageBox) {
-      // The full-page placement is only a record of the print. Regions own the view.
-    }
-  };
-  for (const region of regions) apply(region.placement, false);
-  apply(page.placement, true);
+const REGION_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function cleanCrop(crop, pixelWidth, pixelHeight) {
+  if (!crop || !(crop.w > 1) || !(crop.h > 1)) return null;
+  let { x, y, w, h } = crop;
+  if (![x, y, w, h].every(Number.isFinite)) return null;
+  if (x < 0) { w += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x + w > pixelWidth) w = pixelWidth - x;
+  if (y + h > pixelHeight) h = pixelHeight - y;
+  return w > 1 && h > 1 ? { x, y, w, h } : null;
 }
 
-function anchorInCrop(anchor, crop) {
-  if (!anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
-  const x = anchor.x - crop.x;
-  const y = anchor.y - crop.y;
-  if (x < -1 || y < -1 || x > crop.w + 1 || y > crop.h + 1) return null;
-  return { x, y };
+function nextCutName(page) {
+  const taken = new Set((page.regions || []).map((r) => r.id));
+  for (let i = 0; ; i++) {
+    const letter = REGION_LETTERS[i] || `-${i + 1}`;
+    const id = `${page.index}${letter}`;
+    if (!taken.has(id)) return { id, letter: REGION_LETTERS[i] || String(i + 1) };
+  }
 }
 
 /**
- * Turn one plan page into two regions that share its scale. `axis` "x" splits
- * left and right, "y" top and bottom. The half the page already occupied keeps
- * this floor; the other half goes to `otherLevelId`.
+ * Box one drawing out of a plan page. The rectangle is axis-aligned on the
+ * page. The cut becomes its own sheet on the page's level, placed where that
+ * part of the page sits, with the page's scale record copied at this moment.
+ * The page stays on its level and is drawn with the rectangle empty. A page
+ * that already has cuts takes another. Returns { ok, region, reason }.
  */
-export function splitPageInTwo(set, pageIndex, { otherLevelId, axis = "x", levelIds = null } = {}) {
+export function cutPage(set, pageIndex, crop) {
   const page = set?.pages.find((p) => p.index === pageIndex);
-  if (!page?.placement || !isPlanPage(page)) return { ok: false, reason: "Only a plan page can be split." };
-  if (regionsOf(page)) return { ok: false, reason: "This page is already split." };
-  if (!otherLevelId || otherLevelId === page.levelId) return { ok: false, reason: "Pick a different floor for the other plan." };
-  if (levelIds && !levelIds.includes(otherLevelId)) return { ok: false, reason: "That floor does not exist." };
-  const w = page.pixelWidth;
-  const h = page.pixelHeight;
-  const midX = Math.round(w / 2);
-  const midY = Math.round(h / 2);
-  const crops = axis === "y"
-    ? [{ x: 0, y: 0, w, h: midY }, { x: 0, y: midY, w, h: h - midY }]
-    : [{ x: 0, y: 0, w: midX, h }, { x: midX, y: 0, w: w - midX, h }];
-  const letters = ["A", "B"];
-  const levels = [page.levelId, otherLevelId];
-  page.regions = crops.map((crop, i) => {
-    const id = `${page.index}${letters[i]}`;
-    return {
-      id,
-      label: i === 0 ? page.label : `${page.label} · ${letters[i]}`,
-      levelId: levels[i],
-      crop,
-      anchor: anchorInCrop(page.anchor, crop),
-      shown: false,
-      suppressed: false,
-      placement: regionPlacement(page.placement, crop, {
-        name: `${page.label} · ${letters[i]}`,
-        regionId: id,
-        levelId: levels[i],
-        sheetPixelWidth: w,
-        sheetPixelHeight: h,
-      }),
-    };
-  });
-  page.anchor = null;
-  if (!set.activeByLevel) set.activeByLevel = {};
-  const waiting = pagesForLevel(set, otherLevelId).filter((p) => p.index !== page.index);
-  if (!waiting.length) set.activeByLevel[otherLevelId] = page.index;
-  return { ok: true, regions: page.regions };
+  if (!page?.placement || !isPlanPage(page)) return { ok: false, reason: "Only a plan page can be cut." };
+  if (!page.levelId) return { ok: false, reason: "Put this page on a level before cutting it." };
+  const box = cleanCrop(crop, page.pixelWidth, page.pixelHeight);
+  if (!box) return { ok: false, reason: "That box is too small. Click two corners around a drawing." };
+  const { id, letter } = nextCutName(page);
+  const label = `${page.label} · ${letter}`;
+  const region = {
+    id,
+    label,
+    levelId: page.levelId,
+    role: "plan",
+    crop: box,
+    anchor: null,
+    shown: true,
+    suppressed: false,
+    printedScale: page.printedScale,
+    verified: Boolean(page.verified),
+    placement: regionPlacement(page.placement, box, {
+      name: label,
+      regionId: id,
+      levelId: page.levelId,
+      sheetPixelWidth: page.pixelWidth,
+      sheetPixelHeight: page.pixelHeight,
+    }),
+  };
+  page.regions = [...(page.regions || []), region];
+  // The page is drawn beside its cuts, holes and all, whichever of them is on screen.
+  page.shown = true;
+  return { ok: true, region };
 }
 
-/** Move one region onto another floor. The other region of the page stays. */
+/** The rectangles left empty when the whole page is drawn: one per cut. A cut sheet has none. */
+export function cutHoles(page, placement = page?.placement) {
+  if (!placement || placement.crop || placement.regionId) return [];
+  return (regionsOf(page) || []).map((r) => r.crop).filter((c) => c && c.w > 0 && c.h > 0);
+}
+
+/** Who owns the scale record of the sheet on screen: the cut, or the page. Both carry printedScale, verified and label. */
+export function scaleRecordOf(page, regionId = null) {
+  return (regionId && page?.regions?.find((r) => r.id === regionId)) || page || null;
+}
+
+/** Move one cut onto a floor, or off every floor when `levelId` is empty. The page and other cuts stay. */
+export function setRegionLevel(set, pageIndex, regionId, levelId, options) {
+  if (levelId) return moveRegionToLevel(set, pageIndex, regionId, levelId, options);
+  const page = set?.pages.find((p) => p.index === pageIndex);
+  const region = page?.regions?.find((r) => r.id === regionId);
+  if (!region?.placement) return { ok: false, changed: false, reason: "That part of the page is not a separate plan." };
+  if (!region.levelId) return { ok: true, changed: false, from: null, following: false };
+  const from = region.levelId;
+  region.levelId = null;
+  region.placement.levelId = null;
+  region.shown = false;
+  if (!set.activeRegionByLevel) set.activeRegionByLevel = {};
+  if (set.activeRegionByLevel[from] === regionId) delete set.activeRegionByLevel[from];
+  repairActive(set, from);
+  return { ok: true, changed: true, from, following: false };
+}
+
+/** Move one cut onto another floor. The page and its other cuts stay where they are. */
 export function moveRegionToLevel(set, pageIndex, regionId, levelId, { follow = false, levelIds = null } = {}) {
   const page = set?.pages.find((p) => p.index === pageIndex);
   const region = page?.regions?.find((r) => r.id === regionId);
   if (!region?.placement) return { ok: false, changed: false, reason: "That part of the page is not a separate plan." };
   if (!levelId || (levelIds && !levelIds.includes(levelId))) return { ok: false, changed: false, reason: "That floor does not exist." };
-  if (page.regions.some((r) => r !== region && r.levelId === levelId)) {
-    return { ok: false, changed: false, reason: "The other part of this page is already on that floor." };
-  }
   if (region.levelId === levelId) return { ok: true, changed: false, from: levelId, following: false };
   const from = region.levelId;
   if (!set.activeByLevel) set.activeByLevel = {};
+  if (!set.activeRegionByLevel) set.activeRegionByLevel = {};
   const waiting = rememberActive(set, levelId);
   region.levelId = levelId;
   region.placement.levelId = levelId;
-  if (page.levelId === from) page.levelId = page.regions.find((r) => r.levelId !== levelId)?.levelId || levelId;
-  repairActive(set, from);
-  if (follow || waiting === null) set.activeByLevel[levelId] = page.index;
-  else set.activeByLevel[levelId] = waiting;
-  return { ok: true, changed: true, from, following: Boolean(follow) };
+  if (from) {
+    if (set.activeRegionByLevel[from] === regionId) delete set.activeRegionByLevel[from];
+    repairActive(set, from);
+  }
+  if (follow || waiting === null) {
+    set.activeByLevel[levelId] = page.index;
+    set.activeRegionByLevel[levelId] = regionId;
+  } else set.activeByLevel[levelId] = waiting;
+  return { ok: true, changed: true, from, following: Boolean(follow || waiting === null) };
 }
 
-/** Drop one region. The last region unplaces the whole page. */
+/** Delete one cut. Its rectangle is drawn on the page again. The page stays on the plan, even after its last cut. */
 export function removeRegion(set, pageIndex, regionId) {
   const page = set?.pages.find((p) => p.index === pageIndex);
   const regions = regionsOf(page);
   const region = regions?.find((r) => r.id === regionId);
   if (!region) return { ok: false };
-  if (regions.length < 2) return unplacePage(set, pageIndex);
   const from = region.levelId;
-  page.regions = regions.filter((r) => r !== region);
-  if (page.levelId === from) page.levelId = page.regions[0].levelId;
-  repairActive(set, from);
+  const left = regions.filter((r) => r !== region);
+  page.regions = left.length ? left : null;
+  if (from) {
+    if (set.activeRegionByLevel?.[from] === regionId) delete set.activeRegionByLevel[from];
+    repairActive(set, from);
+  }
   return { ok: true, from, unplaced: false };
 }
 
-/** Pages drawn on a level, in page order. A split page is listed on each floor it has a region for. */
+function regionIsPlan(region) {
+  return Boolean(region?.placement) && (!region.role || region.role === "plan") && Boolean(region.levelId);
+}
+
+/** Pages drawn on a level, in page order. A page is listed on its own level, and on each floor that has one of its cuts. */
 export function pagesForLevel(set, levelId) {
   return (set?.pages || []).filter((p) => {
     if (!p.placement) return false;
-    if (regionsOf(p)) return p.regions.some((r) => r.levelId === levelId);
-    return p.levelId === levelId;
+    if (p.levelId === levelId && isPlanPage(p)) return true;
+    return Boolean(regionsOf(p)?.some((r) => r.levelId === levelId && regionIsPlan(r)));
   });
+}
+
+/**
+ * The placement a floor should show for `page`: the cut chosen for that floor,
+ * else the whole page when it is on that floor, else its first cut there.
+ */
+export function placementForLevel(set, page, levelId) {
+  const regions = regionsOf(page);
+  if (!regions) return isPlanPage(page) ? page.placement : null;
+  const wanted = set?.activeRegionByLevel?.[levelId];
+  const onLevel = (region) => region.levelId === levelId && regionIsPlan(region);
+  const whole = isPlanPage(page) && page.levelId === levelId ? page.placement : null;
+  return regions.find((region) => region.id === wanted && onLevel(region))?.placement
+    || whole
+    || regions.find(onLevel)?.placement
+    || null;
+}
+
+/** True when the sheet on screen was hidden with its own control. A cut uses its own flag. */
+export function sheetIsConcealed(page, regionId) {
+  const region = regionId ? page?.regions?.find((r) => r.id === regionId) : null;
+  if (region) return Boolean(region.suppressed);
+  return Boolean(page?.suppressed);
 }
 
 export function isPlanPage(page) {
@@ -650,7 +691,7 @@ export function movePageToLevel(set, pageIndex, levelId, { follow = false, level
   if (!set.activeByLevel) set.activeByLevel = {};
   const waiting = rememberActive(set, levelId);
   page.levelId = levelId;
-  repairActive(set, from);
+  if (from) repairActive(set, from);
   if (follow || waiting === null) set.activeByLevel[levelId] = page.index;
   else set.activeByLevel[levelId] = waiting;
   return { ok: true, changed: true, from, following: Boolean(follow) };
@@ -688,10 +729,33 @@ export function placePage(set, pageIndex, levelId, { levelIds = null, follow = t
   return { ok: true, changed: true, following: Boolean(follow) };
 }
 
-/** Take a page off the plan but keep it in the list: role `unused`, no placement, no anchor. */
+/**
+ * Take a whole page off every level but keep it in the list. A plan becomes
+ * unused. An elevation, section or other page keeps that type. A page with
+ * cuts keeps its placement: the cuts stay where they are, and the page can go
+ * back on a level later.
+ */
+export function takePageOffLevel(set, pageIndex) {
+  const page = set?.pages.find((p) => p.index === pageIndex);
+  if (!page) return { ok: false };
+  if ((page.role === "plan" || !page.role) && !regionsOf(page)) return unplacePage(set, pageIndex);
+  const from = page.levelId;
+  page.levelId = null;
+  page.shown = false;
+  page.suppressed = false;
+  if (from) repairActive(set, from);
+  return { ok: true, from };
+}
+
+/**
+ * Take a page off the plan but keep it in the list: role `unused`, no
+ * placement, no anchor. A page with cuts only leaves its level, so the cuts
+ * and the placement they were made from stay.
+ */
 export function unplacePage(set, pageIndex) {
   const page = set?.pages.find((p) => p.index === pageIndex);
   if (!page || !page.placement) return { ok: false };
+  if (regionsOf(page)) return takePageOffLevel(set, pageIndex);
   const from = page.levelId;
   page.role = "unused";
   page.placement = null;
@@ -703,6 +767,25 @@ export function unplacePage(set, pageIndex) {
   page.verified = false;
   if (from) repairActive(set, from);
   return { ok: true, from };
+}
+
+/**
+ * What a page, or one cut of a page, is. The level stays put: a sheet
+ * moves only when its level changes.
+ */
+export function setSheetType(set, pageIndex, role, { regionId = null } = {}) {
+  const page = set?.pages.find((p) => p.index === pageIndex);
+  if (!page || !PAGE_ROLES.includes(role)) return { ok: false, changed: false };
+  if (regionId) {
+    const region = page.regions?.find((r) => r.id === regionId);
+    if (!region) return { ok: false, changed: false };
+    if ((region.role || "plan") === role) return { ok: true, changed: false };
+    region.role = role;
+    return { ok: true, changed: true };
+  }
+  if (page.role === role) return { ok: true, changed: false };
+  page.role = role;
+  return { ok: true, changed: true };
 }
 
 /**
@@ -733,9 +816,12 @@ export function setPageRole(set, pageIndex, role) {
 
 /**
  * Show or hide a plan page. Other pages are drawn under the current one when
- * `shown`. The current page is drawn unless `suppressed`, which is how its own
- * eye hides it without leaving the sheet. Hiding the current page also clears
- * `shown`, so it stays hidden after you switch away. Returns { ok, reason }.
+ * `shown`. The current page is drawn unless `suppressed`, which hides it
+ * without leaving the sheet. Show sets `shown` as well, so the sheet stays
+ * on the plan after you switch away. Hide clears `shown`, so it stays hidden.
+ * `currentIndex` is the page whose placement is the underlay. A cut on screen
+ * is not that page: pass null, and this page is shown or hidden with `shown`.
+ * Returns { ok, reason }.
  */
 export function setPageShown(set, pageIndex, shown, currentIndex = null) {
   const page = set?.pages.find((p) => p.index === pageIndex);
@@ -743,12 +829,50 @@ export function setPageShown(set, pageIndex, shown, currentIndex = null) {
   const on = Boolean(shown);
   if (page.index === currentIndex) {
     page.suppressed = !on;
-    if (!on) page.shown = false;
+    page.shown = on;
     return { ok: true };
   }
   page.shown = on;
   if (on) page.suppressed = false;
   return { ok: true };
+}
+
+/**
+ * Show or hide one sheet. A cut has its own flag, so hiding it does not hide
+ * the page or another cut, and does not change which level is open. While a
+ * cut is the underlay, the page it came from is not the sheet on screen.
+ */
+export function setSheetShown(set, pageIndex, shown, { regionId = null, currentRegionId = null, currentIndex = null } = {}) {
+  if (!regionId) return setPageShown(set, pageIndex, shown, currentRegionId ? null : currentIndex);
+  const page = set?.pages.find((p) => p.index === pageIndex);
+  const region = page?.regions?.find((r) => r.id === regionId);
+  if (!region || !regionIsPlan(region)) return { ok: false, reason: "Only a plan sheet can be shown." };
+  const on = Boolean(shown);
+  if (region.id === currentRegionId) {
+    region.suppressed = !on;
+    region.shown = on;
+    return { ok: true };
+  }
+  region.shown = on;
+  if (on) region.suppressed = false;
+  return { ok: true };
+}
+
+/** Placements drawn under the current sheet: other plans on this floor, a cut page with its holes, and its cuts. */
+export function shownPlacementsBeside(set, currentPlacement, levelId) {
+  if (!set || !levelId || !currentPlacement) return [];
+  const out = [];
+  for (const page of set.pages || []) {
+    if (isPlanPage(page) && page.levelId === levelId && page.shown && page.placement && page.placement !== currentPlacement) {
+      out.push(page.placement);
+    }
+    for (const region of regionsOf(page) || []) {
+      if (!regionIsPlan(region) || region.levelId !== levelId || !region.shown || region.suppressed) continue;
+      if (!region.placement || region.placement === currentPlacement) continue;
+      out.push(region.placement);
+    }
+  }
+  return out;
 }
 
 /** The other plan pages drawn under the current one: same floor as it, marked shown, in page order. */
@@ -805,54 +929,73 @@ export function referencePages(set) {
   return (set?.pages || []).filter((p) => p.role === "elevation" || p.role === "section");
 }
 
-/** Record a verified calibration on a page and return the plot correction factor it implies. */
-export function recordCalibration(set, pageIndex, metresPerPixel) {
+/**
+ * Record a verified calibration and return the plot correction factor it
+ * implies. With `regionId` it is that cut's check only; the page and the other
+ * cuts keep theirs.
+ */
+export function recordCalibration(set, pageIndex, metresPerPixel, { regionId = null } = {}) {
   const page = set?.pages.find((p) => p.index === pageIndex);
   if (!page) return null;
-  const factor = correctionFactor(page.printedScale, metresPerPixel);
+  const owner = scaleRecordOf(page, regionId);
+  const factor = correctionFactor(owner.printedScale, metresPerPixel);
   if (!factor) return null;
-  page.verified = true;
+  owner.verified = true;
   set.scaleCorrection = factor;
   return factor;
 }
 
+function rescaleAboutCentre(p, next) {
+  const cx = p.x + (p.pixelWidth * p.metresPerPixel) / 2;
+  const cy = p.y + (p.pixelHeight * p.metresPerPixel) / 2;
+  p.metresPerPixel = next;
+  p.x = cx - (p.pixelWidth * next) / 2;
+  p.y = cy - (p.pixelHeight * next) / 2;
+}
+
 /**
- * Apply a correction factor to every other unverified placed page: each keeps
+ * Apply a correction factor to every other unverified placed sheet: each keeps
  * its own denominator, multiplied by the factor. The sheet's centre stays put
- * so a page already positioned does not jump. Returns the pages changed.
+ * so a sheet already positioned does not jump. A cut is a sheet of its own.
+ * `exceptRegionId` names the cut just checked; without it, `exceptIndex` is
+ * the page. Returns the page indexes changed.
  */
-export function applyCorrectionToOthers(set, factor, exceptIndex) {
+export function applyCorrectionToOthers(set, factor, exceptIndex, { exceptRegionId = null } = {}) {
   const changed = [];
   for (const page of set?.pages || []) {
+    let touched = false;
     const p = page.placement;
-    if (!p || page.index === exceptIndex || page.verified) continue;
-    const next = scaledMetresPerPixel(page.printedScale, factor);
-    if (!next) continue;
-    const cx = p.x + (p.pixelWidth * p.metresPerPixel) / 2;
-    const cy = p.y + (p.pixelHeight * p.metresPerPixel) / 2;
-    p.metresPerPixel = next;
-    p.x = cx - (p.pixelWidth * next) / 2;
-    p.y = cy - (p.pixelHeight * next) / 2;
-    changed.push(page.index);
+    const pageIsChecked = page.index === exceptIndex && !exceptRegionId;
+    if (p && !pageIsChecked && !page.verified) {
+      const next = scaledMetresPerPixel(page.printedScale, factor);
+      if (next) {
+        rescaleAboutCentre(p, next);
+        touched = true;
+      }
+    }
+    for (const region of regionsOf(page) || []) {
+      if (!region.placement || region.verified || region.id === exceptRegionId) continue;
+      const next = scaledMetresPerPixel(region.printedScale ?? page.printedScale, factor);
+      if (!next) continue;
+      rescaleAboutCentre(region.placement, next);
+      touched = true;
+    }
+    if (touched) changed.push(page.index);
   }
   return changed;
 }
 
-/** Change a page's printed scale and re-seed it, unless the user already verified it. */
-export function setPageScale(set, pageIndex, denominator) {
+/**
+ * Change a printed scale and re-seed that sheet, unless the user already
+ * verified it. With `regionId` only that cut changes.
+ */
+export function setPageScale(set, pageIndex, denominator, { regionId = null } = {}) {
   const page = set?.pages.find((p) => p.index === pageIndex);
   if (!page || !(denominator > 0)) return false;
-  page.printedScale = denominator;
-  if (page.placement && !page.verified) {
-    const p = page.placement;
-    const next = scaledMetresPerPixel(denominator, set.scaleCorrection ?? 1);
-    const cx = p.x + (p.pixelWidth * p.metresPerPixel) / 2;
-    const cy = p.y + (p.pixelHeight * p.metresPerPixel) / 2;
-    p.metresPerPixel = next;
-    p.x = cx - (p.pixelWidth * next) / 2;
-    p.y = cy - (p.pixelHeight * next) / 2;
-    shareRegionLook(page, { metresPerPixel: next });
-  }
+  const owner = scaleRecordOf(page, regionId);
+  owner.printedScale = denominator;
+  const p = owner === page ? page.placement : owner.placement;
+  if (p && !owner.verified) rescaleAboutCentre(p, scaledMetresPerPixel(denominator, set.scaleCorrection ?? 1));
   return true;
 }
 
@@ -876,7 +1019,12 @@ export function applyCeilingHeights(levels, set) {
   return levels.map((l) => (Number.isFinite(heights[l.id]) ? { ...l, floorToCeiling: heights[l.id] } : l));
 }
 
-function normalizeRegions(raw, sheetPixelWidth, sheetPixelHeight, pageIndex) {
+/**
+ * Cuts read back. A region saved before cuts had their own scale record takes
+ * the page's printed scale and check. Scale and rotation already on each
+ * placement are kept as they are.
+ */
+function normalizeRegions(raw, sheetPixelWidth, sheetPixelHeight, pageIndex, { printedScale, verified } = {}) {
   if (!Array.isArray(raw)) return null;
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
   const regions = [];
@@ -885,16 +1033,20 @@ function normalizeRegions(raw, sheetPixelWidth, sheetPixelHeight, pageIndex) {
     const pl = r?.placement;
     if (!crop || !(crop.w > 0) || !(crop.h > 0) || !finite(crop.x) || !finite(crop.y)) continue;
     if (!pl || ![pl.x, pl.y, pl.metresPerPixel].every(finite) || !(pl.metresPerPixel > 0)) continue;
-    if (typeof r.levelId !== "string" || !r.levelId || typeof r.id !== "string" || !r.id) continue;
-    if (regions.some((q) => q.id === r.id || q.levelId === r.levelId)) continue;
+    if (typeof r.id !== "string" || !r.id) continue;
+    const levelId = typeof r.levelId === "string" && r.levelId ? r.levelId : null;
+    if (regions.some((q) => q.id === r.id)) continue;
     regions.push({
       id: r.id,
       label: typeof r.label === "string" && r.label ? r.label : r.id,
-      levelId: r.levelId,
+      role: PAGE_ROLES.includes(r.role) ? r.role : "plan",
+      levelId,
       crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h },
       anchor: finite(r.anchor?.x) && finite(r.anchor?.y) ? { x: r.anchor.x, y: r.anchor.y } : null,
       shown: Boolean(r.shown),
       suppressed: Boolean(r.suppressed),
+      printedScale: r.printedScale > 0 ? r.printedScale : printedScale,
+      verified: typeof r.verified === "boolean" ? r.verified : Boolean(verified),
       placement: {
         name: typeof pl.name === "string" ? pl.name : r.id,
         pixelWidth: crop.w,
@@ -909,7 +1061,7 @@ function normalizeRegions(raw, sheetPixelWidth, sheetPixelHeight, pageIndex) {
         pinned: Boolean(pl.pinned),
         sheetPage: pageIndex,
         regionId: r.id,
-        levelId: r.levelId,
+        levelId,
         sheetPixelWidth,
         sheetPixelHeight,
         crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h },
@@ -954,22 +1106,26 @@ export function normalizeSheetSet(raw) {
       : PAGE_ROLES.includes(p.role) && p.role !== "plan" ? p.role
         : kind === "elevations" ? "elevation" : kind === "sections" ? "section" : "unused";
     const levelId = placement && typeof p.levelId === "string" ? p.levelId : null;
+    const printedScale = p.printedScale > 0 ? p.printedScale : guessPrintedScale(kind);
+    const regions = placement ? normalizeRegions(p.regions, p.pixelWidth, p.pixelHeight, p.index, { printedScale, verified: Boolean(p.verified) }) : null;
+    // A page split before Cut existed was hidden behind its pieces. It is a sheet again, drawn with their rectangles empty.
+    const splitBeforeCut = Boolean(regions) && Array.isArray(p.regions) && p.regions.some((r) => r && !(r.printedScale > 0));
     pages.push({
       index: p.index,
       label: typeof p.label === "string" && p.label ? p.label : `Page ${p.index + 1}`,
       kind,
       role,
       levelId: placement ? levelId : null,
-      printedScale: p.printedScale > 0 ? p.printedScale : guessPrintedScale(kind),
+      printedScale,
       pixelWidth: p.pixelWidth,
       pixelHeight: p.pixelHeight,
       verified: Boolean(p.verified),
-      shown: Boolean(placement) && Boolean(p.shown),
+      shown: Boolean(placement) && (Boolean(p.shown) || splitBeforeCut),
       // The current page is drawn unless this is set. Other pages use `shown`.
       suppressed: Boolean(p.suppressed),
       anchor: placement && finite(p.anchor?.x) && finite(p.anchor?.y) ? { x: p.anchor.x, y: p.anchor.y } : null,
       placement,
-      regions: placement ? normalizeRegions(p.regions, p.pixelWidth, p.pixelHeight, p.index) : null,
+      regions,
     });
   }
   if (!pages.length) return null;
@@ -1013,6 +1169,8 @@ export function normalizeSheetSet(raw) {
   for (const [id, v] of Object.entries(raw.ceilingHeights || {})) if (finite(v) && v > 0) heights[id] = v;
   const active = {};
   for (const [id, v] of Object.entries(raw.activeByLevel || {})) if (Number.isInteger(v)) active[id] = v;
+  const activeRegion = {};
+  for (const [id, v] of Object.entries(raw.activeRegionByLevel || {})) if (typeof v === "string" && v) activeRegion[id] = v;
   // Hide used to live on each page's placement; one hidden page hides the set.
   const wasHidden = Boolean(raw.hidden) || raw.pages.some((q) => q?.placement?.hidden);
   return {
@@ -1027,6 +1185,7 @@ export function normalizeSheetSet(raw) {
     scaleCorrection: finite(raw.scaleCorrection) && raw.scaleCorrection > 0 ? raw.scaleCorrection : null,
     ceilingHeights: heights,
     activeByLevel: active,
+    activeRegionByLevel: activeRegion,
     pages,
   };
 }

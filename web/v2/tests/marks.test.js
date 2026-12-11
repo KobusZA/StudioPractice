@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { normalizeDoc } from "../model.js";
+import { migrateSizedOpeningTypes } from "../opening-types.js";
 import { compile } from "../compile.js";
 import { normalizePackUnits } from "../schema.js";
 import { bomRows, boqRows, familyHeadingAt } from "../schedule.js";
@@ -19,6 +20,7 @@ import {
   captionBesideName,
   sizedTypeName,
   splitWindowType,
+  windowSignature,
   windowsOfMark,
   matchingWindowMark,
   rejoinWindowType,
@@ -40,6 +42,25 @@ function jobDoc(openings) {
 }
 
 const byId = (doc, id) => doc.openings.find((o) => o.id === id);
+
+test("a window mark is the type and the size drawn: 600 x 900 A is W1, 600 x 900 B is W2, 700 x 900 A is W3, and another 600 x 900 A is W1", () => {
+  const doc = jobDoc([
+    { id: "a", sku: WIN, width: 0.6, height: 0.9 },
+    { id: "b", sku: WIN_WIDE, width: 0.6, height: 0.9 },
+    { id: "c", sku: WIN, width: 0.7, height: 0.9 },
+    { id: "d", sku: WIN, width: 0.6, height: 0.9, sill: 1.4 },
+  ]);
+  assert.equal(ensureOpeningMarks(doc, pack), true);
+  assert.deepEqual(doc.openings.map((o) => o.mark), ["W1", "W2", "W3", "W1"]);
+  const drawn = (opening) => windowSignature(pack, opening);
+  assert.equal(drawn(byId(doc, "a")), drawn(byId(doc, "d")));
+  assert.notEqual(drawn(byId(doc, "a")), drawn(byId(doc, "b")));
+  assert.notEqual(drawn(byId(doc, "a")), drawn(byId(doc, "c")));
+  assert.equal(
+    windowSignature(pack, { sku: WIN, width: 0.6, height: 0.9, sill: 0.2, mark: "W9", hand: -1, swing: -1 }),
+    windowSignature(pack, { sku: WIN, width: 0.6, height: 0.9, sill: 1.5 }),
+  );
+});
 
 test("windows of the same product and size share a type mark; every door gets its own number", () => {
   const doc = jobDoc([
@@ -88,7 +109,8 @@ test("the BOQ line for a resized window type is its mark and its real size, not 
   assert.equal(w1.model, WIN, "the rate is still looked up on the catalogue product");
   assert.equal(w1.qty, 2);
   assert.match(w1.description, /1500 x 1200mm/);
-  assert.match(w1.description, /based on TSP_WN1212/);
+  assert.doesNotMatch(w1.description, /based on/);
+  assert.doesNotMatch(w1.description, /non-standard/);
   assert.doesNotMatch(w1.description, /^W1/);
   assert.equal(w2.code, "W2");
   assert.equal(w2.qty, 1);
@@ -109,7 +131,8 @@ test("a priced line states the drawn size even when the rate book names the cata
   assert.equal(line.model, WIN);
   assert.equal(line.rate, 4900);
   assert.match(line.description, /^Window 600 x 900mm/);
-  assert.match(line.description, /based on TSP_WN1212/);
+  assert.doesNotMatch(line.description, /based on/);
+  assert.doesNotMatch(line.description, /non-standard/);
   assert.doesNotMatch(line.description, /1200/);
 });
 
@@ -117,13 +140,34 @@ test("a type name that already starts with its family is not repeated in the des
   const tsp = normalizePackUnits(JSON.parse(readFileSync(new URL("../../samples/tsp-pack.json", import.meta.url))));
   const doc = normalizeDoc({
     segments: [{ id: "w1", sku: tsp.skus.find((s) => s.category === "wall").id, level: tsp.levels[0]?.id, x1: 0, y1: 0, x2: 10, y2: 0 }],
-    openings: [{ id: "a", sku: "TSP_WIN_600_X_900MM", wallId: "w1", t: 0.5, width: 1.2 }],
+    openings: [{ id: "a", sku: "TSP_WIN_FIXED", wallId: "w1", t: 0.5, width: 1.2 }],
   });
   ensureOpeningMarks(doc, tsp);
-  const line = bomRows(compile(doc, tsp)).find((r) => r.model === "TSP_WIN_600_X_900MM");
+  const line = bomRows(compile(doc, tsp)).find((r) => r.model === "TSP_WIN_FIXED");
   assert.equal(line.code, "W1");
-  assert.match(line.description, /^Window-Fixed — 1200 x 900mm/);
+  assert.match(line.description, /^Window-Fixed 1200 x 900mm/);
   assert.doesNotMatch(line.description, /Window-Fixed Window-Fixed/);
+});
+
+test("windows of one type and drawn size are one BOM line across marks and walls", () => {
+  const doc = normalizeDoc({
+    segments: [
+      { id: "w1", sku: "TSP_MAS009", level: "01 GFL", x1: 0, y1: 0, x2: 10, y2: 0 },
+      { id: "w2", sku: "TSP_MAS009", level: "01 GFL", x1: 0, y1: 4, x2: 10, y2: 4 },
+    ],
+    openings: [
+      { id: "a", sku: WIN, wallId: "w1", t: 0.3, width: 0.6, height: 0.9, mark: "W1" },
+      { id: "b", sku: WIN, wallId: "w2", t: 0.7, width: 0.6, height: 0.9, sill: 1.2, mark: "W9" },
+      { id: "c", sku: WIN, wallId: "w1", t: 0.6, width: 0.7, height: 0.9, mark: "W1" },
+    ],
+  });
+  const lines = bomRows(compile(doc, pack)).filter((r) => r.model === WIN);
+  assert.equal(lines.length, 2);
+  const pair = lines.find((l) => l.qty === 2);
+  assert.equal(pair.code, "W1, W9");
+  assert.match(pair.description, /600 x 900mm/);
+  const other = lines.find((l) => l.qty === 1);
+  assert.match(other.description, /700 x 900mm/);
 });
 
 test("doors of the same type and size are one BOQ line listing their numbers", () => {
@@ -136,10 +180,30 @@ test("doors of the same type and size are one BOQ line listing their numbers", (
   assert.equal(standard.qty, 2);
   assert.equal(standard.code, "D1–D2");
   assert.doesNotMatch(standard.description, /^D1/);
+  assert.match(standard.description, /hand 1, swing 1/);
   const wide = lines.find((l) => l.marks.length === 1);
   assert.deepEqual(wide.marks, ["D3"]);
   assert.match(wide.description, /1000 x 2100mm/);
   assert.deepEqual(standard.elements.map((e) => e.mark), ["D1", "D2"]);
+});
+
+test("a door BOM line splits when the hand or the swing differs", () => {
+  const doc = jobDoc([
+    { id: "d1", sku: DOOR, hand: 1, swing: 1 },
+    { id: "d2", sku: DOOR, hand: 1, swing: 1 },
+    { id: "d3", sku: DOOR, hand: -1, swing: 1 },
+    { id: "d4", sku: DOOR, hand: 1, swing: -1 },
+  ]);
+  ensureOpeningMarks(doc, pack);
+  const lines = bomRows(compile(doc, pack)).filter((r) => r.model === DOOR);
+  assert.equal(lines.length, 3);
+  const pair = lines.find((l) => l.qty === 2);
+  assert.equal(pair.code, "D1–D2");
+  assert.match(pair.description, /hand 1, swing 1/);
+  const hinged = lines.find((l) => l.marks.includes("D3"));
+  assert.match(hinged.description, /hand -1, swing 1/);
+  const swung = lines.find((l) => l.marks.includes("D4"));
+  assert.match(swung.description, /hand 1, swing -1/);
 });
 
 test("a new window joins the type it matches; a new door takes the next number", () => {
@@ -257,9 +321,38 @@ test("formatMarks sorts and closes up runs", () => {
   assert.equal(formatMarks([]), "");
 });
 
-test("sizedTypeName swaps the catalogue size in the name for the actual one", () => {
+test("a saved sized window becomes the size-free type and is marked by the size it was drawn", () => {
+  const tsp = normalizePackUnits(JSON.parse(readFileSync(new URL("../../samples/tsp-pack.json", import.meta.url))));
+  const doc = normalizeDoc({
+    segments: [{ id: "w1", sku: tsp.skus.find((s) => s.category === "wall").id, level: tsp.levels[0]?.id, x1: 0, y1: 0, x2: 10, y2: 0 }],
+    openings: [
+      { id: "a", sku: "TSP_WIN_600_X_900MM", wallId: "w1", t: 0.2 },
+      { id: "b", sku: "TSP_WIN_900_X_900MM", wallId: "w1", t: 0.5 },
+      { id: "c", sku: "TSP_WIN_600_X_900MM", wallId: "w1", t: 0.8, width: 1.1, height: 0.9 },
+    ],
+  });
+  assert.equal(migrateSizedOpeningTypes(doc), true);
+  assert.equal(byId(doc, "a").sku, "TSP_WIN_FIXED");
+  assert.equal(byId(doc, "a").width, 0.6);
+  assert.equal(byId(doc, "a").height, 0.9);
+  assert.equal(byId(doc, "a").sill, 0.9);
+  assert.equal(byId(doc, "b").sku, "TSP_WIN_FIXED");
+  assert.equal(byId(doc, "b").width, 0.9);
+  assert.equal(byId(doc, "b").height, 0.9);
+  assert.equal(byId(doc, "b").sill, 1.2);
+  assert.equal(byId(doc, "c").width, 1.1, "a size already stored on the opening stays");
+  assert.equal(migrateSizedOpeningTypes(doc), false);
+  ensureOpeningMarks(doc, tsp);
+  assert.equal(byId(doc, "a").mark, "W1");
+  assert.equal(byId(doc, "b").mark, "W2");
+  assert.equal(byId(doc, "c").mark, "W3");
+  assert.equal(ensureOpeningMarks(doc, tsp), false);
+});
+
+test("sizedTypeName swaps a size already in the name, and appends one when the name has none", () => {
   assert.equal(sizedTypeName({ name: "Window-Fixed — 600 x 900mm" }, { width: 1.2, height: 0.9 }), "Window-Fixed — 1200 x 900mm");
   assert.equal(sizedTypeName({ name: "Window 1200 × 1200mm" }, { width: 1.5, height: 1.2 }), "Window 1500 x 1200mm");
+  assert.equal(sizedTypeName({ name: "Window-Fixed" }, { width: 0.6, height: 0.9 }), "Window-Fixed 600 x 900mm");
   assert.equal(sizedTypeName({ name: "Arch" }, { width: 0.9, height: 2.1 }), "Arch 900 x 2100mm");
 });
 

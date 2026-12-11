@@ -93,8 +93,8 @@
       }
     },
     {
-      "id": "TSP_DOR_1800_X_2100MM",
-      "name": "Door-Double-Sliding — 1800 x 2100mm",
+      "id": "TSP_DOR_DOUBLE_SLIDING",
+      "name": "Door-Double-Sliding",
       "family": "Door-Double-Sliding",
       "category": "door",
       "unit": "ea",
@@ -133,8 +133,8 @@
       }
     },
     {
-      "id": "TSP_DOR_4800_X_2100MM",
-      "name": "Door-Garage-Embossed_Panel — 4800 x 2100mm",
+      "id": "TSP_DOR_GARAGE_EMBOSSED_PANEL",
+      "name": "Door-Garage-Embossed_Panel",
       "family": "Door-Garage-Embossed_Panel",
       "category": "door",
       "unit": "ea",
@@ -173,8 +173,8 @@
       }
     },
     {
-      "id": "TSP_DOR_850_X_2100MM",
-      "name": "Door-Interior-Single-4_Panel-Wood — 850 x 2100mm",
+      "id": "TSP_DOR_INTERIOR_SINGLE_4_PANEL_WOOD",
+      "name": "Door-Interior-Single-4_Panel-Wood",
       "family": "Door-Interior-Single-4_Panel-Wood",
       "category": "door",
       "unit": "ea",
@@ -213,88 +213,8 @@
       }
     },
     {
-      "id": "TSP_DOR_900_X_2000MM",
-      "name": "Door-Interior-Single-4_Panel-Wood — 900 x 2000mm",
-      "family": "Door-Interior-Single-4_Panel-Wood",
-      "category": "door",
-      "unit": "ea",
-      "draw": "door",
-      "revit": {
-        "category": "Doors",
-        "family": "Door-Interior-Single-4_Panel-Wood",
-        "type": "900 x 2000mm",
-        "placedCount": 2
-      },
-      "geometry": {
-        "width": 900,
-        "height": 2000
-      },
-      "cost": {
-        "rateRef": null,
-        "wasteFactor": null
-      },
-      "compliance": {
-        "uValue": null,
-        "external": null,
-        "sealed": null,
-        "providesVentilation": true,
-        "openableAreaFraction": 1
-      },
-      "drawing": {
-        "colourClass": "timber",
-        "hatch": null,
-        "symbol": null
-      },
-      "schedule": {
-        "report": [
-          "count"
-        ],
-        "scheduleName": null
-      }
-    },
-    {
-      "id": "TSP_DOR_900_X_2100MM",
-      "name": "Door-Interior-Single-4_Panel-Wood — 900 x 2100mm",
-      "family": "Door-Interior-Single-4_Panel-Wood",
-      "category": "door",
-      "unit": "ea",
-      "draw": "door",
-      "revit": {
-        "category": "Doors",
-        "family": "Door-Interior-Single-4_Panel-Wood",
-        "type": "900 x 2100mm",
-        "placedCount": 1
-      },
-      "geometry": {
-        "width": 900,
-        "height": 2100
-      },
-      "cost": {
-        "rateRef": null,
-        "wasteFactor": null
-      },
-      "compliance": {
-        "uValue": null,
-        "external": null,
-        "sealed": null,
-        "providesVentilation": true,
-        "openableAreaFraction": 1
-      },
-      "drawing": {
-        "colourClass": "timber",
-        "hatch": null,
-        "symbol": null
-      },
-      "schedule": {
-        "report": [
-          "count"
-        ],
-        "scheduleName": null
-      }
-    },
-    {
-      "id": "TSP_DOR_850_X_2100MM_2",
-      "name": "Door-Interior-Single-Pocket-2_Panel-Wood — 850 x 2100mm",
+      "id": "TSP_DOR_INTERIOR_SINGLE_POCKET_2_PANEL_WOOD",
+      "name": "Door-Interior-Single-Pocket-2_Panel-Wood",
       "family": "Door-Interior-Single-Pocket-2_Panel-Wood",
       "category": "door",
       "unit": "ea",
@@ -333,8 +253,8 @@
       }
     },
     {
-      "id": "TSP_DOR_900_X_2400MM",
-      "name": "Door-Passage-Single-Two_Lite_Narrow — 900 x 2400mm",
+      "id": "TSP_DOR_PASSAGE_SINGLE_TWO_LITE_NARROW",
+      "name": "Door-Passage-Single-Two_Lite_Narrow",
       "family": "Door-Passage-Single-Two_Lite_Narrow",
       "category": "door",
       "unit": "ea",
@@ -4053,8 +3973,8 @@
       }
     },
     {
-      "id": "TSP_WIN_2150_X_1500MM",
-      "name": "Window-Casement-Triple-Side-Transom — 2150 x 1500mm",
+      "id": "TSP_WIN_CASEMENT_TRIPLE_SIDE_TRANSOM",
+      "name": "Window-Casement-Triple-Side-Transom",
       "family": "Window-Casement-Triple-Side-Transom",
       "category": "window",
       "unit": "ea",
@@ -4097,52 +4017,8 @@
       }
     },
     {
-      "id": "TSP_WIN_1650X_1650MM",
-      "name": "Window-Fixed — 1650x 1650mm",
-      "family": "Window-Fixed",
-      "category": "window",
-      "unit": "ea",
-      "draw": "window",
-      "revit": {
-        "category": "Windows",
-        "family": "Window-Fixed",
-        "type": "1650x 1650mm",
-        "placedCount": 1
-      },
-      "geometry": {
-        "width": 1635,
-        "height": 1650,
-        "sill": 900
-      },
-      "cost": {
-        "rateRef": null,
-        "wasteFactor": null
-      },
-      "compliance": {
-        "uValue": null,
-        "shgc": null,
-        "glazingLayers": null,
-        "sealed": null,
-        "providesLight": true,
-        "providesVentilation": false,
-        "openableAreaFraction": 0,
-        "safetyGlazed": null
-      },
-      "drawing": {
-        "colourClass": "glass",
-        "hatch": null,
-        "symbol": null
-      },
-      "schedule": {
-        "report": [
-          "count"
-        ],
-        "scheduleName": null
-      }
-    },
-    {
-      "id": "TSP_WIN_600_X_900MM",
-      "name": "Window-Fixed — 600 x 900mm",
+      "id": "TSP_WIN_FIXED",
+      "name": "Window-Fixed",
       "family": "Window-Fixed",
       "category": "window",
       "unit": "ea",
@@ -4157,94 +4033,6 @@
         "width": 600,
         "height": 900,
         "sill": 900
-      },
-      "cost": {
-        "rateRef": null,
-        "wasteFactor": null
-      },
-      "compliance": {
-        "uValue": null,
-        "shgc": null,
-        "glazingLayers": null,
-        "sealed": null,
-        "providesLight": true,
-        "providesVentilation": false,
-        "openableAreaFraction": 0,
-        "safetyGlazed": null
-      },
-      "drawing": {
-        "colourClass": "glass",
-        "hatch": null,
-        "symbol": null
-      },
-      "schedule": {
-        "report": [
-          "count"
-        ],
-        "scheduleName": null
-      }
-    },
-    {
-      "id": "TSP_WIN_900_X_1650MM",
-      "name": "Window-Fixed — 900 x 1650mm",
-      "family": "Window-Fixed",
-      "category": "window",
-      "unit": "ea",
-      "draw": "window",
-      "revit": {
-        "category": "Windows",
-        "family": "Window-Fixed",
-        "type": "900 x 1650mm",
-        "placedCount": 9
-      },
-      "geometry": {
-        "width": 900,
-        "height": 1650,
-        "sill": 900
-      },
-      "cost": {
-        "rateRef": null,
-        "wasteFactor": null
-      },
-      "compliance": {
-        "uValue": null,
-        "shgc": null,
-        "glazingLayers": null,
-        "sealed": null,
-        "providesLight": true,
-        "providesVentilation": false,
-        "openableAreaFraction": 0,
-        "safetyGlazed": null
-      },
-      "drawing": {
-        "colourClass": "glass",
-        "hatch": null,
-        "symbol": null
-      },
-      "schedule": {
-        "report": [
-          "count"
-        ],
-        "scheduleName": null
-      }
-    },
-    {
-      "id": "TSP_WIN_900_X_900MM",
-      "name": "Window-Fixed — 900 x 900mm",
-      "family": "Window-Fixed",
-      "category": "window",
-      "unit": "ea",
-      "draw": "window",
-      "revit": {
-        "category": "Windows",
-        "family": "Window-Fixed",
-        "type": "900 x 900mm",
-        "placedCount": 2
-      },
-      "geometry": {
-        "width": 900,
-        "height": 900,
-        "sill": 1200
       },
       "cost": {
         "rateRef": null,

@@ -141,7 +141,7 @@ test("an opening's own size and sill show in the model", () => {
   const o = elevationModel(doc, pack, { wallId: "w1" }).openings[0];
   assert.equal(o.width, 1.5);
   assert.equal(o.sill, 1.1);
-  assert.equal(o.nonStandard, true);
+  assert.equal("nonStandard" in o, false);
 });
 
 test("a foundation on this line is drawn below the wall, and the other side mirrors it", async () => {

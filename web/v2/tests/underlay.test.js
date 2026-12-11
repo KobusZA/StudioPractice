@@ -324,8 +324,21 @@ test("every catalog-backed function maps to a category the pack defines", () => 
   assert.deepEqual(unbacked.sort(), ["beams", "furniture"]);
 });
 
-import { alignSheets, markAlignmentPoint } from "../underlay.js";
-import { createSheetSet } from "../sheet-set.js";
+import {
+  alignSheets,
+  alignmentGroup,
+  clearAlignmentMark,
+  alignmentGroupOf,
+  keepAnchorAt,
+  markAlignmentPoint,
+  moveUnderlayTo,
+  rotateAlignmentGroupAbout,
+  rotateAlignmentGroup,
+  setAlignmentGroupPinned,
+  translateAlignmentGroup,
+} from "../underlay.js";
+import { drawSheetImage, punchHoles } from "../underlay.js";
+import { createSheetSet, cutHoles, cutPage, removeRegion } from "../sheet-set.js";
 
 function twoFloorDoc() {
   const rows = [
@@ -522,6 +535,350 @@ test("two levels scaled to the same known length land on the same model size", (
   assert.ok(Math.abs(glen - 10) < 1e-6);
   assert.ok(Math.abs(flen - 10) < 1e-6);
   assert.ok(Math.abs(ground.placement.metresPerPixel - first.placement.metresPerPixel) < 1e-9);
+});
+
+function alignedTwoFloors() {
+  const doc = twoFloorDoc();
+  const [ground, first] = doc.sheetSet.pages;
+  const order = ["01 GFL", "02 L1"];
+  doc.underlay = ground.placement;
+  const g = underlayWorldFromPixel(ground.placement, 300, 200);
+  markAlignmentPoint(doc, g.x, g.y, order);
+  doc.underlay = first.placement;
+  const f = underlayWorldFromPixel(first.placement, 600, 450);
+  markAlignmentPoint(doc, f.x, f.y, order);
+  return { doc, ground, first, order, mark: g };
+}
+
+test("one mark is not a group", () => {
+  const doc = twoFloorDoc();
+  const order = ["01 GFL", "02 L1"];
+  doc.underlay = doc.sheetSet.pages[0].placement;
+  const g = underlayWorldFromPixel(doc.underlay, 300, 200);
+  markAlignmentPoint(doc, g.x, g.y, order);
+  assert.equal(alignmentGroup(doc, order), null);
+  assert.equal(translateAlignmentGroup(doc, 1, 2, order).moved, false);
+});
+
+test("aligned sheets move together and the walls stay put", () => {
+  const { doc, ground, first, order, mark } = alignedTwoFloors();
+  doc.segments = [{ id: "gw", level: "01 GFL", x1: mark.x, y1: mark.y, x2: mark.x + 4, y2: mark.y }];
+  const before = { ...doc.segments[0] };
+  const group = alignmentGroup(doc, order);
+  assert.equal(group.members.length, 2);
+  assert.equal(group.members[0].placement, ground.placement);
+  assert.equal(alignmentGroupOf(doc, first.placement, order)?.members.length, 2);
+
+  const moved = translateAlignmentGroup(doc, 2.5, -1.25, order);
+  assert.equal(moved.count, 2);
+  const groundMark = underlayWorldFromPixel(ground.placement, 300, 200);
+  const firstMark = underlayWorldFromPixel(first.placement, 600, 450);
+  assert.ok(Math.abs(groundMark.x - (mark.x + 2.5)) < 1e-9);
+  assert.ok(Math.abs(groundMark.y - (mark.y - 1.25)) < 1e-9);
+  assert.ok(Math.abs(firstMark.x - groundMark.x) < 1e-9 && Math.abs(firstMark.y - groundMark.y) < 1e-9);
+  assert.equal(doc.segments[0].x1, before.x1);
+  assert.equal(doc.segments[0].y1, before.y1);
+  assert.equal(doc.segments[0].x2, before.x2);
+});
+
+test("a marked sheet stays in the group until its mark is cleared", () => {
+  const { doc, ground, first, order } = alignedTwoFloors();
+  const nudged = first.placement.x + 0.01;
+  first.placement.x = nudged;
+  const group = alignmentGroup(doc, order);
+  assert.equal(group.members.length, 2);
+  assert.equal(translateAlignmentGroup(doc, 1, 0, order).count, 2);
+  assert.equal(ground.placement.x, 1);
+  assert.equal(first.placement.x, nudged + 1);
+  first.anchor = null;
+  assert.equal(alignmentGroup(doc, order), null);
+  const x = ground.placement.x;
+  assert.equal(translateAlignmentGroup(doc, 1, 0, order).moved, false);
+  assert.equal(ground.placement.x, x);
+});
+
+test("releasing one mark leaves the other sheet marked", () => {
+  const { doc, ground, first, order } = alignedTwoFloors();
+  assert.equal(clearAlignmentMark(doc.sheetSet, "p1"), "FIRST");
+  assert.equal(first.anchor, null);
+  assert.ok(ground.anchor);
+  assert.equal(alignmentGroup(doc, order), null);
+  assert.equal(clearAlignmentMark(doc.sheetSet, "p1"), null);
+});
+
+test("dragging the sheet on screen moves every marked sheet", () => {
+  const { doc, ground, first, order } = alignedTwoFloors();
+  const copy = { ...first.placement };
+  doc.underlay = copy;
+  assert.equal(alignmentGroupOf(doc, copy, order).members.length, 2);
+  const groundMark = underlayWorldFromPixel(ground.placement, ground.anchor.x, ground.anchor.y);
+  moveUnderlayTo(doc, copy.x + 2, copy.y - 0.5);
+  assert.equal(copy.x, first.placement.x);
+  assert.equal(copy.y, first.placement.y);
+  const next = underlayWorldFromPixel(ground.placement, ground.anchor.x, ground.anchor.y);
+  assert.ok(Math.abs(next.x - (groundMark.x + 2)) < 1e-9);
+  assert.ok(Math.abs(next.y - (groundMark.y - 0.5)) < 1e-9);
+});
+
+test("rotating the group turns every sheet about the shared mark", () => {
+  const doc = twoFloorDoc();
+  const [ground, first] = doc.sheetSet.pages;
+  const order = ["01 GFL", "02 L1"];
+  // The upper sheet is already turned. Alignment only slides it, so the group
+  // starts with two different rotations and the rotate has to keep both marks put.
+  first.placement.rotation = 15;
+  doc.underlay = ground.placement;
+  const g = underlayWorldFromPixel(ground.placement, 300, 200);
+  markAlignmentPoint(doc, g.x, g.y, order);
+  doc.underlay = first.placement;
+  const f = underlayWorldFromPixel(first.placement, 600, 450);
+  markAlignmentPoint(doc, f.x, f.y, order);
+  const before = underlayWorldFromPixel(first.placement, 600, 450);
+  const off = underlayWorldFromPixel(first.placement, 700, 450);
+  assert.equal(rotateAlignmentGroup(doc, 90, order).count, 2);
+  const groundMark = underlayWorldFromPixel(ground.placement, 300, 200);
+  const firstMark = underlayWorldFromPixel(first.placement, 600, 450);
+  assert.ok(Math.abs(groundMark.x - before.x) < 1e-6 && Math.abs(groundMark.y - before.y) < 1e-6);
+  assert.ok(Math.abs(firstMark.x - groundMark.x) < 1e-6 && Math.abs(firstMark.y - groundMark.y) < 1e-6);
+  assert.equal(ground.placement.rotation, 90);
+  assert.equal(first.placement.rotation, 105);
+  const turned = underlayWorldFromPixel(first.placement, 700, 450);
+  // +90° uses the same formula as the sheet itself: (dx, dy) -> (-dy, dx).
+  const dx = off.x - before.x;
+  const dy = off.y - before.y;
+  assert.ok(Math.abs(turned.x - (before.x - dy)) < 1e-6);
+  assert.ok(Math.abs(turned.y - (before.y + dx)) < 1e-6);
+});
+
+test("turning one grouped sheet about its own centre keeps the marks together", () => {
+  const { doc, ground, first, order } = alignedTwoFloors();
+  const centre = {
+    x: first.placement.x + (first.placement.pixelWidth * first.placement.metresPerPixel) / 2,
+    y: first.placement.y + (first.placement.pixelHeight * first.placement.metresPerPixel) / 2,
+  };
+  assert.equal(rotateAlignmentGroupAbout(doc, first.placement, 90, order).count, 2);
+  const next = {
+    x: first.placement.x + (first.placement.pixelWidth * first.placement.metresPerPixel) / 2,
+    y: first.placement.y + (first.placement.pixelHeight * first.placement.metresPerPixel) / 2,
+  };
+  assert.ok(Math.abs(next.x - centre.x) < 1e-6 && Math.abs(next.y - centre.y) < 1e-6);
+  assert.equal(first.placement.rotation, 90);
+  assert.equal(ground.placement.rotation, 90);
+  const groundMark = underlayWorldFromPixel(ground.placement, 300, 200);
+  const firstMark = underlayWorldFromPixel(first.placement, 600, 450);
+  assert.ok(Math.abs(groundMark.x - firstMark.x) < 1e-6 && Math.abs(groundMark.y - firstMark.y) < 1e-6);
+});
+
+test("a scale check can put the mark back on the group", () => {
+  const { doc, first, mark } = alignedTwoFloors();
+  doc.underlay = first.placement;
+  const before = underlayWorldFromPixel(first.placement, first.anchor.x, first.anchor.y);
+  const a = underlayWorldFromPixel(first.placement, 100, 100);
+  const b = underlayWorldFromPixel(first.placement, 400, 100);
+  assert.equal(calibrate(doc, a, b, 10).ok, true);
+  const drifted = underlayWorldFromPixel(first.placement, first.anchor.x, first.anchor.y);
+  assert.ok(Math.hypot(drifted.x - mark.x, drifted.y - mark.y) > 0.01);
+  assert.equal(keepAnchorAt(first.placement, first.anchor, before), true);
+  const back = underlayWorldFromPixel(first.placement, first.anchor.x, first.anchor.y);
+  assert.ok(Math.abs(back.x - before.x) < 1e-6 && Math.abs(back.y - before.y) < 1e-6);
+  assert.equal(alignmentGroupOf(doc, first.placement, ["01 GFL", "02 L1"])?.members.length, 2);
+});
+
+test("pinning the group pins every member", () => {
+  const { doc, ground, first, order } = alignedTwoFloors();
+  assert.equal(setAlignmentGroupPinned(doc, true, order), true);
+  assert.equal(ground.placement.pinned, true);
+  assert.equal(first.placement.pinned, true);
+  setAlignmentGroupPinned(doc, false, order);
+  assert.equal(ground.placement.pinned, false);
+  assert.equal(first.placement.pinned, false);
+});
+
+test("two cuts of one page group on their own marks, and the page stays put", () => {
+  const rows = [
+    { index: 0, label: "BOTH", kind: "ground", use: true, levelId: "01 GFL", printedScale: 100, pixelWidth: 1000, pixelHeight: 800 },
+  ];
+  const doc = { sheetSet: createSheetSet("plans.pdf", rows), underlay: null };
+  const order = ["01 GFL", "02 L1"];
+  assert.equal(cutPage(doc.sheetSet, 0, { x: 0, y: 0, w: 500, h: 800 }).ok, true);
+  assert.equal(cutPage(doc.sheetSet, 0, { x: 500, y: 0, w: 500, h: 800 }).ok, true);
+  const [left, right] = doc.sheetSet.pages[0].regions;
+  right.placement.rotation = 18;
+  right.placement.metresPerPixel *= 1.5;
+  const pageBox = { ...doc.sheetSet.pages[0].placement };
+  doc.underlay = left.placement;
+  const a = underlayWorldFromPixel(left.placement, 40, 80);
+  markAlignmentPoint(doc, a.x, a.y, order);
+  doc.underlay = right.placement;
+  const b = underlayWorldFromPixel(right.placement, 40, 80);
+  markAlignmentPoint(doc, b.x, b.y, order);
+  const group = alignmentGroup(doc, order);
+  assert.equal(group.members.length, 2);
+  assert.equal(alignmentGroupOf(doc, doc.sheetSet.pages[0].placement, order), null);
+  translateAlignmentGroup(doc, 1, 0, order);
+  assert.equal(doc.sheetSet.pages[0].placement.x, pageBox.x);
+  const leftMark = underlayWorldFromPixel(left.placement, left.anchor.x, left.anchor.y);
+  const rightMark = underlayWorldFromPixel(right.placement, right.anchor.x, right.anchor.y);
+  assert.ok(Math.abs(leftMark.x - rightMark.x) < 1e-9 && Math.abs(leftMark.y - rightMark.y) < 1e-9);
+  // Align moves; it does not share scale or rotation.
+  assert.equal(right.placement.rotation, 18);
+  assert.equal(left.placement.rotation, 0);
+  assert.ok(right.placement.metresPerPixel > left.placement.metresPerPixel);
+});
+
+test("a split saved before Cut still opens, and Align moves each cut on its own mark", async () => {
+  const { normalizeSheetSet } = await import("../sheet-set.js");
+  const rows = [
+    { index: 0, label: "BOTH", kind: "ground", use: true, levelId: "01 GFL", printedScale: 100, pixelWidth: 1000, pixelHeight: 800 },
+  ];
+  const raw = JSON.parse(JSON.stringify(createSheetSet("plans.pdf", rows)));
+  const mpp = raw.pages[0].placement.metresPerPixel;
+  raw.pages[0].regions = [
+    { id: "0A", label: "BOTH · A", levelId: "01 GFL", crop: { x: 0, y: 0, w: 500, h: 800 }, placement: { x: 0, y: 0, metresPerPixel: mpp } },
+    { id: "0B", label: "BOTH · B", levelId: "01 GFL", crop: { x: 500, y: 0, w: 500, h: 800 }, shown: true, placement: { x: 20, y: 5, metresPerPixel: mpp, rotation: 12 } },
+  ];
+  raw.activeRegionByLevel = { "01 GFL": "0A" };
+  const doc = { sheetSet: normalizeSheetSet(raw), underlay: null };
+  const order = ["01 GFL"];
+  const page = doc.sheetSet.pages[0];
+  const [a, b] = page.regions;
+  const pageBox = { ...page.placement };
+  doc.underlay = a.placement;
+  const pa = underlayWorldFromPixel(a.placement, 100, 200);
+  markAlignmentPoint(doc, pa.x, pa.y, order);
+  doc.underlay = b.placement;
+  const pb = underlayWorldFromPixel(b.placement, 300, 600);
+  const result = markAlignmentPoint(doc, pb.x, pb.y, order);
+  assert.deepEqual(result.moved, [0]);
+  const landed = underlayWorldFromPixel(b.placement, 300, 600);
+  assert.ok(Math.abs(landed.x - pa.x) < 1e-9 && Math.abs(landed.y - pa.y) < 1e-9);
+  assert.equal(b.placement.rotation, 12);
+  assert.equal(page.placement.x, pageBox.x);
+  assert.equal(page.placement.y, pageBox.y);
+});
+
+test("a page with two drawings: cut each, scale and rotate one, stack them with Align", async () => {
+  const { placementForLevel, recordCalibration, shownPlacementsBeside } = await import("../sheet-set.js");
+  const { chooseSheet, rotateUnderlayBy } = await import("../underlay.js");
+  // House at the top left of the page, garage at 18 degrees lower right, drawn at another scale.
+  const rows = [
+    { index: 0, label: "GROUND", kind: "ground", use: true, levelId: "01 GFL", printedScale: 100, pixelWidth: 1680, pixelHeight: 1120 },
+  ];
+  const doc = { sheetSet: createSheetSet("plans.pdf", rows), underlay: null };
+  const set = doc.sheetSet;
+  const page = set.pages[0];
+  const order = ["01 GFL"];
+  chooseSheet(doc, 0);
+  assert.equal(doc.underlay, page.placement);
+
+  const house = cutPage(set, 0, { x: 60, y: 50, w: 640, h: 460 }).region;
+  const garage = cutPage(set, 0, { x: 860, y: 420, w: 640, h: 520 }).region;
+  chooseSheet(doc, 0);
+  assert.equal(doc.underlay, page.placement);
+  assert.deepEqual(cutHoles(page, doc.underlay), [house.crop, garage.crop]);
+  assert.deepEqual(shownPlacementsBeside(set, doc.underlay, "01 GFL"), [house.placement, garage.placement]);
+
+  // The garage: straighten it and check its scale against a 6 m wall. The house and page are untouched.
+  chooseSheet(doc, 0, garage.id);
+  assert.equal(doc.underlay, garage.placement);
+  assert.deepEqual(cutHoles(page, doc.underlay), []);
+  rotateUnderlayBy(doc, -18);
+  const a = underlayWorldFromPixel(garage.placement, 100, 100);
+  const b = underlayWorldFromPixel(garage.placement, 500, 100);
+  assert.equal(calibrate(doc, a, b, 6).ok, true);
+  recordCalibration(set, 0, garage.placement.metresPerPixel, { regionId: garage.id });
+  assert.equal(garage.placement.rotation, 342);
+  assert.equal(garage.verified, true);
+  assert.equal(house.placement.rotation, 0);
+  assert.equal(house.verified, false);
+  assert.equal(page.verified, false);
+  assert.notEqual(garage.placement.metresPerPixel, house.placement.metresPerPixel);
+  assert.equal(house.placement.metresPerPixel, page.placement.metresPerPixel);
+
+  // Align: the same column on each cut. The house was marked first and stays put.
+  chooseSheet(doc, 0, house.id);
+  const houseBox = { x: house.placement.x, y: house.placement.y };
+  const pageBox = { x: page.placement.x, y: page.placement.y };
+  const h = underlayWorldFromPixel(house.placement, 470, 240);
+  markAlignmentPoint(doc, h.x, h.y, order);
+  chooseSheet(doc, 0, garage.id);
+  const g = underlayWorldFromPixel(garage.placement, 150, 220);
+  const result = markAlignmentPoint(doc, g.x, g.y, order);
+  assert.deepEqual(result.moved, [0]);
+  const landed = underlayWorldFromPixel(garage.placement, 150, 220);
+  assert.ok(Math.abs(landed.x - h.x) < 1e-9 && Math.abs(landed.y - h.y) < 1e-9);
+  assert.deepEqual({ x: house.placement.x, y: house.placement.y }, houseBox);
+  assert.deepEqual({ x: page.placement.x, y: page.placement.y }, pageBox);
+  assert.equal(garage.placement.rotation, 342);
+  assert.equal(alignmentGroupOf(doc, garage.placement, order)?.members.length, 2);
+  assert.equal(alignmentGroupOf(doc, page.placement, order), null);
+  // The page is still offered on its level, holes and all.
+  delete set.activeRegionByLevel["01 GFL"];
+  assert.equal(placementForLevel(set, page, "01 GFL"), page.placement);
+});
+
+function recorder(width = 0, height = 0) {
+  const calls = [];
+  return {
+    calls,
+    width,
+    height,
+    drawImage: (...args) => calls.push(["drawImage", ...args]),
+    clearRect: (...args) => calls.push(["clearRect", ...args]),
+    save: () => calls.push(["save"]),
+    restore: () => calls.push(["restore"]),
+    setTransform: (...args) => calls.push(["setTransform", ...args]),
+  };
+}
+
+test("the page paint leaves every cut rectangle empty, and a cut paints only its own crop", () => {
+  const set = createSheetSet("plans.pdf", [
+    { index: 0, label: "BOTH", kind: "ground", use: true, levelId: "01 GFL", printedScale: 100, pixelWidth: 1000, pixelHeight: 800 },
+  ]);
+  const page = set.pages[0];
+  const a = cutPage(set, 0, { x: 100, y: 50, w: 300, h: 200 }).region;
+  const b = cutPage(set, 0, { x: 600, y: 400, w: 150, h: 300 }).region;
+  // The coarse bitmap is 100 dpi against 150 dpi reference pixels.
+  const image = { width: 1000 * (2 / 3), height: 800 * (2 / 3) };
+  const made = [];
+  const makeCanvas = (w, h) => {
+    const canvas = recorder(w, h);
+    canvas.getContext = () => canvas;
+    made.push(canvas);
+    return canvas;
+  };
+  const screen = recorder();
+  drawSheetImage(screen, image, page.placement, 500, 400, cutHoles(page), makeCanvas);
+  assert.equal(made.length, 1);
+  const holed = made[0];
+  assert.deepEqual(holed.calls[0], ["drawImage", image, 0, 0]);
+  const cleared = holed.calls.filter((c) => c[0] === "clearRect").map((c) => c.slice(1).map((n) => Math.round(n * 1000) / 1000));
+  const k = 2 / 3;
+  const r = (n) => Math.round(n * k * 1000) / 1000;
+  assert.deepEqual(cleared, [[r(100), r(50), r(300), r(200)], [r(600), r(400), r(150), r(300)]]);
+  assert.equal(screen.calls[0][1], holed);
+
+  for (const cut of [a, b]) {
+    const pane = recorder();
+    drawSheetImage(pane, image, cut.placement, 50, 40, cutHoles(page, cut.placement), makeCanvas);
+    assert.equal(made.length, 1);
+    const [, src, sx, sy, sw, sh] = pane.calls[0];
+    assert.equal(src, image);
+    assert.deepEqual([sx, sy, sw, sh].map((n) => Math.round(n * 1000) / 1000), [r(cut.crop.x), r(cut.crop.y), r(cut.crop.w), r(cut.crop.h)]);
+  }
+
+  const sharp = recorder();
+  const matrix = [2, 0, 0, 2, 10, 20];
+  punchHoles(sharp, matrix, cutHoles(page));
+  assert.deepEqual(sharp.calls, [
+    ["save"],
+    ["setTransform", ...matrix],
+    ["clearRect", 100, 50, 300, 200],
+    ["clearRect", 600, 400, 150, 300],
+    ["restore"],
+  ]);
+  assert.equal(removeRegion(set, 0, a.id).ok, true);
+  assert.deepEqual(cutHoles(page), [b.crop]);
 });
 
 test("re-marking the lower floor drags the upper sheet along with it", () => {

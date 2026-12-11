@@ -1257,7 +1257,7 @@ export function elevationSvg(model, { width, height, interactive = false, select
     const y = yOf(model.base + o.sill + o.height);
     const h = o.height * scaleY;
     const sel = o.id === selectedId;
-    const cls = `elev-opening elev-${o.category === "door" ? "door" : o.head === "arch" ? "arch" : o.category === "opening" ? "opening" : "window"}${sel ? " is-selected" : ""}${o.nonStandard ? " is-nonstandard" : ""}`;
+    const cls = `elev-opening elev-${o.category === "door" ? "door" : o.head === "arch" ? "arch" : o.category === "opening" ? "opening" : "window"}${sel ? " is-selected" : ""}`;
     // The inspector graph is a picture: the opening can be picked, not dragged.
     // Move handles exist only on the open elevation.
     const move = interactive ? ` data-elev-op="move"` : "";

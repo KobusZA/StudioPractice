@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StudioPractice — underlay pages (mock)</title>
+  <link rel="icon" href="../logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg-primary); color: var(--ink); font-family: var(--font-ui); font-size: 14px; }
+    button, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+
+    .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+    .note { padding: 8px 14px; background: var(--chrome); color: #f3eee4; font-size: 12px; line-height: 1.45; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .note strong { font-family: var(--font-display); font-weight: 560; font-size: 14px; }
+    .note span { opacity: 0.88; }
+
+    .workspace { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+    .panel { display: flex; flex-direction: column; min-height: 0; background: #fff; border-right: 1px solid var(--hairline-strong); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--chrome); color: #fff; }
+    .panel-head .kicker { margin: 0 0 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.62); }
+    .panel-head h2 { margin: 0; font-size: 14px; font-weight: 700; word-break: break-all; }
+    .panel-head .sub { margin: 2px 0 0; font-size: 12px; color: rgba(255,255,255,0.75); }
+    .panel-head button { height: 28px; padding: 0 12px; border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-sm); background: transparent; color: #fff; }
+    .scroll { flex: 1; min-height: 0; overflow: auto; }
+
+    .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 12px 4px; }
+    .sec-head h3 { margin: 0; font-family: var(--font-display); font-weight: 560; font-size: 16px; }
+    .sec-head em { font-style: normal; font-size: 12px; color: var(--ink-muted); }
+    .sec-help { margin: 0; padding: 0 12px 6px; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+    .sec-head.muted h3 { font-family: var(--font-ui); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+
+    .stack { width: 100%; height: auto; display: block; }
+    .slab { cursor: pointer; }
+    .pill { cursor: pointer; }
+
+    .rows { margin: 4px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--hairline); }
+    .row { border-bottom: 1px solid var(--hairline); }
+    .row-main { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; width: 100%; padding: 8px 12px; border: 0; background: #fff; text-align: left; }
+    .row.open .row-main { background: var(--copper-tint-8); }
+    .row-main:hover { background: var(--bg-primary); }
+    .row.open .row-main:hover { background: var(--copper-tint-8); }
+    .row img { width: 38px; height: 28px; object-fit: cover; border: 1px solid var(--hairline-strong); background: #fff; display: block; }
+    .row.hidden-page img { opacity: 0.45; }
+    .row .name { display: block; font-weight: 650; font-size: 13px; }
+    .row .meta { display: block; font-size: 11px; color: var(--ink-muted); }
+    .chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--hairline-strong); color: var(--ink-soft); background: #fff; white-space: nowrap; }
+    .chip.tracing { background: var(--navy, #011C40); border-color: #011C40; color: #fff; }
+    .chip.reference { background: var(--ok-tint); border-color: var(--ok); color: var(--ok); }
+    .chip.hidden { color: var(--ink-muted); border-style: dashed; }
+    .eye { width: 26px; height: 26px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; font-size: 14px; line-height: 1; }
+    .eye:hover { border-color: var(--hairline-strong); background: #fff; }
+
+    .editor { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 8px; align-items: center; padding: 6px 12px 12px 12px; background: var(--copper-tint-8); }
+    .editor label { font-size: 12px; color: var(--ink-soft); }
+    .editor select { height: 28px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: #fff; padding: 0 6px; }
+    .editor .op { display: flex; align-items: center; gap: 8px; }
+    .editor input[type=range] { flex: 1; accent-color: var(--copper); }
+    .editor .op output { width: 38px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+    .editor .tip { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+
+    .vis, .act { height: 28px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); background: #fff; font-size: 13px; }
+    .act { font-weight: 650; }
+    .ed-note { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+    .levels { margin: 0; padding: 0; list-style: none; }
+    .lvl { border-bottom: 1px solid var(--hairline-strong); }
+    .lvl-head { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 10px 12px; border: 0; background: #fff; text-align: left; }
+    .lvl.open .lvl-head { background: var(--bg-primary); }
+    .lvl-head:hover { background: var(--bg-primary); }
+    .lvl-head strong { font-family: var(--font-display); font-weight: 560; font-size: 16px; }
+    .lvl-head em { font-style: normal; font-size: 12px; color: var(--ink-muted); }
+    .lvl-head .car { color: var(--ink-muted); }
+    .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--hairline-strong); }
+    .tabs button { flex: 1; height: 34px; border: 0; border-bottom: 3px solid transparent; background: #fff; font-weight: 600; color: var(--ink-soft); }
+    .tabs button[aria-selected="true"] { border-bottom-color: var(--copper); color: var(--ink); font-weight: 700; }
+    .editor-wrap { border-top: 1px solid var(--hairline-strong); background: var(--copper-tint-8); }
+    .editor-wrap .empty { padding: 14px 12px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 4px 12px 10px; font-size: 12px; color: var(--ink-soft); }
+    .legend em { font-style: normal; color: var(--ink-muted); flex-basis: 100%; }
+    .ed-title { grid-column: 1 / -1; margin: 0; font-weight: 700; font-size: 13px; }
+    .row .add { font-size: 12px; color: var(--copper); font-weight: 600; }
+    .empty { margin: 0; padding: 10px 12px; font-size: 12px; color: var(--ink-muted); }
+
+    .stage { position: relative; background: #fff; min-width: 0; min-height: 0; }
+    .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .caption { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 4px 8px; background: rgba(255,255,255,0.92); border: 1px solid var(--hairline); font-size: 12px; color: var(--ink-soft); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="note">
+      <strong>Underlay pages — mock</strong>
+      <span>One PDF, six fake pages. All pages sit in one stack with the level name on the side; click a page to edit it below. Cut boxes drawings out of a page: click two corners around each on the plan, then Enter. The page stays in the stack with those boxes empty, and each box is its own sheet. Delete puts one back. There is no Join. No real PDF is read.</span>
+    </div>
+    <div class="workspace">
+      <aside class="panel" aria-label="Underlay pages">
+        <div class="panel-head">
+          <div>
+            <p class="kicker">Underlay</p>
+            <h2>26_48_ERF 23-214 RIVERGLEN.pdf</h2>
+            <p class="sub" id="head-sub"></p>
+          </div>
+          <button type="button">Exit</button>
+        </div>
+        <div class="scroll" id="scroll"></div>
+        <div class="editor-wrap" id="editor"></div>
+      </aside>
+      <section class="stage">
+        <canvas id="plan" aria-label="Plan overlay"></canvas>
+        <p class="caption" id="caption"></p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const FLOORS = ["00 BSMT", "01 GFL", "02 FFL", "03 ROOF"];
+    const USES = ["Floor plan", "Site plan", "Elevation", "Section", "Not a drawing"];
+
+    // Fake PDF pages. draw() paints a page onto a 420x300 canvas.
+    const W = 420, H = 300;
+    function line(g, pts, close) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); g.stroke(); }
+    function frame(g, title) {
+      g.strokeStyle = "#243044"; g.lineWidth = 1; g.strokeRect(6, 6, W - 12, H - 12);
+      g.strokeRect(W - 120, H - 38, 114, 32);
+      g.fillStyle = "#243044"; g.font = "bold 9px sans-serif"; g.fillText(title, W - 114, H - 20);
+      g.font = "7px sans-serif"; g.fillText("RIVERGLEN  ERF 23-214", W - 114, H - 11);
+    }
+    function door(g, x, y, r, a0, a1) { g.beginPath(); g.arc(x, y, r, a0, a1); g.stroke(); }
+    function house(g, ox, oy, upper) {
+      g.strokeStyle = "#111"; g.lineWidth = 3; g.strokeRect(ox, oy, 250, 170);
+      g.lineWidth = 1.6;
+      line(g, [[ox + 110, oy], [ox + 110, oy + 100]]);
+      line(g, [[ox, oy + 100], [ox + 170, oy + 100]]);
+      line(g, [[ox + 170, oy + 60], [ox + 170, oy + 170]]);
+      line(g, [[ox + 170, oy + 60], [ox + 250, oy + 60]]);
+      g.lineWidth = 1;
+      door(g, ox + 110, oy + 100, 18, -Math.PI / 2, 0);
+      door(g, ox + 170, oy + 140, 16, Math.PI / 2, Math.PI);
+      if (upper) { line(g, [[ox + 20, oy + 120], [ox + 90, oy + 120], [ox + 90, oy + 160]]); }
+      else { g.clearRect(ox + 240, oy + 90, 20, 30); g.strokeRect(ox + 238, oy + 95, 24, 20); }
+      g.fillStyle = "#555"; g.font = "9px sans-serif";
+      g.fillText(upper ? "BED 1" : "LOUNGE", ox + 30, oy + 40);
+      g.fillText(upper ? "BED 2" : "KITCHEN", ox + 135, oy + 30);
+      g.fillText(upper ? "BATH" : "ENTRY", ox + 60, oy + 140);
+      // alignment point: shared stair/column mark
+      g.strokeStyle = "#111"; g.strokeRect(ox + 196, oy + 86, 10, 10); line(g, [[ox + 196, oy + 86], [ox + 206, oy + 96]]);
+    }
+    const PAGES = [
+      { id: "p1", n: 1, name: "Cover page", draw(g) { frame(g, "COVER"); g.fillStyle = "#243044"; g.font = "bold 22px serif"; g.fillText("RIVERGLEN", 40, 100); g.font = "12px sans-serif"; g.fillText("New dwelling · ERF 23-214", 40, 124); g.fillText("Issue for approval", 40, 142); } },
+      { id: "p2", n: 2, name: "Siteplan", draw(g) { frame(g, "SITE PLAN"); g.strokeStyle = "#243044"; g.setLineDash([8, 4]); g.strokeRect(30, 30, 330, 220); g.setLineDash([]); g.lineWidth = 2; g.strokeRect(74, 62, 252, 172); g.lineWidth = 1; g.beginPath(); g.moveTo(30, 250); g.bezierCurveTo(120, 270, 260, 262, 360, 250); g.stroke(); for (let i = 0; i < 12; i++) line(g, [[80 + i * 20, 62], [60 + i * 20, 90]]); } },
+      { id: "p3", n: 3, name: "Ground floor plan", draw(g) { frame(g, "GROUND FLOOR"); house(g, 76, 64, false); } },
+      { id: "p4", n: 4, name: "First floor plan", draw(g) { frame(g, "FIRST FLOOR"); house(g, 76, 64, true); } },
+      { id: "p5", n: 5, name: "Elevations", draw(g) { frame(g, "ELEVATIONS"); g.strokeStyle = "#243044"; g.lineWidth = 1.5; line(g, [[50, 200], [370, 200]]); line(g, [[70, 200], [70, 110], [210, 70], [350, 110], [350, 200]]); g.strokeRect(100, 130, 36, 40); g.strokeRect(260, 130, 36, 40); } },
+      { id: "p6", n: 6, name: "Sections", draw(g) { frame(g, "SECTIONS"); g.strokeStyle = "#243044"; g.lineWidth = 1.5; line(g, [[50, 220], [370, 220]]); g.strokeRect(80, 120, 120, 100); g.strokeRect(200, 120, 120, 100); line(g, [[70, 120], [330, 120]]); line(g, [[80, 120], [200, 80], [320, 120]]); } },
+    ];
+    const state = {
+      p1: { floor: null, use: "Not a drawing", role: "hidden", opacity: 100 },
+      p2: { floor: "01 GFL", use: "Site plan", role: "hidden", opacity: 40 },
+      p3: { floor: "01 GFL", use: "Floor plan", role: "tracing", opacity: 55 },
+      p4: { floor: "01 GFL", use: "Floor plan", role: "reference", opacity: 30 },
+      p5: { floor: null, use: "Elevation", role: "hidden", opacity: 100 },
+      p6: { floor: null, use: "Section", role: "hidden", opacity: 100 },
+    };
+    let selected = "p3";
+    let floorView = "01 GFL";
+
+    for (const p of PAGES) {
+      p.canvas = document.createElement("canvas");
+      p.canvas.width = W; p.canvas.height = H;
+      const g = p.canvas.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+      p.draw(g);
+      p.url = p.canvas.toDataURL("image/png");
+      p.order = p.n;
+      p.crop = { x: 0, y: 0, w: W, h: H };
+    }
+    function cropCanvas(src, crop) {
+      const c = document.createElement("canvas");
+      c.width = crop.w; c.height = crop.h;
+      c.getContext("2d").drawImage(src, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+      return c;
+    }
+    function visibleSheets() {
+      const out = [];
+      for (const p of PAGES) out.push(p, ...(p.parts || []));
+      return out;
+    }
+    // The page drawn with each cut's rectangle cleared. The page's own pixels are not changed.
+    function holed(p) {
+      if (!p.parts?.length) return p.canvas;
+      const c = document.createElement("canvas");
+      c.width = p.canvas.width; c.height = p.canvas.height;
+      const g = c.getContext("2d");
+      g.drawImage(p.canvas, 0, 0);
+      for (const part of p.parts) g.clearRect(part.crop.x, part.crop.y, part.crop.w, part.crop.h);
+      return c;
+    }
+    let cutDraft = null;
+    const CUT_HINT = "Click two corners around a drawing. Mark as many as you need, then Enter. Esc cancels.";
+    const byId = (id) => visibleSheets().find((p) => p.id === id) || PAGES.find((p) => p.id === id);
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const ROLE_LABEL = { tracing: "Tracing", reference: "Reference", hidden: "Hidden" };
+    const ROLE_SYM = { tracing: "●", reference: "✓", hidden: "○" };
+    const ROLE_TIP = {
+      tracing: "The page you draw over. Shown at full strength on the plan.",
+      reference: "Shown faintly behind, for lining things up.",
+      hidden: "Kept on this floor but not shown.",
+    };
+
+    // One long stack: every page of the PDF, grouped by level. The level name
+    // sits on the left with a bracket; pages with no level come last.
+    function groupsOf() {
+      const sheets = visibleSheets();
+      const groups = FLOORS.map((f) => ({ name: f, pages: sheets.filter((p) => state[p.id].floor === f) })).filter((g) => g.pages.length);
+      const none = sheets.filter((p) => !state[p.id].floor);
+      if (none.length) groups.push({ name: "Not used", pages: none, unused: true });
+      groups.forEach((g) => g.pages.sort((a, b) => a.order - b.order)); // fixed order: slabs never jump
+      return groups;
+    }
+
+    function stackSvg(groups) {
+      const kx = 0.22, ky = 0.46, thick = 3, w = 100, d = 50, X = 198;
+      const rise = d * ky, gap = 14, step = rise + thick + gap;
+      const total = groups.reduce((n, g) => n + g.pages.length, 0);
+      const h = 14 + rise + total * step + 8;
+      const parts = [];
+      let i = 0;
+      for (const g of groups) {
+        const first = i;
+        for (const p of g.pages) {
+          const s = state[p.id], on = p.id === selected;
+          const y = 14 + rise + i * step;
+          i += 1;
+          const P = [[X, y], [X + w, y], [X + w + d * kx, y - d * ky], [X + d * kx, y - d * ky]];
+          const B = P.map(([a, b]) => [a, b + thick]);
+          const pth = (q) => q.map((v, j) => `${j ? "L" : "M"}${v[0].toFixed(1)} ${v[1].toFixed(1)}`).join(" ") + " Z";
+          const ax = P[1][0] - P[0][0], ay = P[1][1] - P[0][1], bx = P[3][0] - P[0][0], by = P[3][1] - P[0][1];
+          const iw = p.canvas.width, ih = p.canvas.height;
+          const url = p.parts?.length ? holed(p).toDataURL("image/png") : p.url;
+          const m = `matrix(${ax / iw} ${ay / iw} ${bx / ih} ${by / ih} ${P[0][0]} ${P[0][1]})`;
+          const stroke = on ? "#011C40" : "#243044";
+          const op = s.role === "hidden" ? 0.35 : s.role === "reference" ? 0.75 : 1;
+          parts.push(`<g class="slab" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}, ${ROLE_LABEL[s.role]}">
+            <clipPath id="c-${p.id}"><path d="${pth(P)}"/></clipPath>
+            <path d="${pth([P[1], P[2], B[2], B[1]])}" fill="#c5ced8" stroke="${stroke}" stroke-width=".8"/>
+            <path d="${pth([P[0], P[1], B[1], B[0]])}" fill="#d5dde6" stroke="${stroke}" stroke-width=".8"/>
+            <path d="${pth(P)}" fill="#fbfcfe"/>
+            <image href="${url}" width="${iw}" height="${ih}" preserveAspectRatio="none" transform="${m}" clip-path="url(#c-${p.id})" opacity="${op}"/>
+            <path d="${pth(P)}" fill="${on ? "rgba(1,28,64,.07)" : "none"}" stroke="${stroke}" stroke-width="${on ? 1.8 : 1.1}" ${s.role === "hidden" ? 'stroke-dasharray="4 2.5"' : ""}/>
+          </g>`);
+          const shown = p.part ? `${p.part} · ${p.srcName}` : p.name;
+          const nm = shown.length > 16 ? shown.slice(0, 15) + "…" : shown;
+          const label = `${g.unused ? "" : ROLE_SYM[s.role] + "  "}${nm}`;
+          const pw = Math.min(132, label.length * 6.2 + 18), py = y - rise / 2 - 8;
+          parts.push(`<g class="pill" data-id="${p.id}" tabindex="0" role="button">
+            <title>${g.unused ? "Not on a level" : ROLE_LABEL[s.role] + (on ? " — click again to change" : "")}</title>
+            <rect x="58" y="${py}" width="${pw}" height="22" rx="11" fill="${on ? "rgba(1,28,64,.08)" : "#fff"}" stroke="${on ? "#011C40" : "rgba(1,28,64,.22)"}"/>
+            <text x="${58 + pw / 2}" y="${py + 15}" text-anchor="middle" fill="#011C40" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="12" font-weight="${on ? 700 : 600}">${esc(label)}</text>
+          </g>`);
+        }
+        // level name on the side, with a bracket spanning its pages
+        const top = 14 + first * step + 2, bot = 14 + rise + (i - 1) * step + thick + 4;
+        parts.push(`<path d="M50 ${top} V${bot}" stroke="${g.unused ? "#8a93a3" : "#011C40"}" stroke-width="2" ${g.unused ? 'stroke-dasharray="3 3"' : ""} fill="none"/>
+          <text x="6" y="${(top + bot) / 2 + 4}" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="${g.unused ? "#8a93a3" : "#011C40"}">${esc(g.name)}</text>`);
+      }
+      parts.push(`<line x1="${X + 0.5 * w + d * kx * 0.5}" y1="${14 + rise - 20}" x2="${X + 0.5 * w + d * kx * 0.5}" y2="${h - 10}" stroke="#941519" stroke-dasharray="3 3" opacity=".4"/>`);
+      return `<svg class="stack" viewBox="0 0 340 ${h}" role="list" aria-label="All pages, grouped by level">${parts.join("")}</svg>`;
+    }
+
+    function editorHtml(p) {
+      const s = state[p.id];
+      return `<div class="editor">
+        <p class="ed-title">${esc(p.name)} · page ${p.n}</p>
+        <label for="f-${p.id}">Level</label>
+        <select id="f-${p.id}" data-edit="floor">
+          ${FLOORS.map((f) => `<option ${s.floor === f ? "selected" : ""}>${f}</option>`).join("")}
+          <option value="" ${!s.floor ? "selected" : ""}>Not used</option>
+        </select>
+        <label for="u-${p.id}">Type</label>
+        <select id="u-${p.id}" data-edit="use">${USES.map((u) => `<option ${s.use === u ? "selected" : ""}>${u}</option>`).join("")}</select>
+        ${s.floor ? `<label>Visible</label>
+        <div><button type="button" class="vis" data-vis="${p.id}">${s.role === "hidden" ? "◌ Hidden — show" : "◉ Shown — hide"}</button></div>
+        <label for="o-${p.id}">Opacity</label>
+        <div class="op"><input id="o-${p.id}" type="range" min="5" max="100" value="${s.opacity}" data-edit="opacity" /><output>${s.opacity}%</output></div>` : ""}
+        <label>${p.part ? "Cut" : "Page"}</label>
+        <div>${p.part
+          ? `<button type="button" class="act" data-delete="${p.id}">Delete</button>`
+          : `<button type="button" class="act" data-cut="${p.id}" ${s.floor ? "" : "disabled"} aria-pressed="${cutDraft?.id === p.id}">Cut</button>`}</div>
+        ${p.part
+          ? `<p class="ed-note">Cut ${p.part} of page ${p.n}. This piece is its own sheet. It can be scaled, rotated, and moved on its own. Delete puts this rectangle back on the page.</p>`
+          : p.parts?.length
+            ? `<p class="ed-note">Each box is its own sheet. The page stays, with those rectangles empty. Delete a cut to put that piece back.</p>`
+            : `<p class="ed-note">Cut boxes a drawing on this page. One box is enough. The page stays on this level, and each box becomes a sheet with its own scale and rotation.</p>`}
+      </div>`;
+    }
+
+    function render() {
+      const sheetCount = visibleSheets().length;
+      document.getElementById("head-sub").textContent = sheetCount === PAGES.length
+        ? `1 PDF · ${PAGES.length} pages`
+        : `1 PDF · ${PAGES.length} pages · ${sheetCount} sheets`;
+      const sel = byId(selected);
+      document.getElementById("scroll").innerHTML = `${stackSvg(groupsOf())}
+        <p class="legend"><span>● Tracing</span><span>✓ Reference</span><span>○ Hidden</span><em>Click a page to edit it. Click it again to change tracing / reference / hidden.</em></p>`;
+      document.getElementById("editor").innerHTML = sel ? editorHtml(sel) : `<p class="empty">Select a page to edit it.</p>`;
+      drawPlan();
+      const marked = cutDraft?.crops.length || 0;
+      document.getElementById("caption").textContent = cutDraft
+        ? `${floorView} · ${cutDraft.a ? "Click the opposite corner." : marked ? `${marked} marked. Click another, or press Enter.` : CUT_HINT}`
+        : `Overlay of ${floorView}`;
+    }
+
+    // Stage: overlay of this floor's visible pages, multiplied.
+    const plan = document.getElementById("plan");
+    const ctx = plan.getContext("2d");
+    let view = { k: 1, ox: 0, oy: 0, dpr: 1 };
+    function drawPlan() {
+      const r = plan.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      plan.width = Math.max(1, r.width * dpr); plan.height = Math.max(1, r.height * dpr);
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, plan.width, plan.height);
+      const k = Math.min((plan.width - 60) / W, (plan.height - 60) / H);
+      const ox = (plan.width - W * k) / 2, oy = (plan.height - H * k) / 2;
+      view = { k, ox, oy, dpr };
+      const list = visibleSheets().filter((p) => state[p.id].floor === floorView && (state[p.id].role !== "hidden" || p.id === cutDraft?.id));
+      list.sort((a, b) => (state[a.id].role === "tracing") - (state[b.id].role === "tracing"));
+      for (const p of list) {
+        const s = state[p.id];
+        const crop = p.crop;
+        const src = p.part ? p.canvas : holed(p);
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.globalAlpha = (s.role === "tracing" ? s.opacity : Math.min(s.opacity, 60)) / 100;
+        ctx.drawImage(src, 0, 0, src.width, src.height, ox + crop.x * k, oy + crop.y * k, crop.w * k, crop.h * k);
+        ctx.restore();
+      }
+      if (cutDraft) {
+        const boxes = cutDraft.crops.slice();
+        if (cutDraft.a && cutDraft.b) { const live = cropFrom(cutDraft.a, cutDraft.b); if (live) boxes.push(live); }
+        ctx.save();
+        ctx.setLineDash([6 * dpr, 4 * dpr]);
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.strokeStyle = "#011C40";
+        ctx.fillStyle = "rgba(1,28,64,0.08)";
+        ctx.font = `700 ${12 * dpr}px sans-serif`;
+        boxes.forEach((b, i) => {
+          ctx.fillRect(ox + b.x * k, oy + b.y * k, b.w * k, b.h * k);
+          ctx.strokeRect(ox + b.x * k, oy + b.y * k, b.w * k, b.h * k);
+          ctx.fillStyle = "#011C40"; ctx.fillText(String(i + 1), ox + b.x * k + 6 * dpr, oy + b.y * k + 16 * dpr); ctx.fillStyle = "rgba(1,28,64,0.08)";
+        });
+        ctx.restore();
+      }
+      if (!list.length) { ctx.fillStyle = "#8a93a3"; ctx.font = `${14 * dpr}px sans-serif`; ctx.textAlign = "center"; ctx.fillText("Nothing shown on this floor", plan.width / 2, plan.height / 2); }
+    }
+    function pagePoint(e) {
+      const r = plan.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) * view.dpr - view.ox) / view.k, y: ((e.clientY - r.top) * view.dpr - view.oy) / view.k };
+    }
+    function cropFrom(a, b) {
+      const x = Math.max(0, Math.min(a.x, b.x)), y = Math.max(0, Math.min(a.y, b.y));
+      const w = Math.min(W, Math.max(a.x, b.x)) - x, h = Math.min(H, Math.max(a.y, b.y)) - y;
+      return w >= 8 && h >= 8 ? { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) } : null;
+    }
+    plan.addEventListener("pointerdown", (e) => {
+      if (!cutDraft || e.button !== 0) return;
+      const p = pagePoint(e);
+      if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) return;
+      if (!cutDraft.a) { cutDraft.a = p; cutDraft.b = p; render(); return; }
+      const box = cropFrom(cutDraft.a, p);
+      cutDraft.a = null; cutDraft.b = null;
+      if (box) cutDraft.crops.push(box);
+      render();
+    });
+    plan.addEventListener("pointermove", (e) => {
+      if (!cutDraft?.a) return;
+      cutDraft.b = pagePoint(e);
+      drawPlan();
+    });
+    addEventListener("keydown", (e) => {
+      if (!cutDraft || e.target.matches("input, select, textarea")) return;
+      if (e.key === "Enter") { e.preventDefault(); commitCuts(); render(); }
+      else if (e.key === "Escape") { e.preventDefault(); cutDraft = null; render(); }
+    });
+
+    function setFloor(id, floor) {
+      const s = state[id];
+      s.floor = floor || null;
+      if (!s.floor) s.role = "hidden";
+      else if (s.role === "hidden" && !visibleSheets().some((p) => p.id !== id && state[p.id].floor === s.floor && state[p.id].role === "tracing")) s.role = "tracing";
+    }
+    function setRole(id, role) {
+      const s = state[id];
+      if (role === "tracing") visibleSheets().forEach((p) => { if (p.id !== id && state[p.id].floor === s.floor && state[p.id].role === "tracing") state[p.id].role = "reference"; });
+      s.role = role;
+    }
+    // Cut starts from the whole page. A page that already has cuts can be cut again.
+    function startCut(id) {
+      const page = PAGES.find((p) => p.id === id);
+      if (!page || !state[id].floor) return;
+      if (cutDraft?.id === id) { cutDraft = null; return; }
+      cutDraft = { id, crops: [], a: null, b: null };
+      floorView = state[id].floor;
+    }
+    function commitCuts() {
+      const page = PAGES.find((p) => p.id === cutDraft?.id);
+      if (!page || !cutDraft.crops.length) return;
+      const s = state[page.id];
+      page.cutCount = page.cutCount || 0;
+      page.parts = page.parts || [];
+      for (const crop of cutDraft.crops) {
+        const letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[page.cutCount] || String(page.cutCount + 1);
+        page.cutCount += 1;
+        const canvas = cropCanvas(page.canvas, crop);
+        const part = {
+          id: `${page.id}-${letter}`,
+          n: page.n,
+          order: page.n + page.cutCount / 100,
+          part: letter,
+          srcName: page.name,
+          name: `${page.name} · ${letter}`,
+          canvas,
+          url: canvas.toDataURL("image/png"),
+          crop,
+        };
+        state[part.id] = { floor: s.floor, use: s.use, role: s.role === "hidden" ? "hidden" : "reference", opacity: s.opacity };
+        page.parts.push(part);
+      }
+      cutDraft = null;
+      selected = page.id;
+    }
+    // Deleting a cut fills its rectangle back in. The page and the other cuts stay.
+    function deleteCut(partId) {
+      const page = PAGES.find((p) => p.parts?.some((part) => part.id === partId));
+      if (!page) return;
+      page.parts = page.parts.filter((part) => part.id !== partId);
+      delete state[partId];
+      if (selected === partId) selected = page.id;
+    }
+
+    const scrollEl = document.querySelector(".panel");
+    scrollEl.addEventListener("click", (e) => {
+      const vis = e.target.closest("[data-vis]");
+      if (vis) { const id = vis.dataset.vis; setRole(id, state[id].role === "hidden" ? "reference" : "hidden"); render(); return; }
+      const cut = e.target.closest("[data-cut]");
+      if (cut) { startCut(cut.dataset.cut); render(); return; }
+      const del = e.target.closest("[data-delete]");
+      if (del) { deleteCut(del.dataset.delete); render(); return; }
+      if (e.target.closest(".editor")) return;
+      const node = e.target.closest("[data-id]");
+      if (!node) return;
+      const id = node.dataset.id;
+      if (cutDraft && cutDraft.id !== id) cutDraft = null;
+      if (selected === id && state[id].floor) setRole(id, { tracing: "reference", reference: "hidden", hidden: "tracing" }[state[id].role]);
+      else selected = id;
+      if (state[id].floor) floorView = state[id].floor;
+      render();
+    });
+    scrollEl.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const node = e.target.closest("[data-id]");
+      if (!node || e.target.matches("select,input,button")) return;
+      e.preventDefault(); node.click();
+    });
+    scrollEl.addEventListener("change", (e) => {
+      const t = e.target.closest("[data-edit]"); if (!t || !selected) return;
+      if (t.dataset.edit === "floor") { setFloor(selected, t.value); if (t.value) floorView = t.value; }
+      if (t.dataset.edit === "use") state[selected].use = t.value;
+      if (t.dataset.edit === "role") setRole(selected, t.value);
+      render();
+    });
+    scrollEl.addEventListener("input", (e) => {
+      const t = e.target.closest("[data-edit='opacity']"); if (!t || !selected) return;
+      state[selected].opacity = +t.value;
+      t.nextElementSibling.textContent = `${t.value}%`;
+      drawPlan();
+    });
+    addEventListener("resize", drawPlan);
+    render();
+  </script>
+</body>
+</html>

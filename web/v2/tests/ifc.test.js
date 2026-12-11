@@ -12,8 +12,8 @@ const pack = normalizePackUnits(
 );
 
 const WALL = "TSP_WAL_MASONARY_WALL_220MM";
-const DOOR = "TSP_DOR_1800_X_2100MM";
-const WINDOW = "TSP_WIN_2150_X_1500MM";
+const DOOR = "TSP_DOR_DOUBLE_SLIDING";
+const WINDOW = "TSP_WIN_CASEMENT_TRIPLE_SIDE_TRANSOM";
 const LEVEL = "01 GFL";
 
 /** One 6 x 4 m room on the ground floor, the smallest thing worth exporting. */
@@ -245,16 +245,40 @@ test("each element carries its SKU id and its schedule measures", () => {
   assert.ok(props.some((l) => l.includes("'Volume'") && l.includes("IFCVOLUMEMEASURE")));
 });
 
+function skuPropertySets(text, skuId) {
+  const byId = new Map();
+  for (const line of text.split("\n")) {
+    const match = line.match(/^#(\d+)= (.*);$/);
+    if (match) byId.set(match[1], match[2]);
+  }
+  const sets = [];
+  for (const body of byId.values()) {
+    if (!body.startsWith("IFCPROPERTYSET(") || !body.includes("'SP_SKU'")) continue;
+    const props = [...body.matchAll(/#(\d+)/g)].map((m) => byId.get(m[1]) || "");
+    if (!props.some((p) => p.includes("'SkuId'") && p.includes(`'${skuId}'`))) continue;
+    sets.push(props);
+  }
+  return sets;
+}
+
 test("a rate reference rides along when the pack has one, and is absent when it does not", () => {
-  const props = (p) => entitiesOf(exportIfc(roomDoc(), p).text, "IFCPROPERTYSINGLEVALUE");
-  // The template pack states no rates yet, and a missing rate stays missing -
-  // a property written as "null" or "0" is the guessed fact this app refuses.
+  const text = exportIfc(roomDoc(), pack).text;
+  const rateLines = entitiesOf(text, "IFCPROPERTYSINGLEVALUE").filter((l) => l.includes("'RateRef'"));
+  // The 220 mm wall states no rate, so its property set stays without one.
+  // A property written as "null" or "0" is the guessed fact this app refuses.
+  // The foundation under that wall does state TSP_EW132, and that rides along.
   assert.equal(pack.skus.find((s) => s.id === WALL).cost.rateRef, null);
-  assert.ok(!props(pack).some((l) => l.includes("'RateRef'")));
+  const wallSets = skuPropertySets(text, WALL);
+  assert.ok(wallSets.length >= 1);
+  assert.ok(wallSets.every((props) => !props.some((p) => p.includes("'RateRef'"))));
+  assert.ok(rateLines.length >= 1 && rateLines.every((l) => l.includes("'TSP_EW132'")));
+  assert.ok(!rateLines.some((l) => /'null'|IFCTEXT\('0'\)|IFCREAL\(0/.test(l)));
 
   const rated = structuredClone(pack);
   rated.skus.find((s) => s.id === WALL).cost.rateRef = "TSP-WALL-220";
-  assert.ok(props(rated).some((l) => l.includes("'RateRef'") && l.includes("'TSP-WALL-220'")));
+  const ratedText = exportIfc(roomDoc(), rated).text;
+  const ratedWalls = skuPropertySets(ratedText, WALL);
+  assert.ok(ratedWalls.every((props) => props.some((p) => p.includes("'RateRef'") && p.includes("'TSP-WALL-220'"))));
 });
 
 test("a concave room states that its minimum dimension is an upper bound", () => {

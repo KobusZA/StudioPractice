@@ -1,11 +1,13 @@
 // Window and door marks: how an opening is identified on the drawings and in
-// the schedules. Never by its size.
+// the schedules.
 //
-// A window carries a type mark (W1, W2, ...). Every window with the same mark
-// is the same product at the same width and height. Width and height belong to
-// the type; sill height belongs to the one window. The editor asks before a
-// size change is copied onto the other windows, and can split the edited
-// window off as a new type instead.
+// A window's mark (W1, W2, ...) is its type and the width and height drawn on
+// the plan. 600 x 900 of one type is one mark; the same size of another type
+// is the next mark; a different size of the first type is another; a second
+// window of the first type at 600 x 900 is the first mark again. Sill height
+// belongs to the one window. The editor asks before a size change is copied
+// onto the other windows of that mark, and can split the edited window off as
+// a new mark instead.
 //
 // A door carries its own number (D1, D2, ...), unique on the job, because each
 // door is scheduled on its own (hand, ironmongery, fire rating).
@@ -31,10 +33,13 @@ export function markKind(pack, opening) {
 const mm = (metres) => Math.round((Number(metres) || 0) * 1000);
 const markKey = (mark) => String(mark || "").trim().toUpperCase();
 
-/** What makes two windows the same type: the product and its width and height. */
+/**
+ * What makes two windows the same mark: the type id and the width and height
+ * drawn on the plan. Sill, rise, mark, wall, hand and swing do not enter.
+ */
 export function windowSignature(pack, opening) {
   const size = openingSize(pack, opening);
-  return `${opening.sku}|${mm(size.width)}|${mm(size.height)}`;
+  return `${opening?.sku || ""}|${mm(size.width)}|${mm(size.height)}`;
 }
 
 function markNumber(mark, prefix) {
